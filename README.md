@@ -12,6 +12,7 @@ Select text in any Windows app, press one shortcut, and pick what to do with it.
 <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-blue" alt="Windows 10 and 11">
 <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Free">
 <img src="https://img.shields.io/badge/account-none-lightgrey" alt="No account">
+<a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit-releases/total?label=downloads&color=2457D6" alt="Total downloads, all versions"></a>
 
 <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-2457D6?style=for-the-badge" alt="Download Orbit for Windows"></a>
 
@@ -23,7 +24,7 @@ Select text in any Windows app, press one shortcut, and pick what to do with it.
 
 Select text in a browser, a PDF, a chat or an editor, press **Ctrl+Alt+Space**, and a ring of actions opens at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small box beside it, where you can copy it, paste it over your selection, or ask a follow-up.
 
-Nearly 20 people have already downloaded version 0.0.16. Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) or run a local Ollama model.
+Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) or run a local Ollama model.
 
 ## See it in action
 
