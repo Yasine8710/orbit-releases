@@ -1,0 +1,1713 @@
+<!doctype html>
+<html lang="en" data-theme="black" data-mode="hidden">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Bar</title>
+<style>
+  @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  :root {
+    --bg: #08080a;
+    --ink: #f4f4f5;
+    --ink-2: rgba(244, 244, 245, 0.6);
+    --fill: rgba(255, 255, 255, 0.08);
+    --fill-hover: rgba(255, 255, 255, 0.16);
+    --meter: rgba(255, 255, 255, 0.18);
+    --accent: #ffffff;
+    --on-accent: #08080a;
+    --edge: rgba(255, 255, 255, 0.1);
+    --warn: #ff7b72;
+    --ok: #5fe08a;
+    --shadow: rgba(0, 0, 0, 0.45);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --ease-open: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-close: cubic-bezier(0.65, 0, 0.35, 1);
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* A real spring (a small overshoot, then settle) where the browser supports linear() easing. The overshoot stays inside the 12 px
+     the clickable area has around the bar. */
+  @supports (transition-timing-function: linear(0, 1)) {
+    :root { --spring: linear(0, 0.25 4%, 0.66 10%, 0.92 17%, 1.015 25%, 1.02 30%, 1.008 40%, 0.999 55%, 1 100%); }
+  }
+  :root[data-theme="white"] {
+    --bg: #fbfbfc;
+    --ink: #101114;
+    --ink-2: rgba(16, 17, 20, 0.6);
+    --fill: rgba(0, 0, 0, 0.06);
+    --fill-hover: rgba(0, 0, 0, 0.12);
+    --meter: rgba(0, 0, 0, 0.14);
+    --accent: #101114;
+    --on-accent: #fbfbfc;
+    --edge: rgba(0, 0, 0, 0.1);
+    --warn: #c42b20;
+    --ok: #1a7f3c;
+    --shadow: rgba(10, 18, 40, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--ink); font: 400 13px/1 var(--font); user-select: none; }
+
+  /* The island. Closed it is a compact pill hanging from the top edge; open it is the whole bar. The page sets its place and size
+     in pixels and these transitions carry it from one to the other together: position, size and corners. The shadow sits on this
+     wrapper so it follows the shape. */
+  #island {
+    position: absolute; top: 0; left: 0; width: 100px; height: 26px; filter: drop-shadow(0 4px 10px var(--shadow));
+    transition: left 420ms var(--ease-close), top 420ms var(--ease-close), width 420ms var(--ease-close), height 420ms var(--ease-close), transform 260ms var(--ease-open), opacity 200ms linear;
+  }
+  #island.open, #island.notice, #island.drop {
+    transition: left 680ms var(--spring), top 560ms var(--spring), width 680ms var(--spring), height 560ms var(--spring), transform 260ms var(--ease-open), opacity 200ms linear;
+  }
+  #island.arming:not(.open) { transform: scale(1.07); }
+  /* No sliding into place at start-up. */
+  .boot #island, .boot #pill { transition: none !important; }
+  :root[data-hint="off"] #island:not(.open):not(.notice):not(.drop):not(.peek):not(.voice):not(.osd):not(.launch):not(.bridge), :root[data-mode="always"] #island:not(.open) { opacity: 0; }
+
+  /* The Fluid island: the page moves its place, size and corners itself on a spring (see "the Fluid island" in the script), so the
+     CSS transitions on those stand aside. Classic keeps the transitions above. */
+  :root[data-island="fluid"] #island { transition: transform 260ms var(--ease-open), opacity 200ms linear !important; }
+  :root[data-island="fluid"] #pill { transition: box-shadow 200ms linear !important; }
+  :root[data-island="fluid"] #island:not(.open) #pill { cursor: pointer; }
+  /* Peek: the pointer touches the pill, it swells and its edge lights up. A click opens it. */
+  :root[data-island="fluid"] #island.peek:not(.open) #pill { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--edge)); }
+  :root[data-island="fluid"] #island.peek:not(.open) #c-in { transform: scale(1.04); }
+  :root[data-island="fluid"] #c-in { transition: transform 320ms var(--spring); }
+  /* The liquid drop. In Fluid the island's surface is not a box: it is drawn as liquid in one SVG layer behind the island (a blur
+     and a hard alpha step merge shapes that touch, like drops of ink). At rest it is a small drop hanging from the top edge of the
+     screen. Opening, the drop stretches into the bar and the bar drips down from the edge on a thinning neck that lets go; folding,
+     the neck reaches down again and the bar is drawn back up into the edge. The page moves the shapes (applyFluid). */
+  #goo { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 128px; overflow: visible; pointer-events: none; filter: drop-shadow(0 4px 10px var(--shadow)); }
+  #goo rect { fill: var(--bg); }
+  :root[data-island="fluid"] #goo { display: block; }
+  :root[data-island="fluid"] #island { filter: none; }
+  :root[data-island="fluid"] #pill { background: transparent; box-shadow: none !important; }
+  /* The orbit mark: what the resting drop shows instead of the time. A small planet with a tilted ring; a moon goes round it once
+     a minute (the seconds) and passes behind the planet on the far side. Resting the pointer on the drop brings the time in. */
+  #c-orb { display: none; flex: none; width: 30px; height: 12px; overflow: visible; }
+  #c-orb .ring { fill: none; stroke: var(--ink-2); stroke-width: 0.9; opacity: 0.8; }
+  #c-orb .planet { fill: var(--accent); }
+  #c-orb .moon { fill: var(--ink); transition: cx 1000ms linear, cy 1000ms linear, opacity 300ms linear; }
+  #c-orb .moon.back { opacity: 0.3; }
+  :root[data-island="fluid"] #island.quiet #c-orb { display: inline-block; }
+  :root[data-island="fluid"] #island.quiet:not(.peek) #c-clock { display: none; }
+  :root[data-island="fluid"] #island.quiet:not(.peek) #c-chip { height: 12px; padding: 0; }
+  :root[data-motion="off"] #c-orb .moon { transition: none; }
+  /* The voice on the island: listening (five capsules that follow the microphone), working (a wave runs through them) and reading
+     aloud (they breathe). Replaces the chip at the pointer while Orbit Bar's island is on. */
+  #c-voice { display: none; align-items: center; gap: 12px; padding: 0 14px; height: 100%; white-space: nowrap; }
+  #island.voice #c-voice { display: inline-flex; animation: rise 420ms var(--spring); }
+  #island.voice #c-in, #island.voice #c-notice, #island.voice #c-drop { display: none !important; }
+  .vbars { display: inline-flex; align-items: center; gap: 3px; height: 20px; }
+  .vbars i { width: 4px; height: 6px; border-radius: 2px; background: var(--accent); transition: height 90ms linear; }
+  #c-voice[data-s="think"] .vbars i { animation: vthink 900ms ease-in-out infinite; animation-delay: calc(var(--n) * 90ms); }
+  #c-voice[data-s="speak"] .vbars i { animation: vspeak 1300ms ease-in-out infinite; animation-delay: calc(var(--n) * -230ms); }
+  #c-voice[data-s="error"] .vbars i { background: var(--warn); height: 4px; }
+  @keyframes vthink { 0%, 100% { height: 5px; opacity: 0.45; } 50% { height: 16px; opacity: 1; } }
+  @keyframes vspeak { 0%, 100% { height: 6px; } 30% { height: 17px; } 60% { height: 9px; } 80% { height: 14px; } }
+  #v-label { font-weight: 600; font-size: 13px; line-height: 1.35; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  #c-voice[data-s="error"] #v-label { color: var(--warn); font-weight: 500; }
+  :root[data-motion="off"] .vbars i { animation: none !important; }
+  /* The volume the volume keys set, on the island instead of Windows' pop-up. */
+  #c-osd { display: none; align-items: center; gap: 10px; padding: 0 14px; height: 100%; }
+  #island.osd #c-osd { display: inline-flex; animation: rise 300ms var(--spring); }
+  #island.osd #c-in, #island.osd #c-notice, #island.osd #c-drop, #island.osd #c-voice { display: none !important; }
+  #c-osd svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  #c-osd svg .sp { fill: currentColor; stroke: none; }
+  #c-osd .trk { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--fill-hover); overflow: hidden; }
+  #c-osd .trk i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--accent); transition: width 140ms var(--ease-open); }
+  #c-osd.muted .trk i { background: var(--ink-2); }
+  #c-osd b { width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+  /* Orbit's Start: every app Windows lists in Start, as a grid under the bar's Start button. */
+  .sgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .sapp { height: 76px; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 14px; font-size: 11px; line-height: 1.25; }
+  .sapp:hover { background: var(--fill); }
+  .sapp img, .sapp .letter { width: 28px; height: 28px; flex: none; }
+  .sapp .letter { display: grid; place-items: center; border-radius: 8px; background: var(--fill-hover); font-weight: 700; font-size: 13px; }
+  .sapp .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; white-space: normal; word-break: break-word; max-width: 100%; }
+  /* An app starting from the bar. A press sinks the icon at once, whatever follows. A pinned app that is not running yet keeps a
+     line under it that breathes until its first window shows, and the closed island holds its icon and name meanwhile (#c-launch). */
+  #apps:not(.reorder) .app:active { transform: scale(0.9); transition: transform 90ms var(--ease-open); }
+  .app.opening::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 5px; height: 3px; margin-left: -2.5px; border-radius: 2px; background: var(--accent); animation: opening 1100ms ease-in-out infinite; }
+  @keyframes opening { 0%, 100% { width: 5px; margin-left: -2.5px; opacity: 0.45; } 50% { width: 14px; margin-left: -7px; opacity: 1; } }
+  :root[data-motion="off"] .app.opening::after { animation: none; width: 14px; margin-left: -7px; }
+  /* The island holding an app that is opening: its icon and name, and a hairline running along the bottom edge while it waits. When
+     the first window shows the icon sinks toward it and the island folds; when Windows refused, it says so for a moment. */
+  #c-launch { display: none; align-items: center; gap: 10px; padding: 0 16px 0 10px; height: 100%; white-space: nowrap; }
+  #island.launch #c-launch { display: inline-flex; }
+  #island.launch #c-in { display: none !important; }
+  #island.voice #c-launch, #island.osd #c-launch, #island.notice #c-launch, #island.drop #c-launch { display: none !important; }
+  #l-icon { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; overflow: hidden; font-weight: 700; font-size: 12px; background: var(--fill-hover); transition: transform 260ms var(--ease-close), opacity 220ms linear; }
+  #l-icon.img { background: transparent; }
+  #l-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #l-label { font-size: 12.5px; font-weight: 600; line-height: 1.35; max-width: 240px; overflow: hidden; text-overflow: ellipsis; transition: opacity 160ms linear, color 160ms linear; }
+  #c-launch[data-s="wait"] #l-icon { animation: lin 380ms var(--ease-open) both; }
+  #c-launch[data-s="wait"] #l-label { animation: lname 320ms var(--ease-open) 60ms both; }
+  @keyframes lin { from { opacity: 0; transform: scale(0.55); } to { opacity: 1; transform: none; } }
+  @keyframes lname { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+  #l-line { display: none; position: absolute; left: 18px; right: 18px; bottom: 4px; height: 1.5px; overflow: hidden; border-radius: 1px; }
+  #l-line i { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.6; animation: lscan 1300ms var(--ease-close) infinite; }
+  @keyframes lscan { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
+  #c-launch[data-s="wait"] #l-line { display: block; }
+  #c-launch[data-s="done"] #l-icon { transform: translateY(9px) scale(0.7); opacity: 0; }
+  #c-launch[data-s="done"] #l-label, #c-launch[data-s="gone"] #l-label, #c-launch[data-s="gone"] #l-icon { opacity: 0; }
+  #c-launch[data-s="fail"] #l-icon { box-shadow: 0 0 0 1.5px var(--warn); }
+  #c-launch[data-s="fail"] #l-label { color: var(--warn); }
+  #island.launch.refused #pill { animation: refuse 360ms var(--ease-open); }
+  @keyframes refuse { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 60% { transform: translateX(2px); } }
+  :root[data-motion="off"] #c-launch *, :root[data-motion="off"] #island.launch.refused #pill { animation: none !important; transition: none !important; }
+  :root[data-motion="calm"] #island.launch.refused #pill { animation: none; }
+  /* A window coming out of the island: the island reaches down to the window's top edge, its face clearing as it goes, and the
+     window grows out of it (win-enter in chat.html and find.html). */
+  #island.bridge #compact { opacity: 0; transition: opacity 80ms linear; }
+  #island.bridge:not(.open) { transition: left 220ms var(--ease-open), top 220ms var(--ease-open), width 220ms var(--ease-open), height 220ms var(--ease-open), transform 260ms var(--ease-open), opacity 200ms linear; }
+  #island.bridge:not(.open) #pill { border-radius: 0 0 14px 14px; }
+  /* A download in the closed island: a light sweeps along its bottom edge. */
+  :root[data-island="fluid"] #island.dl:not(.open) #pill::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 38%; border-radius: 1px; background: var(--accent); opacity: 0.7; pointer-events: none; animation: dlsweep 1300ms var(--ease-close) infinite; }
+  @keyframes dlsweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+  /* The timer in the closed island shows how much of it has run, as a ring. */
+  #c-ring { display: none; }
+  :root[data-island="fluid"] #c-ring { display: inline; stroke: var(--accent); stroke-width: 3; transform: rotate(-90deg); transform-origin: 12px 13px; transition: stroke-dashoffset 900ms linear; }
+  :root[data-island="fluid"] #c-timer svg circle:first-child { opacity: 0.3; }
+  :root[data-motion="off"] #island.dl #pill::after { animation: none !important; }
+  #pill {
+    position: absolute; inset: 0; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 1px var(--edge);
+    border-radius: 0 0 14px 14px; transition: border-radius 420ms var(--ease-close), box-shadow 200ms linear;
+  }
+  #island.open #pill { border-radius: 22px; transition: border-radius 560ms var(--spring); }
+  #island.notice:not(.open) #pill, #island.drop:not(.open) #pill { border-radius: 0 0 22px 22px; transition: border-radius 560ms var(--spring); }
+  #island:not(.open) #pill { cursor: default; }
+  /* A little jelly as the island opens: it squashes and settles. */
+  #island.jelly #pill { animation: jelly 700ms var(--ease-open); }
+  @keyframes jelly { 0% { transform: scale(1, 1); } 30% { transform: scale(1.01, 0.94); } 62% { transform: scale(0.997, 1.03); } 100% { transform: scale(1, 1); } }
+
+  /* The waiting animation: a light circles the pill once while the pointer rests on the time, and three dots take the time's place. */
+  #pill::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; opacity: 0;
+    background: conic-gradient(from var(--a), transparent 0deg, transparent 230deg, color-mix(in srgb, var(--accent) 35%, transparent) 300deg, var(--accent) 358deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  #island.arming:not(.open) #pill::before { opacity: 1; animation: orbit var(--ms, 650ms) linear forwards; }
+  @keyframes orbit { to { --a: 360deg; } }
+  #island.arming:not(.open) #pill { box-shadow: inset 0 0 0 1px var(--edge), 0 0 16px color-mix(in srgb, var(--accent) 28%, transparent); }
+  #c-dots { display: none; align-items: center; gap: 4px; height: 12px; }
+  #c-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: dot 650ms ease-in-out infinite; }
+  #c-dots i:nth-child(2) { animation-delay: 110ms; }
+  #c-dots i:nth-child(3) { animation-delay: 220ms; }
+  @keyframes dot { 0%, 100% { transform: translateY(0); opacity: 0.35; } 45% { transform: translateY(-3px); opacity: 1; } }
+  #island.arming:not(.open) #c-dots { display: inline-flex; }
+  #island.arming:not(.open) #c-clock, #island.arming:not(.open) #c-timer, #island.arming:not(.open) #c-extra { display: none; }
+
+  /* The compact face: what the island shows while it rests. */
+  #compact { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 1; transition: opacity 180ms linear 120ms; }
+  #island.open #compact { opacity: 0; pointer-events: none; transition: opacity 90ms linear; }
+  #c-in { position: relative; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #island.notice #c-in, #island.drop #c-in { display: none; }
+  #c-chip { height: 22px; padding: 0 4px; border-radius: 11px; gap: 5px; font-size: 12px; cursor: pointer; }
+  #c-chip b { font-weight: 600; font-size: 12px; }
+  #c-timer { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+  /* The next event, or a download in progress (chosen in Rust, see pill.rs). */
+  #c-extra { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  #c-extra svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #c-extra[data-kind="download"] svg { animation: dlbob 1100ms ease-in-out infinite; }
+  @keyframes dlbob { 50% { transform: translateY(2px); } }
+  #c-timer svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #c-media { display: inline-flex; align-items: center; gap: 4px; }
+  .cbtn { width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: 12px; }
+  .cbtn svg { width: 13px; height: 13px; }
+  /* What is playing: the title (it scrolls when long) over the artist. */
+  #c-info { display: flex; flex-direction: column; gap: 2px; width: 116px; margin: 0 4px; text-align: left; }
+  #c-info.swap { animation: swap 420ms var(--ease-open); }
+  @keyframes swap { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  .mq { display: block; overflow: hidden; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 14px; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
+  .mq span { display: inline-block; white-space: nowrap; }
+  /* A long title only moves while the pointer rests on it; otherwise it stays still, faded at the edge. */
+  .mq.scroll span { animation: marquee 10s linear infinite paused; padding-right: 28px; }
+  #c-info:hover .mq.scroll span { animation-play-state: running; }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  #c-artist { color: var(--ink-2); font-size: 10.5px; line-height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The bars rise and fall while it plays and settle while it does not; the page moves them every frame (eqFrame) so they ease. */
+  .eq { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 15px; width: 15px; flex: none; }
+  .eq i { width: 2.5px; height: 100%; border-radius: 1.5px; background: var(--accent); transform-origin: bottom; transform: scaleY(0.28); }
+  /* Play and pause are one shape that morphs: the triangle splits into the two bars and back. */
+  .pp path { fill: currentColor; stroke: none; transition: d 360ms var(--ease-open); }
+  .pp.is-play .pa { d: path("M8.5 5L13.8 8.2L13.8 15.8L8.5 19Z"); }
+  .pp.is-play .pb { d: path("M13.5 8.2L19 12L19 12L13.5 15.8Z"); }
+  .pp.is-pause .pa { d: path("M7 5L10.5 5L10.5 19L7 19Z"); }
+  .pp.is-pause .pb { d: path("M13.5 5L17 5L17 19L13.5 19Z"); }
+  .ppb svg, .nl svg, .nr svg { transition: transform 240ms var(--spring); }
+  .ppb:active svg { transform: scale(0.78); }
+  .ppb.pop svg { animation: ppop 420ms var(--ease-open); }
+  @keyframes ppop { 0% { transform: scale(0.7); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .nl.go svg { animation: nudgeL 360ms var(--ease-open); }
+  .nr.go svg { animation: nudgeR 360ms var(--ease-open); }
+  @keyframes nudgeL { 0% { transform: translateX(0); } 35% { transform: translateX(-4px); } 100% { transform: translateX(0); } }
+  @keyframes nudgeR { 0% { transform: translateX(0); } 35% { transform: translateX(4px); } 100% { transform: translateX(0); } }
+
+  /* The bar reads in groups, with a thin divider between them. */
+  .sep { width: 1px; height: 18px; flex: none; margin: 0 3px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+
+  /* A notice drops from the pill: the pill grows into a card with an icon and two lines of text. */
+  #c-notice, #c-drop { position: relative; display: none; align-items: center; gap: 12px; max-width: 420px; padding: 0 16px; }
+  #n-acts { display: inline-flex; gap: 4px; margin-left: 4px; flex: none; }
+  .nbtn { height: 24px; padding: 0 10px; border-radius: 12px; font-size: 11.5px; font-weight: 600; background: var(--fill-hover); }
+  #island.notice #c-notice { display: inline-flex; animation: rise 460ms var(--spring); }
+  #island.drop #c-drop { display: inline-flex; animation: rise 320ms var(--spring); }
+  @keyframes rise { from { opacity: 0; transform: translateY(-8px) scale(0.92); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  /* A message arrives in three beats: the pill grows into a card and rings once, the app icon pops in, then the text and buttons
+     follow one after the other; a thin line runs down the time it stays; it leaves by lifting away before the pill shrinks. */
+  #island.notice:not(.open) #pill { animation: ring 900ms var(--ease-open) 1; }
+  @keyframes ring { from { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 0; } to { outline: 2px solid transparent; outline-offset: 9px; } }
+  #island.notice #n-icon { animation: nicon 560ms var(--spring) 70ms both; }
+  @keyframes nicon { from { opacity: 0; transform: scale(0.35) rotate(-14deg); } to { opacity: 1; transform: none; } }
+  #island.notice #n-title { animation: nslide 480ms var(--ease-open) 130ms both; }
+  #island.notice #n-body { animation: nslide 480ms var(--ease-open) 200ms both; }
+  #island.notice #n-acts, #island.notice #n-more { animation: nslide 480ms var(--ease-open) 270ms both; }
+  @keyframes nslide { from { opacity: 0; transform: translateY(7px); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  #island.leaving #c-notice { animation: nleave 250ms var(--ease-open) forwards; }
+  @keyframes nleave { to { opacity: 0; transform: translateY(-7px) scale(0.95); filter: blur(4px); } }
+  #n-more { flex: none; height: 20px; min-width: 24px; padding: 0 7px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  #n-more[hidden] { display: none; }
+  /* Volume: resting on the button opens a slider; the track fills up to the level. */
+  .volrow { display: flex; align-items: center; gap: 12px; padding: 4px 6px 6px; }
+  .volrow .vm { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 17px; justify-content: center; background: var(--fill); }
+  .volrow .vm svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .volrow .vm.off { color: var(--ink-2); }
+  .volrow output { flex: none; width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; }
+  input.vs { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+  input.vs::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--fill-hover) var(--p, 0%)); }
+  input.vs.muted::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ink-2) var(--p, 0%), var(--fill-hover) var(--p, 0%)); }
+  input.vs::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4); transition: transform 160ms var(--spring); }
+  input.vs:hover::-webkit-slider-thumb, input.vs:active::-webkit-slider-thumb { transform: scale(1.25); }
+  input.vs:focus-visible { outline: none; }
+  input.vs:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent); }
+  /* The same message as a card under the open bar. */
+  .ncard { height: auto; padding: 10px 12px; animation: rise 460ms var(--spring); }
+  .nc-icon { flex: none; width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--accent); background: var(--fill-hover); animation: nicon 560ms var(--spring) 70ms both; }
+  .nc-icon.logo { border-radius: 9px; background: transparent; overflow: hidden; }
+  .nc-icon img { width: 100%; height: 100%; object-fit: contain; }
+  .nc-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
+  .nc-text > * { animation: nslide 480ms var(--ease-open) 140ms both; }
+  #n-icon.logo { border-radius: 9px; background: transparent; overflow: hidden; }
+  #n-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #n-icon, #d-icon { flex: none; width: 30px; height: 30px; border-radius: 15px; background: var(--fill-hover); display: grid; place-items: center; }
+  #n-icon svg, #d-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #island.k-battery #n-icon { color: var(--ok); }
+  #island.k-battery.k-low #n-icon { color: var(--warn); }
+  #n-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
+  #n-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #n-app { color: var(--ink-2); font-size: 11px; font-weight: 400; margin-right: 6px; }
+  #n-body { color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #island.drop #pill { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  #d-text { font-weight: 600; font-size: 13px; white-space: nowrap; }
+
+  /* The full bar. It is laid out at its natural width in the middle of the pill and revealed as the pill grows. */
+  #content { position: absolute; left: 50%; top: 0; height: 44px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 0 8px; white-space: nowrap; pointer-events: none; }
+  #island.open #content { pointer-events: auto; }
+  /* Each module starts at the middle of the bar and spreads out to its place, the ones nearest the middle first, blurring in as it
+     goes (--dx is how far its place is from the middle, --r its rank from the middle). On close they all fly back to the middle. */
+  #content > * {
+    opacity: 0; filter: blur(8px); transform: translateX(calc(var(--dx, 0px) * -0.9)) scale(0.35);
+    transition: opacity 140ms linear, filter 180ms linear, transform 260ms var(--ease-close), background 140ms linear;
+  }
+  #island.open #content > * {
+    opacity: 1; filter: blur(0); transform: none;
+    transition: opacity 260ms ease calc(140ms + var(--r, 0) * 26ms), filter 360ms ease calc(140ms + var(--r, 0) * 26ms), transform 700ms var(--spring) calc(140ms + var(--r, 0) * 26ms), background 140ms linear;
+  }
+  #island.open #content > button:active { transform: scale(0.95); filter: none; transition: transform 120ms var(--ease-open), background 140ms linear; }
+
+  button {
+    display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 0; border-radius: 16px;
+    background: transparent; color: var(--ink); font: inherit; cursor: default; transition: background 140ms linear, transform 140ms var(--ease-open);
+  }
+  button:hover { background: var(--fill-hover); }
+  button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .icon { padding: 0 9px; }
+  button.on { background: var(--accent); color: var(--on-accent); }
+  /* Keyboard navigation: one ring glides from item to item (it is moved by navShow), and the chosen item swells a little. */
+  .navring {
+    position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; border-radius: 16px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: 0 0 0 1.5px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 32%, transparent);
+    transition: transform 320ms var(--ease-open), width 320ms var(--ease-open), height 320ms var(--ease-open), border-radius 320ms var(--ease-open), opacity 200ms linear;
+  }
+  .navring.on { opacity: 1; }
+  .navring.snap { transition: opacity 200ms linear; }
+  #island.open #content > .nav-focus, .app.nav-focus { transform: scale(1.08); }
+  .tile.nav-focus, .row.nav-focus, .clip.nav-focus { transform: scale(1.02); }
+  .stat { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .stat b { font-weight: 600; color: var(--ink); min-width: 2.5em; text-align: right; }
+  .meter { width: 24px; height: 4px; border-radius: 2px; background: var(--meter); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 400ms ease; }
+  .stat.hot .meter i { background: var(--warn); }
+  #clock { display: inline-flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; padding: 0 4px; }
+  #clock b { font-weight: 600; font-size: 14px; }
+  #clock span { color: var(--ink-2); }
+  [hidden] { display: none !important; }
+
+  /* Taskbar apps */
+  #apps { display: inline-flex; align-items: center; gap: 2px; max-width: 520px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
+  #apps::-webkit-scrollbar { display: none; }
+  .app { position: relative; width: 34px; padding: 0; justify-content: center; flex: none; animation: pop 360ms var(--spring); }
+  .app img { width: 22px; height: 22px; object-fit: contain; pointer-events: none; }
+  .app .letter { width: 22px; height: 22px; border-radius: 7px; background: var(--fill-hover); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .app.idle { opacity: 0.72; }
+  /* Dragging a pinned app: it follows the pointer and the others slide out of its way. */
+  #apps.reorder .app { transition: transform 200ms var(--ease-open), background 120ms; animation: none; }
+  #apps.reorder .app.drag { transition: none; z-index: 4; transform-origin: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); background: var(--fill-hover); }
+  .app.active { background: var(--fill-hover); }
+  .app.running::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 5px; height: 3px; margin-left: -2.5px; border-radius: 2px; background: var(--ink-2); transition: width 200ms var(--ease-open), margin-left 200ms var(--ease-open), background 200ms; }
+  .app.active::after { width: 14px; margin-left: -7px; background: var(--accent); }
+  /* The number of windows sits at the bottom corner; unread notifications from the app sit at the top corner. */
+  .app .badge { position: absolute; bottom: 1px; right: 1px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: var(--fill-hover); color: var(--ink); font-size: 9px; font-weight: 700; line-height: 13px; text-align: center; }
+  .app .ubadge { position: absolute; top: 0; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; box-shadow: 0 0 0 2px var(--bg, #0b0b0b); animation: pop 360ms var(--spring); }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+  /* Media in the open bar */
+  /* Now playing in the open bar: the cover, the title over the artist and the time, the buttons, and a progress line under it all. */
+  #media { position: relative; display: inline-flex; align-items: center; gap: 2px; max-width: 330px; padding-bottom: 3px; }
+  #media button { width: 28px; padding: 0; justify-content: center; }
+  /* The cover sits on a tile with a note, so a track with no cover (or one that fails to load) still has one; it fades in over
+     the note and shrinks a little while paused. */
+  #m-cover { position: relative; width: 30px; height: 30px; flex: none; margin-right: 6px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; color: var(--ink-2); background: var(--fill-hover); transition: transform 360ms var(--spring), opacity 240ms ease; }
+  #m-cover svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #m-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms ease; }
+  #m-art.on { opacity: 1; }
+  #media.paused #m-cover { transform: scale(0.88); opacity: 0.78; }
+  #m-info { display: flex; flex-direction: column; gap: 1px; width: 124px; margin: 0 6px 0 2px; text-align: left; line-height: 14px; }
+  #m-info .title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); font-size: 12px; font-weight: 600; padding: 0; max-width: none; }
+  #m-sub { display: flex; gap: 6px; font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
+  #m-artist { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #m-time { flex: none; font-variant-numeric: tabular-nums; }
+  /* The progress line has a taller invisible strip around it so it can be clicked to move within the track. */
+  #m-prog { position: absolute; left: 0; right: 0; bottom: -4px; height: 12px; cursor: default; }
+  #m-prog[data-seek="1"] { cursor: pointer; }
+  #m-prog::before { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+  #m-prog i { position: absolute; left: 0; bottom: 4px; height: 2px; width: 100%; border-radius: 1px; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+  #m-prog[data-seek="1"]:hover::before, #m-prog[data-seek="1"]:hover i { height: 4px; bottom: 3px; }
+
+  /* Volume, Wi-Fi, Bluetooth, battery */
+  #vol .lvl, #bat .pct { font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 2.4em; text-align: right; }
+  #wifi .arc { opacity: 0.25; }
+  #wifi[data-s="1"] .a1, #wifi[data-s="2"] .a1, #wifi[data-s="2"] .a2, #wifi[data-s="3"] .a1, #wifi[data-s="3"] .a2, #wifi[data-s="3"] .a3 { opacity: 1; }
+  #wifi.off, #bt.off { opacity: 0.45; }
+  #bt.link svg { color: var(--accent); }
+  #bat .fill { fill: currentColor; stroke: none; transition: width 400ms ease; }
+  #bat .bolt { display: none; fill: none; stroke: var(--bg); stroke-width: 1.6; }
+  #bat.charging { color: var(--ok); }
+  #bat.charging .bolt { display: block; animation: bolt 1.6s ease-in-out infinite; }
+  #bat.low { color: var(--warn); }
+  #bat.crit { animation: crit 1s ease-in-out infinite; }
+  #bat.full .pct { color: var(--ok); }
+  @keyframes bolt { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes crit { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  /* Timer */
+  #timer.run { background: var(--fill); }
+  #timer .left { font-variant-numeric: tabular-nums; font-weight: 600; }
+  #progress { position: absolute; left: 14px; bottom: 0; height: 3px; width: 0; border-radius: 2px; background: var(--accent); opacity: 0.85; transition: width 300ms linear; }
+  #timer.done { animation: flash 600ms ease 3; }
+  @keyframes flash { 50% { background: var(--accent); color: var(--on-accent); } }
+
+  /* The drop-down panel under the bar (clipboard, quick toggles, timer, Wi-Fi and Bluetooth) */
+  /* A card that hangs under the button that opened it (the page sets its width and left edge, see placePanel): it grows out of that
+     button, and what is in it comes in one piece after the other. */
+  #panel {
+    position: absolute; top: calc(100% + 6px); left: 0; width: 340px; border-radius: 22px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--edge), 0 10px 26px var(--shadow);
+    padding: 8px; opacity: 0; transform-origin: var(--ox, 50%) 0; transform: translateY(-6px) scale(0.9); filter: blur(5px); pointer-events: none;
+    transition: opacity 120ms linear, transform 200ms var(--ease-close), filter 120ms linear;
+    max-height: 340px; overflow-y: auto; scrollbar-width: thin;
+  }
+  #panel.on { opacity: 1; transform: none; filter: none; pointer-events: auto; transition: opacity 200ms ease, transform 560ms var(--spring), filter 260ms ease; }
+  #panel.enter > * { animation: pin 420ms var(--ease-open) both; animation-delay: calc(var(--i, 0) * 38ms + 70ms); }
+  @keyframes pin { from { opacity: 0; transform: translateY(8px); } }
+  #panel h2 { margin: 10px 8px 4px; font-size: 11px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; justify-content: space-between; letter-spacing: 0.04em; text-transform: uppercase; }
+  #panel h2:first-child { margin-top: 4px; }
+  #panel h2 button { height: 24px; font-size: 12px; padding: 0 8px; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tile { height: 64px; flex-direction: column; justify-content: center; gap: 6px; border-radius: 16px; background: var(--fill); font-size: 12px; }
+  .tile svg { width: 18px; height: 18px; }
+  .tile.on { background: var(--accent); color: var(--on-accent); }
+  .tile[disabled] { opacity: 0.4; }
+  .row { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border-radius: 12px; text-align: left; }
+  .row + .row { margin-top: 2px; }
+  .pinrow { margin-top: 6px; border-top: 1px solid var(--fill-hover); border-radius: 0 0 12px 12px; color: var(--ink-2); }
+  .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { color: var(--ink-2); font-size: 11px; }
+  /* Wi-Fi and Bluetooth: each is a section with its own switch, a list under it and a link to Windows' page. */
+  .sec { display: flex; align-items: center; justify-content: space-between; height: 38px; margin: 2px 0 2px; padding: 0 6px 0 10px; font-size: 14px; font-weight: 600; }
+  .sec + .row, .sec + .note { margin-top: 0; }
+  .tile.sw { width: 40px; height: 24px; flex-direction: row; justify-content: flex-start; gap: 0; padding: 2px; border-radius: 12px; background: var(--fill-hover); transition: background 200ms ease; }
+  .tile.sw::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 280ms var(--spring), background 200ms ease; }
+  .tile.sw.on { background: var(--accent); }
+  .tile.sw.on::before { transform: translateX(16px); background: var(--on-accent); }
+  .tile.sw[disabled] { opacity: 0.4; }
+  .sig { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; width: 18px; height: 14px; }
+  .sig i { flex: 1; border-radius: 1px; background: var(--ink); }
+  .sig i:nth-child(1) { height: 30%; } .sig i:nth-child(2) { height: 55%; } .sig i:nth-child(3) { height: 78%; } .sig i:nth-child(4) { height: 100%; }
+  .sig[data-n="1"] i:nth-child(n+2), .sig[data-n="2"] i:nth-child(n+3), .sig[data-n="3"] i:nth-child(n+4) { opacity: 0.25; }
+  .foot { display: flex; justify-content: flex-end; margin-top: 4px; padding: 4px 2px 0; border-top: 1px solid var(--fill); }
+  .foot button { height: 28px; padding: 0 10px; border-radius: 10px; font-size: 12px; color: var(--ink-2); }
+  .foot button:hover { color: var(--ink); background: var(--fill); }
+  .row.cur { background: var(--fill); }
+  .row .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); }
+  .row .dot.up { background: var(--ok); }
+  .clip { display: flex; align-items: flex-start; gap: 6px; width: 100%; height: auto; min-height: 34px; padding: 6px 8px; border-radius: 12px; text-align: left; white-space: normal; line-height: 1.35; }
+  .clip + .clip { margin-top: 2px; }
+  .clip .txt { flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .clip .pin { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 11px; color: var(--ink-2); }
+  .clip .pin.is { color: var(--accent); }
+  .clip.copied { background: var(--fill-hover); }
+  .note { margin: 6px 4px; color: var(--ink-2); line-height: 1.45; white-space: normal; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .presets button { justify-content: center; }
+  .presets button { height: 36px; padding: 0 14px; background: var(--fill); border-radius: 18px; font-weight: 600; }
+
+  /* Motion: "off" (also what Auto becomes when Windows asks for less motion) stops everything; "calm" keeps the smooth open and
+     close but has no bounce and none of the extras (ring, pop, wobble, nudge). The page sets data-motion on the root. */
+  :root[data-motion="off"] {
+    #island, #island.open, #island.notice, #island.drop, #pill, #island.open #pill, #compact, #content > *, #island.open #content > *, #panel, #panel.on, .meter i, button, #progress, #m-cover, #m-art, #m-prog i { transition: none !important; }
+    .app .ubadge, input.vs::-webkit-slider-thumb, #c-extra svg, .navring, .pp path, #c-info.swap, .nl svg, .nr svg, .ppb.pop svg { transition: none !important; animation: none !important; }
+    .eq i, .app, #timer.done, #c-dots i, #bat.charging .bolt, #bat.crit, #island.jelly #pill, #c-notice, #c-drop, .mq.scroll span, #n-icon, #n-title, #n-body, #n-acts, #n-more, #island.notice:not(.open) #pill, .ncard, .nc-icon, .nc-text > * { animation: none !important; }
+    #island.arming:not(.open) #pill::before { animation: none; opacity: 0; }
+  }
+  :root[data-motion="calm"] {
+    --spring: var(--ease-open);
+    #island.notice:not(.open) #pill, #island.jelly #pill, #n-icon, .nc-icon, .ppb.pop svg, .nl.go svg, .nr.go svg, #c-extra[data-kind="download"] svg { animation: none !important; }
+  }
+</style>
+</head>
+<body class="boot">
+<svg id="goo" aria-hidden="true"><defs><filter id="goo-f" x="-10%" y="-60%" width="120%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="5"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter></defs><g filter="url(#goo-f)"><rect id="g-isl" x="0" y="0" width="0" height="0"/><rect id="g-neck" x="0" y="0" width="0" height="0"/></g></svg>
+<div id="island">
+  <div id="pill" role="toolbar" aria-label="Orbit Bar">
+    <div id="compact">
+      <div id="c-in">
+        <div id="c-media" hidden>
+          <span class="eq" id="c-eq"><i></i><i></i><i></i><i></i></span>
+          <span id="c-info"><span class="mq" id="c-title" data-notr><span id="c-title-in"></span></span><span id="c-artist" data-notr></span></span>
+          <button class="cbtn nl" id="c-prev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="cbtn ppb" id="c-play" title="Play or pause" aria-label="Play or pause"><svg id="c-play-i" class="pp is-play" viewBox="0 0 24 24" aria-hidden="true"><path class="pa"/><path class="pb"/></svg></button>
+          <button class="cbtn nr" id="c-next" title="Next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"/></svg></button>
+        </div>
+        <button id="c-chip" title="Open Orbit Bar" aria-label="Open Orbit Bar">
+          <svg id="c-orb" viewBox="0 0 30 12" aria-hidden="true"><ellipse class="ring" cx="15" cy="6" rx="12" ry="3.4"/><circle class="planet" cx="15" cy="6" r="3.3"/><circle class="moon" id="c-moon" cx="27" cy="6" r="1.5"/></svg>
+          <span id="c-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="c-timer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><circle id="c-ring" cx="12" cy="13" r="7.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/><path d="M12 9v4l2.5 2"/></svg><b id="c-left"></b></span>
+          <span id="c-extra" hidden data-kind=""><svg viewBox="0 0 24 24" aria-hidden="true"><path id="c-extra-i"/></svg><b id="c-extra-t" data-notr></b></span>
+          <b id="c-clock"></b>
+        </button>
+      </div>
+      <div id="c-osd" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="sp" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="o-w" d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></svg><span class="trk"><i id="o-f"></i></span><b id="o-v"></b></div>
+      <div id="c-voice" role="status" aria-live="polite" data-s="listen"><span class="vbars" aria-hidden="true"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i></span><span id="v-label" data-notr></span></div>
+      <div id="c-notice" role="status" aria-live="polite">
+        <span id="n-icon"></span>
+        <span id="n-text" data-notr><b id="n-title"></b><span id="n-body"></span></span>
+        <span id="n-more" hidden></span>
+        <span id="n-acts" hidden><button class="nbtn" id="n-open" type="button">Open</button><button class="nbtn" id="n-dismiss" type="button">Dismiss</button></span>
+      </div>
+      <div id="c-launch" role="status" aria-live="polite" data-s="wait"><span id="l-icon"></span><span id="l-label" data-notr></span><span id="l-line" aria-hidden="true"><i></i></span></div>
+      <div id="c-drop">
+        <span id="d-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 17v-6M9.5 13.5L12 11l2.5 2.5"/></svg></span>
+        <span id="d-text">Drop to ask Orbit</span>
+      </div>
+    </div>
+    <div id="content">
+      <button id="start" class="icon" data-m="start" title="Start" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
+      <div id="apps" data-m="apps" role="group" aria-label="Apps"></div>
+      <button id="chat" class="icon" data-m="chat" title="Open chat" aria-label="Open chat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.9" fill="currentColor" stroke="none"/></svg></button>
+      <button id="find" class="icon" data-m="find" title="Find files" aria-label="Find files"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+      <div id="media" data-m="media" hidden>
+        <span id="m-cover" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 17.5V6.5l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg><img id="m-art" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /></span>
+        <button class="nl" id="m-prev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="ppb" id="m-play" title="Play or pause" aria-label="Play or pause"><svg id="m-play-i" class="pp is-play" viewBox="0 0 24 24" aria-hidden="true"><path class="pa"/><path class="pb"/></svg></button>
+        <button class="nr" id="m-next" title="Next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"/></svg></button>
+        <span id="m-info"><span class="title" id="m-title" data-notr></span><span id="m-sub"><span id="m-artist" data-notr></span><span id="m-time"></span></span></span>
+        <div id="m-prog" role="progressbar" aria-label="Position in the track" hidden><i id="m-prog-i"></i></div>
+      </div>
+      <button id="timer" data-m="timer" title="Timer" aria-label="Timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg><span class="left" id="timer-left" hidden></span></button>
+      <span class="stat" id="cpu" data-m="cpu" title="Processor"><span>CPU</span><b id="cpu-v">0%</b><span class="meter"><i id="cpu-m"></i></span></span>
+      <span class="stat" id="ram" data-m="ram" title="Memory"><span>RAM</span><b id="ram-v">0%</b><span class="meter"><i id="ram-m"></i></span></span>
+      <button id="vol" data-m="volume" title="Volume" aria-label="Volume"><svg id="vol-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" style="fill:currentColor"/><path id="vol-w" d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></svg><span class="lvl" id="vol-v"></span></button>
+      <button id="wifi" class="icon" data-m="wifi" data-s="0" title="Wi-Fi" aria-label="Wi-Fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="arc a3" d="M2.5 9a14 14 0 0119 0"/><path class="arc a2" d="M5.5 12.5a9.5 9.5 0 0113 0"/><path class="arc a1" d="M8.7 16a5 5 0 016.6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+      <button id="bt" class="icon" data-m="bluetooth" title="Bluetooth" aria-label="Bluetooth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></svg></button>
+      <button id="bat" data-m="battery" title="Battery" aria-label="Battery" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3"/><rect class="fill" id="bat-f" x="4.5" y="9" width="0" height="6" rx="1"/><path class="bolt" d="M11.6 8.8l-2.4 3.4h3l-2.4 3.2"/></svg><span class="pct" id="bat-v"></span></button>
+      <span id="clock" data-m="clock"><b id="clock-t"></b><span id="clock-d"></span></span>
+      <button id="clipb" class="icon" data-m="clipboard" title="Clipboard history" aria-label="Clipboard history"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.5 5V4a1 1 0 011-1h3a1 1 0 011 1v1M9 11h6M9 15h4"/></svg></button>
+      <button id="tog" class="icon" data-m="toggles" title="Quick settings" aria-label="Quick settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button>
+      <button id="settings" class="icon" data-m="settings" title="Orbit settings" aria-label="Orbit settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
+    </div>
+    <div id="progress"></div>
+  </div>
+  <div id="panel" role="region" aria-label="Orbit Bar panel"></div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const orbit = window.orbit;
+  const island = $("island");
+  const panel = $("panel");
+  const content = $("content");
+  const WINDOW_H = 68;  // keep in step with orbit-core::bar::WINDOW_H
+  const BAR_H = 44;
+  let cfg = { modules: [], mode: "hidden", clipboardHistory: false };
+  const S = { apps: [], volume: null, wifi: null, radios: null, battery: null, media: null, clip: [], toggles: { dark: false, dnd: false }, net: null };
+
+  // ---- the Fluid island ----
+  // In Fluid the page moves the island itself: left, top, width, height and the two corner radii each follow a spring (a growing
+  // island) or a timed curve (a folding one, no bounce), integrated every frame so a new target mid-move keeps its speed. Springs are
+  // kept inside a few pixels of where they start and end, so the overshoot stays inside the clickable area Rust leaves around the
+  // island. The idea (spring open, curve shut) is the one Coucou (MIT) uses; this is Orbit's own code.
+  const fluid = { on: false, peek: false, ready: false };
+  const KEYS = ["left", "top", "width", "height", "rt", "rb", "neck"];
+  const trk = {};
+  KEYS.forEach((k) => { trk[k] = { v: 0, vel: 0, to: 0, from: 0, lo: 0, hi: 0, t0: 0, dur: 0, omega: 0, zeta: 0, mode: "idle" }; });
+  const bezier = (x1, y1, x2, y2) => {
+    const c = (t, a, b) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+    return (x) => { let lo = 0, hi = 1, t = x; for (let i = 0; i < 14; i++) { if (c(t, x1, x2) < x) lo = t; else hi = t; t = (lo + hi) / 2; } return c(t, y1, y2); };
+  };
+  const foldCurve = bezier(0.45, 0, 0.2, 1);
+  let fluidRaf = 0, fluidLast = 0;
+  function applyFluid() {
+    const s = island.style;
+    s.left = trk.left.v + "px"; s.top = trk.top.v + "px"; s.width = Math.max(0, trk.width.v) + "px"; s.height = Math.max(0, trk.height.v) + "px";
+    const rt = Math.max(0, trk.rt.v), rb = Math.max(0, trk.rb.v);
+    $("pill").style.borderRadius = rt + "px " + rt + "px " + rb + "px " + rb + "px";
+    // The liquid: the island's shape, pulled up past the screen edge while it hangs there, and the neck from the edge down to it.
+    const x = trk.left.v, y = trk.top.v, w = Math.max(0, trk.width.v), h = Math.max(0, trk.height.v);
+    const hang = 30 * (1 - Math.min(1, Math.max(0, y / 8)));
+    const g = $("g-isl");
+    g.setAttribute("x", x.toFixed(1)); g.setAttribute("y", (y - hang).toFixed(1));
+    g.setAttribute("width", w.toFixed(1)); g.setAttribute("height", (h + hang).toFixed(1));
+    g.setAttribute("rx", Math.min(rb, h / 2).toFixed(1));
+    const nw = Math.max(0, Math.min(trk.neck.v, w));
+    const n = $("g-neck");
+    n.setAttribute("x", (x + (w - nw) / 2).toFixed(1)); n.setAttribute("y", "-30");
+    n.setAttribute("width", nw.toFixed(1)); n.setAttribute("height", (30 + y + Math.min(h, 12)).toFixed(1));
+    n.setAttribute("rx", (nw / 2).toFixed(1));
+  }
+  function fluidGo(t) {
+    const m = document.documentElement.dataset.motion;
+    if (!fluid.ready || m === "off" || document.body.classList.contains("boot")) {
+      KEYS.forEach((k) => { const a = trk[k]; a.v = a.to = t[k]; a.vel = 0; a.mode = "idle"; });
+      fluid.ready = true; applyFluid(); fluidSettled(); return;
+    }
+    const shrink = t.width * t.height < trk.width.v * trk.height.v - 0.5;
+    const resp = m === "calm" ? 0.42 : 0.46, damp = m === "calm" ? 1 : 0.8;
+    let any = false;
+    for (const k of KEYS) {
+      const a = trk[k];
+      if (Math.abs(a.to - t[k]) < 0.25) continue;
+      const delta = Math.abs(t[k] - a.v);
+      a.from = a.v; a.to = t[k]; a.t0 = performance.now(); a.vel = shrink ? 0 : a.vel;
+      if (shrink) { a.mode = "curve"; a.dur = 340; }
+      else {
+        const room = Math.min(9, Math.max(3, delta * 0.04)); // the most it may overshoot, in px
+        a.mode = "spring"; a.omega = (2 * Math.PI) / (k === "neck" ? resp * 1.9 : resp); a.zeta = k === "neck" ? 0.95 : damp;
+        a.lo = Math.min(a.v, t[k]) - room; a.hi = Math.max(a.v, t[k]) + room;
+      }
+      any = true;
+    }
+    if (any && !fluidRaf) { fluidLast = performance.now(); fluidRaf = requestAnimationFrame(fluidFrame); }
+    else if (!any && !fluidRaf) fluidSettled(); // nothing to move: still tell Rust, or the clickable area stays swept wide
+  }
+  let settleQueued = false;
+  function fluidSettled() {
+    if (settleQueued) return;
+    settleQueued = true;
+    setTimeout(() => { settleQueued = false; if (!fluidRaf) orbit.barSettled(); }, 30);
+  }
+  function fluidFrame(now) {
+    fluidRaf = 0;
+    const dt = Math.min(0.033, Math.max(0.001, (now - fluidLast) / 1000));
+    fluidLast = now;
+    let busy = false;
+    for (const k of KEYS) {
+      const a = trk[k];
+      if (a.mode === "spring") {
+        const n = Math.ceil(dt * 240), h = dt / n;
+        for (let i = 0; i < n; i++) { a.vel += (a.omega * a.omega * (a.to - a.v) - 2 * a.zeta * a.omega * a.vel) * h; a.v += a.vel * h; }
+        if (a.v < a.lo) { a.v = a.lo; a.vel = 0; } else if (a.v > a.hi) { a.v = a.hi; a.vel = 0; }
+        if (Math.abs(a.to - a.v) < 0.05 && Math.abs(a.vel) < 0.5) { a.v = a.to; a.vel = 0; a.mode = "idle"; } else busy = true;
+      } else if (a.mode === "curve") {
+        const p = Math.min(1, (now - a.t0) / a.dur);
+        a.v = a.from + (a.to - a.from) * foldCurve(p);
+        if (p >= 1) { a.v = a.to; a.mode = "idle"; } else busy = true;
+      }
+    }
+    applyFluid();
+    if (busy) fluidRaf = requestAnimationFrame(fluidFrame);
+    else fluidSettled(); // Rust shrinks the clickable area to the shape it settled in
+  }
+  window.__fluidTest = { trk, KEYS }; // read by tests/island-fluid.py
+
+  // ---- the island: where it is and how big, closed and open ----
+  let isOpen = false;
+  let bridging = false, took = false;
+  let lastRect = "";
+  const NOTICE_H = 56;
+  function compactSize() {
+    if (island.classList.contains("notice")) return [Math.min(420, Math.max(250, $("c-notice").offsetWidth)), NOTICE_H];
+    if (island.classList.contains("drop")) return [Math.max(210, $("c-drop").offsetWidth), 38];
+    if (island.classList.contains("osd")) return [214, 32];
+    if (island.classList.contains("voice")) return [Math.max(150, $("c-voice").offsetWidth + 8), 36];
+    if (island.classList.contains("launch")) return [Math.max(168, $("c-launch").offsetWidth), 36];
+    const take = took ? [6, 2] : [0, 0]; // it swells a little as a window goes back in
+    if (fluid.on && island.classList.contains("quiet") && !fluid.peek) return [46 + take[0], 14 + take[1]]; // the resting drop
+    const peek = fluid.peek ? [10, 2] : take; // and while the pointer touches it
+    return [Math.max(84, $("c-in").offsetWidth + 28) + peek[0], (mediaShown() ? 36 : 26) + peek[1]];
+  }
+  function layout() {
+    const W = window.innerWidth;
+    const nw = content.offsetWidth;                                  // the full bar's natural width
+    const [cw, ch] = compactSize();
+    const openLeft = Math.max(12, Math.round((W - nw) / 2));         // the bar is always in the middle of the screen
+    const pillLeft = Math.round((W - cw) / 2);
+    lastOpenLeft = openLeft;
+    const s = island.style;
+    const raised = island.classList.contains("notice") || island.classList.contains("drop");
+    const bh = bridging && !isOpen ? WINDOW_H + 8 : ch; // a window coming out: the island reaches down to its top edge
+    if (fluid.on) fluidGo(isOpen ? { left: openLeft, top: 8, width: nw, height: BAR_H, rt: 22, rb: 22, neck: 0 } : { left: pillLeft, top: 0, width: cw, height: bh, rt: 0, rb: bridging ? 14 : raised ? 22 : Math.min(14, ch / 2), neck: cw });
+    else if (isOpen) { s.left = openLeft + "px"; s.top = "8px"; s.width = nw + "px"; s.height = BAR_H + "px"; }
+    else { s.left = pillLeft + "px"; s.top = "0px"; s.width = cw + "px"; s.height = bh + "px"; }
+    // The modules spread from the middle of the bar: how far each is from the middle, and its rank from the middle.
+    const kids = [...content.children].filter((el) => !el.hidden);
+    const mid = nw / 2;
+    kids.map((el) => ({ el, dx: el.offsetLeft + el.offsetWidth / 2 - mid }))
+      .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx))
+      .forEach((k, rank) => { k.el.style.setProperty("--dx", Math.round(k.dx) + "px"); k.el.style.setProperty("--r", rank); });
+    // Rust gets where things are, so only they take clicks and only the time on the pill opens the bar.
+    const chip = $("c-chip");
+    const resting = !island.classList.contains("notice") && !island.classList.contains("drop");
+    const inLeft = pillLeft + (cw - $("c-in").offsetWidth) / 2;
+    const tl = resting ? inLeft + chip.offsetLeft - 3 : W / 2 - 2;
+    const tw = resting ? chip.offsetWidth + 6 : 4;
+    const g = { open: [openLeft, nw], compact: [pillLeft, cw], compactH: ch, trigger: [Math.round(tl), Math.round(tw)] };
+    const key = JSON.stringify(g);
+    if (key !== lastRect) { lastRect = key; orbit.barRect(g); }
+  }
+  let settleTimer = 0;
+  function settledSoon() { if (fluid.on) return; clearTimeout(settleTimer); settleTimer = setTimeout(() => orbit.barSettled(), 820); }
+
+  // ---- the order of the bar: what you use most on the left, status on the right, a divider between groups ----
+  const GROUPS = [
+    ["start", "apps"],                              // start and your programs
+    ["find", "chat"],                               // go and ask
+    ["media"],                                      // what is playing
+    ["timer", "cpu", "ram"],                        // what is running
+    ["volume", "wifi", "bluetooth", "battery"],     // the PC's state
+    ["clipboard", "toggles"],                       // tools
+    ["clock", "settings"],                          // time and settings
+  ];
+  const POS = {};
+  GROUPS.forEach((g, gi) => g.forEach((m, mi) => { POS[m] = [gi, mi]; }));
+  const rank = (el) => { const p = POS[el.dataset.m]; return p ? p[0] * 100 + p[1] : 9999; };
+  const modulesOf = () => [...content.children].filter((el) => el.dataset.m);
+  function clearSeps() { content.querySelectorAll(".sep").forEach((s) => s.remove()); }
+  function addSeps() {
+    clearSeps();
+    let prev = null;
+    for (const el of modulesOf()) {
+      if (el.hidden) continue;
+      const g = POS[el.dataset.m] ? POS[el.dataset.m][0] : -1;
+      if (prev !== null && g !== prev) { const s = document.createElement("span"); s.className = "sep"; s.setAttribute("aria-hidden", "true"); content.insertBefore(s, el); }
+      prev = g;
+    }
+  }
+
+  // ---- settings ----
+  // Auto follows Windows: lively, or off when it asks for less motion. Applied at once, no restart.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function applyMotion() {
+    const m = (cfg && cfg.motion) || "auto";
+    document.documentElement.dataset.motion = m === "auto" ? (reduceMotion.matches ? "off" : "lively") : m;
+  }
+  reduceMotion.addEventListener("change", applyMotion);
+  applyMotion();
+  function applyConfig(c) {
+    if (!c) return;
+    cfg = c;
+    const root = document.documentElement;
+    root.dataset.theme = c.theme === "white" ? "white" : "black";
+    applyMotion();
+    root.dataset.hint = c.indicator === false ? "off" : "on";
+    const wantFluid = c.island === "fluid";
+    root.dataset.island = wantFluid ? "fluid" : "classic";
+    if (fluid.on !== wantFluid) {
+      fluid.on = wantFluid; fluid.ready = false; fluid.peek = false;
+      island.classList.remove("peek");
+      if (!wantFluid) $("pill").style.borderRadius = "";
+      layout();
+    }
+    root.dataset.mode = c.mode === "always" ? "always" : "hidden";
+    const want = new Set(c.modules || []);
+    clearSeps();
+    modulesOf().forEach((el) => { el.dataset.on = want.has(el.dataset.m) ? "1" : ""; });
+    // The bar reads in a fixed order, in groups, whatever order the settings file lists the modules in.
+    modulesOf().sort((a, b) => rank(a) - rank(b)).forEach((el) => content.appendChild(el));
+    renderAll();
+    closePanel();
+  }
+
+  // A module shows when it is switched on and, for the ones that depend on data, when it has something to show.
+  function renderAll() {
+    renderApps(); renderVolume(); renderWifi(); renderBattery(); renderTimer();
+    clearSeps();
+    for (const el of modulesOf()) {
+      const m = el.dataset.m;
+      let ok = el.dataset.on === "1";
+      if (m === "battery") ok = ok && !!S.battery;
+      if (m === "media") ok = ok && !!S.media;
+      el.hidden = !ok;
+    }
+    renderMedia(); // after the card is shown, so its progress line can start gliding
+    addSeps();
+    renderCompact();
+    layout();
+  }
+
+  // ---- the compact face: media when something plays, the time (or the timer) always ----
+  let lastPlayAt = 0;
+  function mediaShown() { return !!S.media && (S.media.playing || Date.now() - lastPlayAt < 20000); }
+  function setPlay(svg, playing) {
+    const to = playing ? "is-pause" : "is-play";
+    if (svg.classList.contains(to)) return false;
+    svg.classList.remove("is-play", "is-pause");
+    svg.classList.add(to);
+    return true;
+  }
+  function popBtn(btn) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); setTimeout(() => btn.classList.remove("pop"), 460); }
+  function nudge(btn) { btn.classList.remove("go"); void btn.offsetWidth; btn.classList.add("go"); setTimeout(() => btn.classList.remove("go"), 400); }
+  // The equaliser: four bars that rise and fall while it plays and ease down to rest when it does not.
+  const eqBars = [...document.querySelectorAll("#c-eq i")];
+  let eqRunning = false, eqLevel = 0;
+  function eqFrame(ts) {
+    const playing = !!(S.media && S.media.playing);
+    eqLevel += ((playing ? 1 : 0) - eqLevel) * 0.07;
+    eqBars.forEach((b, i) => {
+      const wave = 0.5 + 0.5 * Math.sin(ts / (170 + i * 45) + i * 1.9) * (0.6 + 0.4 * Math.sin(ts / 610 + i * 0.8));
+      b.style.transform = "scaleY(" + (0.28 + 0.72 * wave * eqLevel).toFixed(3) + ")";
+    });
+    if (mediaShown() && document.visibilityState !== "hidden") requestAnimationFrame(eqFrame); else eqRunning = false;
+  }
+  function startEq() { if (!eqRunning) { eqRunning = true; requestAnimationFrame(eqFrame); } }
+  function renderCompact() {
+    const m = mediaShown();
+    const was = !$("c-media").hidden;
+    $("c-media").hidden = !m;
+    if (m) {
+      const key = S.media.title + "\u0000" + (S.media.artist || "");
+      if ($("c-info").dataset.k !== key) {
+        $("c-info").dataset.k = key;
+        const t = S.media.title;
+        $("c-title-in").textContent = t;
+        $("c-artist").textContent = S.media.artist || "";
+        const box = $("c-title");
+        box.classList.remove("scroll");
+        // A long title scrolls: the text is doubled so the loop has no gap.
+        requestAnimationFrame(() => { if ($("c-title-in").offsetWidth > box.clientWidth) { $("c-title-in").textContent = t + "    " + t + "    "; box.classList.add("scroll"); } });
+        if (was) { $("c-info").classList.remove("swap"); void $("c-info").offsetWidth; $("c-info").classList.add("swap"); }
+      }
+      if (setPlay($("c-play-i"), S.media.playing) && was) popBtn($("c-play"));
+      startEq();
+    }
+    // The right-hand slot: Rust decides what wins (the timer, an event, a download, or the time); a timer the page has just started
+    // shows at once, before Rust has heard about it.
+    const slot = S.pill ? S.pill.slot : "clock";
+    const extra = (slot === "event" || slot === "download") && S.pill && S.pill.text ? slot : "";
+    const showTimer = !!timer && extra !== "event";
+    const showExtra = !!extra && !showTimer;
+    $("c-extra").hidden = !showExtra;
+    if (showExtra) {
+      $("c-extra").dataset.kind = extra;
+      $("c-extra-t").textContent = pillText(S.pill);
+      $("c-extra-i").setAttribute("d", extra === "event" ? "M5 5h14v14H5zM5 10h14M9 3v4M15 3v4" : "M12 4v11M7 11l5 5 5-5M5 20h14");
+    }
+    $("c-timer").hidden = !showTimer;
+    $("c-clock").hidden = showTimer || showExtra;
+    island.classList.toggle("dl", showExtra && extra === "download");
+    island.classList.toggle("quiet", !m && !showTimer && !showExtra);
+    if (showTimer && timer) $("c-ring").style.strokeDashoffset = String(100 - 100 * Math.min(1, Math.max(0, 1 - (timer.end - Date.now()) / timer.total)));
+  }
+  setInterval(() => { renderCompact(); layout(); }, 3000);
+  $("c-prev").addEventListener("click", () => { nudge($("c-prev")); orbit.barMedia("prev"); });
+  $("c-play").addEventListener("click", () => { popBtn($("c-play")); if (S.media) { S.media.pos = mediaPos(); S.media.at = Date.now(); S.media.playing = !S.media.playing; renderCompact(); renderMedia(); } orbit.barMedia("toggle"); });
+  $("c-next").addEventListener("click", () => { nudge($("c-next")); orbit.barMedia("next"); });
+  // The time is the way in: a click on it (or on the empty part of the pill) opens the bar. The media buttons only do their job.
+  $("compact").addEventListener("click", (e) => {
+    if (e.target.closest("#c-notice, #c-drop")) return; // a notice is dismissed, not opened
+    if (!e.target.closest(".cbtn")) orbit.barOpen();
+  });
+
+  // ---- taskbar apps ----
+  // Resting on a running app lists its windows under the bar; a click brings that window forward.
+  let winKey = null, winTimer = 0, winLeave = 0;
+  function previewApp(key) {
+    const a = S.apps.find((x) => x.key === key);
+    if (!a || (!(a.wins && a.wins.length) && !a.pinned)) return;
+    if (panelName && !hoverPanel()) return; // a panel the user opened is not replaced by a hover
+    winKey = key;
+    if (panelName === "win") renderPanel(); else if (panelName === "vol") { closePanel(); openPanel("win"); } else openPanel("win");
+  }
+  const hoverPanel = () => panelName === "win" || panelName === "vol";
+  const winClose = () => { clearTimeout(winLeave); winLeave = setTimeout(() => { if (hoverPanel() && !panel.matches(":hover") && !volDrag) closePanel(); }, 380); };
+  panel.addEventListener("mouseenter", () => clearTimeout(winLeave));
+  panel.addEventListener("mouseleave", () => { if (hoverPanel()) winClose(); });
+  // Pinned apps can be dragged sideways to change their order. A drag starts after 6 px; the click that follows it is swallowed.
+  let pinDrag = null, pinDragEnded = 0;
+  function pinEls() { return [...$("apps").children].filter((c) => c.dataset.pinned === "1"); }
+  function pinDragStart(e, el) {
+    if (e.button !== 0 || el.dataset.pinned !== "1" || nav) return;
+    const els = pinEls();
+    if (els.length < 2) return;
+    pinDrag = { el, els, from: els.indexOf(el), x: e.clientX, on: false, to: els.indexOf(el), slot: els.length > 1 ? els[1].offsetLeft - els[0].offsetLeft : 36 };
+  }
+  window.addEventListener("pointermove", (e) => {
+    const d = pinDrag;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.on) {
+      if (Math.abs(dx) < 6) return;
+      d.on = true;
+      clearTimeout(winTimer); closePanel();
+      $("apps").classList.add("reorder"); d.el.classList.add("drag");
+      try { d.el.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    d.to = Math.max(0, Math.min(d.els.length - 1, Math.round(d.from + dx / d.slot)));
+    d.el.style.transform = "translateX(" + dx + "px)";
+    d.els.forEach((o, i) => {
+      if (o === d.el) return;
+      const s = d.from < d.to && i > d.from && i <= d.to ? -d.slot : d.from > d.to && i >= d.to && i < d.from ? d.slot : 0;
+      o.style.transform = s ? "translateX(" + s + "px)" : "";
+    });
+  });
+  window.addEventListener("pointerup", () => {
+    const d = pinDrag;
+    pinDrag = null;
+    if (!d || !d.on) return;
+    pinDragEnded = Date.now();
+    const order = d.els.slice(); order.splice(d.from, 1); order.splice(d.to, 0, d.el);
+    d.els.forEach((o) => { o.style.transform = ""; o.classList.remove("drag"); });
+    $("apps").classList.remove("reorder");
+    // Show the new order at once; the saved order comes back from Rust with the next apps list.
+    const first = d.els.reduce((a, b) => ($("apps").children, [...$("apps").children].indexOf(a) < [...$("apps").children].indexOf(b) ? a : b));
+    order.forEach((o) => $("apps").insertBefore(o, first));
+    if (d.from !== d.to) { const keys = order.map((o) => o.dataset.key); S.apps.sort((a, b) => { const i = keys.indexOf(a.key), j = keys.indexOf(b.key); return i < 0 || j < 0 ? 0 : i - j; }); orbit.barPinOrder(keys); }
+  });
+  const appEls = new Map();
+  function renderApps() {
+    const box = $("apps");
+    const seen = new Set();
+    S.apps.forEach((a, i) => {
+      seen.add(a.key);
+      let el = appEls.get(a.key);
+      if (!el) {
+        el = document.createElement("button");
+        el.className = "app";
+        el.dataset.key = a.key;
+        el.addEventListener("click", (e) => {
+          if (Date.now() - pinDragEnded < 250) { e.stopImmediatePropagation(); return; }
+          // A pinned app that is not running starts (Rust starts only those): the island shows it opening. A running one only comes
+          // forward, which is quick enough to need nothing more than the press.
+          const a = S.apps.find((x) => x.key === el.dataset.key);
+          if (a && !a.count) { el.classList.add("opening"); launchShow(a.name, a.icon); }
+        });
+        el.addEventListener("click", (e) => { if (Date.now() - pinDragEnded < 250) { e.stopImmediatePropagation(); return; } clearTimeout(winTimer); if (panelName === "win") closePanel(); orbit.barApp(el.dataset.key, "click"); });
+        el.addEventListener("mouseenter", () => { clearTimeout(winLeave); clearTimeout(winTimer); winTimer = setTimeout(() => previewApp(el.dataset.key), panelName === "win" ? 90 : 450); });
+        el.addEventListener("mouseleave", () => { clearTimeout(winTimer); winClose(); });
+        el.addEventListener("pointerdown", (e) => pinDragStart(e, el));
+        el.addEventListener("auxclick", (e) => { if (e.button === 1) { e.preventDefault(); orbit.barApp(el.dataset.key, "middle"); } });
+        el.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+        el.addEventListener("contextmenu", (e) => { e.preventDefault(); orbit.barApp(el.dataset.key, "pin"); });
+        appEls.set(a.key, el);
+      }
+      el.dataset.pinned = a.pinned ? "1" : "";
+      el.classList.toggle("running", !!a.running);
+      el.classList.toggle("active", !!a.active);
+      el.classList.toggle("idle", !a.running);
+      el.setAttribute("data-notr", ""); el.title = a.name + (a.unread > 0 ? " - " + (a.unread > 1 ? __t("{n} unread notifications", { n: a.unread }) : __t("1 unread notification")) : "") + (a.count > 1 ? " (" + __t("{n} windows", { n: a.count }) + ")" : "") + (a.pinned ? "  -  " + __t("right click to unpin") : a.running ? "  -  " + __t("right click to pin") : "");
+      const iconKey = a.icon || "";
+      if (el.dataset.icon !== iconKey) {
+        el.dataset.icon = iconKey;
+        const old = el.querySelector("img,.letter");
+        if (old) old.remove();
+        if (a.icon) { const im = document.createElement("img"); im.src = a.icon; im.alt = ""; el.prepend(im); }
+        else { const l = document.createElement("span"); l.className = "letter"; l.textContent = (a.name || "?").trim().charAt(0).toUpperCase(); el.prepend(l); }
+      }
+      let ub = el.querySelector(".ubadge");
+      if (a.unread > 0) { if (!ub) { ub = document.createElement("span"); ub.className = "ubadge"; el.appendChild(ub); } const txt = a.unread > 9 ? "9+" : String(a.unread); if (ub.textContent !== txt) ub.textContent = txt; }
+      else if (ub) ub.remove();
+      let badge = el.querySelector(".badge");
+      if (a.count > 1) { if (!badge) { badge = document.createElement("span"); badge.className = "badge"; el.appendChild(badge); } badge.textContent = a.count; }
+      else if (badge) badge.remove();
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    });
+    for (const [k, el] of appEls) if (!seen.has(k)) { el.remove(); appEls.delete(k); }
+  }
+  $("apps").addEventListener("wheel", (e) => { $("apps").scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+
+  // ---- volume, Wi-Fi, Bluetooth, battery, media ----
+  function renderVolume() {
+    const v = S.volume;
+    if (!v) { $("vol-v").textContent = ""; return; }
+    $("vol-v").textContent = v.muted ? __t("mute") : v.level + "%";
+    $("vol-w").style.display = v.muted || v.level === 0 ? "none" : "";
+    $("vol").title = __t("Volume {level}%", { level: v.level }) + (v.muted ? " " + __t("(muted)") : "") + "  -  " + __t("rest on it for a slider, scroll or Up and Down to change, click to mute, right click for sound settings");
+  }
+  // The slider panel is built once and then only updated, so it is not torn down under the pointer while it is being dragged.
+  let volDrag = false, volSent = 0, volTimer = 0;
+  const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z";
+  function sendVol(l) {
+    clearTimeout(volTimer);
+    const wait = 40 - (Date.now() - volSent);
+    if (wait <= 0) { volSent = Date.now(); orbit.barVolume(l); } else volTimer = setTimeout(() => { volSent = Date.now(); orbit.barVolume(l); }, wait);
+  }
+  function renderVolPanel() {
+    const v = S.volume;
+    if (!v) { closePanel(); return; }
+    if (panel.dataset.k !== "vol") {
+      panel.dataset.k = "vol";
+      panel.innerHTML = '<h2>Volume</h2><div class="volrow"><button class="vm" id="vp-mute" type="button" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SPEAKER + '"/><path id="vp-wave" d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/><path id="vp-x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input class="vs" id="vp-s" type="range" min="0" max="100" step="1" aria-label="Volume" /><output id="vp-v"></output></div>';
+      const s = $("vp-s");
+      s.addEventListener("input", () => {
+        const l = Number(s.value);
+        if (S.volume) { S.volume.level = l; S.volume.muted = false; }
+        renderVolume(); renderVolPanel(); sendVol(l);
+      });
+      s.addEventListener("pointerdown", () => { volDrag = true; });
+      window.addEventListener("pointerup", () => { volDrag = false; });
+      $("vp-mute").addEventListener("click", () => { const m = !(S.volume && S.volume.muted); if (S.volume) S.volume.muted = m; renderVolume(); renderVolPanel(); orbit.barMute(m); });
+      panel.querySelector(".volrow").addEventListener("wheel", (e) => { e.preventDefault(); volBy(e.deltaY < 0 ? 5 : -5); }, { passive: false });
+    }
+    const s = $("vp-s");
+    if (!volDrag && Number(s.value) !== v.level) s.value = v.level;
+    s.style.setProperty("--p", (volDrag ? Number(s.value) : v.level) + "%");
+    s.classList.toggle("muted", !!v.muted);
+    $("vp-v").textContent = v.muted ? __t("mute") : v.level + "%";
+    $("vp-mute").classList.toggle("off", !!v.muted);
+    $("vp-wave").style.display = v.muted || v.level === 0 ? "none" : "";
+    $("vp-x").style.display = v.muted || v.level === 0 ? "" : "none";
+    reportPanel();
+  }
+  // Resting on the volume button opens the slider (the button itself still mutes on a click).
+  let volRest = 0;
+  $("vol").addEventListener("mouseenter", () => {
+    clearTimeout(winLeave); clearTimeout(volRest);
+    volRest = setTimeout(() => {
+      if (!S.volume || (panelName && !hoverPanel())) return;
+      if (panelName === "win") closePanel();
+      if (panelName !== "vol") openPanel("vol");
+    }, 350);
+  });
+  $("vol").addEventListener("mouseleave", () => { clearTimeout(volRest); winClose(); });
+  $("vol").addEventListener("click", () => { const m = !(S.volume && S.volume.muted); if (S.volume) S.volume.muted = m; renderVolume(); orbit.barMute(m); });
+  $("vol").addEventListener("contextmenu", (e) => { e.preventDefault(); orbit.barSound(); });
+  function volBy(d) {
+    if (!S.volume) return;
+    const next = Math.max(0, Math.min(100, S.volume.level + d));
+    S.volume.level = next; S.volume.muted = false; renderVolume(); orbit.barVolume(next);
+  }
+  $("vol").addEventListener("wheel", (e) => { e.preventDefault(); volBy(e.deltaY < 0 ? 5 : -5); }, { passive: false });
+
+  function renderWifi() {
+    const w = S.wifi;
+    const off = S.radios && S.radios.wifi === false;
+    const s = off || !w ? 0 : w.signal > 66 ? 3 : w.signal > 33 ? 2 : 1;
+    $("wifi").dataset.s = s;
+    $("wifi").classList.toggle("off", !!off);
+    $("wifi").title = off ? __t("Wi-Fi is off") : w ? __t("Wi-Fi: {ssid} ({signal}%)", { ssid: w.ssid, signal: w.signal }) : __t("Wi-Fi: not connected");
+    const boff = S.radios && S.radios.bluetooth === false;
+    $("bt").classList.toggle("off", !!boff);
+    $("bt").title = boff ? __t("Bluetooth is off") : __t("Bluetooth");
+  }
+  $("wifi").addEventListener("click", () => openPanel("net"));
+  $("bt").addEventListener("click", () => openPanel("net"));
+
+  // The battery follows what it is doing: charging (green, a flickering bolt), low (red), very low (red and blinking), full.
+  function renderBattery() {
+    const b = S.battery;
+    if (!b) return;
+    const el = $("bat");
+    $("bat-f").setAttribute("width", Math.round(11 * b.percent / 100));
+    $("bat-v").textContent = b.charging && b.percent >= 100 ? __t("Full") : b.percent + "%";
+    el.classList.toggle("charging", !!b.charging);
+    el.classList.toggle("low", b.percent <= 20 && !b.charging);
+    el.classList.toggle("crit", b.percent <= 10 && !b.charging);
+    el.classList.toggle("full", !!b.charging && b.percent >= 100);
+    el.title = __t("Battery {n}%", { n: b.percent }) + (b.charging ? " " + (b.percent >= 100 ? __t("(fully charged)") : __t("(charging)")) : b.percent <= 10 ? " " + __t("(very low)") : b.percent <= 20 ? " " + __t("(low)") : "");
+  }
+  $("bat").addEventListener("click", () => orbit.barBattery());
+
+  const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  function renderMedia() {
+    const m = S.media;
+    if (!m) return;
+    if (m.playing) lastPlayAt = Date.now();
+    if (m.at == null) m.at = Date.now();
+    $("m-title").textContent = m.title;
+    $("m-title").title = m.title + (m.artist ? "  -  " + m.artist : "");
+    $("m-artist").textContent = m.artist || "";
+    const art = S.mediaArt || "", img = $("m-art");
+    if ((img.dataset.src || "") !== art) { img.dataset.src = art; img.classList.remove("on"); img.src = art || BLANK; }
+    $("media").classList.toggle("paused", !m.playing);
+    if (setPlay($("m-play-i"), m.playing) && isOpen) popBtn($("m-play"));
+    mediaProgress();
+  }
+  // The cover shows once it has loaded; one that fails leaves the note tile.
+  $("m-art").addEventListener("load", () => $("m-art").classList.toggle("on", !!$("m-art").dataset.src));
+  $("m-art").addEventListener("error", () => $("m-art").classList.remove("on"));
+  // Time as 1:05 or 1:02:03.
+  function clock(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
+  }
+  // Where the track is now: the last position the player reported (at `at`, Unix ms), moved on by the time since while it plays.
+  function mediaPos() {
+    const m = S.media;
+    if (!m || !m.dur) return 0;
+    return Math.min(m.dur, m.pos + (m.playing ? Math.max(0, Date.now() - m.at) : 0));
+  }
+  // The line glides to the end in one linear transition from where it is, restarted only when the player reports something new
+  // (a seek, pause, new track), so it moves every frame without a timer. With motion off it steps once a second instead.
+  let progKey = "";
+  function mediaProgress() {
+    const m = S.media, bar = $("m-prog"), fill = $("m-prog-i");
+    if (!m || !m.dur) { bar.hidden = true; $("m-time").textContent = ""; progKey = ""; return; }
+    const pos = mediaPos();
+    bar.hidden = false; bar.dataset.seek = m.seek ? "1" : "";
+    $("m-time").textContent = clock(pos) + " / " + clock(m.dur);
+    bar.setAttribute("aria-valuenow", String(Math.round(pos / 1000))); bar.setAttribute("aria-valuemax", String(Math.round(m.dur / 1000)));
+    // A line that is not drawn (the card hidden) cannot start a transition, so it waits for the next call.
+    const glide = m.playing && isOpen && !!fill.offsetWidth && document.documentElement.dataset.motion !== "off";
+    const key = [m.pos, m.at, m.dur, m.playing, glide].join("|");
+    if (glide && key === progKey) return;
+    progKey = key;
+    fill.style.transition = "none";
+    fill.style.transform = "scaleX(" + (pos / m.dur).toFixed(4) + ")";
+    if (glide) { void fill.offsetWidth; fill.style.transition = "transform " + (m.dur - pos) + "ms linear"; fill.style.transform = "scaleX(1)"; }
+  }
+  setInterval(() => { if (isOpen && S.media && S.media.playing) mediaProgress(); }, 1000);
+  $("m-prog").addEventListener("click", (e) => {
+    const m = S.media;
+    if (!m || !m.seek || !m.dur) return;
+    const r = $("m-prog").getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    m.pos = Math.round(f * m.dur); m.at = Date.now();
+    mediaProgress();
+    orbit.barMedia("seek", m.pos);
+  });
+  $("m-prev").addEventListener("click", () => { nudge($("m-prev")); orbit.barMedia("prev"); });
+  $("m-play").addEventListener("click", () => { popBtn($("m-play")); if (S.media) { S.media.pos = mediaPos(); S.media.at = Date.now(); S.media.playing = !S.media.playing; renderMedia(); renderCompact(); } orbit.barMedia("toggle"); });
+  $("m-next").addEventListener("click", () => { nudge($("m-next")); orbit.barMedia("next"); });
+
+  // ---- clock ----
+  function tickClock() {
+    const d = new Date();
+    const loc = navigator.language || undefined;
+    const t = d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+    $("clock-t").textContent = t;
+    $("c-clock").textContent = t;
+    const a = (d.getSeconds() / 60) * 2 * Math.PI, moon = $("c-moon");
+    moon.style.cx = (15 + 12 * Math.cos(a)).toFixed(2) + "px";
+    moon.style.cy = (6 + 3.4 * Math.sin(a)).toFixed(2) + "px";
+    moon.classList.toggle("back", Math.sin(a) < 0); // the far side of the ring: behind the planet
+    $("clock-d").textContent = d.toLocaleDateString(loc, { weekday: "short", day: "numeric" });
+    $("clock").title = d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  function setStat(name, pct) {
+    $(name + "-v").textContent = pct + "%";
+    $(name + "-m").style.width = pct + "%";
+    $(name).classList.toggle("hot", pct >= 90);
+  }
+
+  // ---- timer ----
+  let timer = null; // { end, total } in ms
+  function fmt(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
+  let timerSent = null;
+  function renderTimer() {
+    if (timerSent !== !!timer) { timerSent = !!timer; orbit.barTimer(timerSent); }
+    $("timer").classList.toggle("run", !!timer);
+    $("timer-left").hidden = !timer;
+    if (timer) {
+      const left = timer.end - Date.now();
+      $("timer-left").textContent = fmt(left);
+      $("c-left").textContent = fmt(left);
+      $("progress").style.width = "calc((100% - 28px) * " + Math.min(1, Math.max(0, 1 - left / timer.total)).toFixed(4) + ")";
+    } else {
+      $("progress").style.width = "0";
+    }
+    renderCompact();
+  }
+  setInterval(() => {
+    if (!timer) return;
+    if (Date.now() >= timer.end) {
+      const mins = Math.round(timer.total / 60000);
+      timer = null; renderTimer(); layout(); orbit.barTimerDone();
+      $("timer").classList.add("done"); setTimeout(() => $("timer").classList.remove("done"), 2000);
+      if (panelName === "timer") renderPanel();
+      pushNotice({ kind: "timer", app: "Timer", title: "Timer done", body: mins + " minute" + (mins === 1 ? "" : "s") + " are up" });
+      return;
+    }
+    renderTimer();
+  }, 250);
+
+  // ---- notices: something happened, and the island tells you by growing out of the pill ----
+  const NOTICE_ICON = {
+    battery: '<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3M11.6 8.8l-2.4 3.4h3l-2.4 3.2"/></svg>',
+    toast: '<svg viewBox="0 0 24 24"><path d="M18 16v-4.5a6 6 0 10-12 0V16l-2 2.5h16zM10 20a2 2 0 004 0"/></svg>',
+    timer: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/></svg>',
+    drop: '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  };
+  const queue = [];
+  let showing = null, noticeTimer = 0, paused = false;
+  function pushNotice(n) {
+    if (queue.length > 6) queue.shift();
+    queue.push(n);
+    if (!showing) nextNotice();
+  }
+  function nextNotice() {
+    clearTimeout(noticeTimer);
+    const n = queue.shift();
+    if (!n) { showing = null; island.classList.remove("notice", "k-battery", "k-low", "leaving"); layout(); settledSoon(); return; }
+    showing = n;
+    setNoticeIcon($("n-icon"), n);
+    $("n-title").innerHTML = "";
+    if (n.app) { const a = document.createElement("span"); a.id = "n-app"; a.textContent = nx(n, n.app); $("n-title").append(a); }
+    $("n-title").append(document.createTextNode(nx(n, n.title || "")));
+    $("n-body").textContent = nx(n, n.body || "");
+    $("n-acts").hidden = n.tid == null;
+    $("n-more").hidden = !queue.length;
+    $("n-more").textContent = "+" + queue.length;
+    // With messages waiting, each stays a little shorter.
+    const ms = Math.max(2600, (n.ms || 5200) - queue.length * 700);
+    island.classList.toggle("k-battery", n.kind === "battery");
+    island.classList.toggle("k-low", n.kind === "battery" && /low/i.test(n.title || ""));
+    if (isOpen) {
+      // The bar is open: the notice shows as a card under it instead.
+      showPanelNotice(n);
+    } else {
+      island.classList.add("notice");
+      requestAnimationFrame(() => { layout(); settledSoon(); });
+    }
+    noticeTimer = setTimeout(endNotice, ms);
+  }
+  // The icon is the app's own logo when Windows gave one, otherwise a symbol for the kind of notice.
+  function setNoticeIcon(box, n) {
+    box.className = n.logo ? "logo" : "";
+    box.textContent = "";
+    if (n.logo) { const im = document.createElement("img"); im.alt = ""; im.src = n.logo; box.appendChild(im); }
+    else box.innerHTML = NOTICE_ICON[n.kind] || NOTICE_ICON.info;
+  }
+  function endNotice() {
+    if (paused) { noticeTimer = setTimeout(endNotice, 1200); return; }
+    if (island.classList.contains("leaving")) return;
+    clearTimeout(noticeTimer);
+    island.classList.add("leaving"); // it lifts away first, then the pill shrinks
+    setTimeout(() => {
+      island.classList.remove("notice", "k-battery", "k-low", "leaving");
+      if (isOpen && panelName === "notice") closePanel();
+      layout(); settledSoon();
+      setTimeout(nextNotice, 360);
+    }, 250);
+  }
+  $("c-notice").addEventListener("pointerenter", () => { paused = true; });
+  $("c-notice").addEventListener("pointerleave", () => { paused = false; });
+  $("c-notice").addEventListener("click", () => { paused = false; endNotice(); });
+  // Open starts the app that sent it, Dismiss clears it from Windows; both end the notice here too.
+  $("n-open").addEventListener("click", () => { if (showing && showing.tid != null) orbit.barNotice("open", showing.tid); });
+  $("n-dismiss").addEventListener("click", () => { if (showing && showing.tid != null) orbit.barNotice("dismiss", showing.tid); });
+  function showPanelNotice(n) {
+    panelName = "notice"; panel.dataset.k = "";
+    panel.innerHTML = '<div class="row cur ncard"><span class="nc-icon"></span><span class="nc-text" data-notr><b></b><span class="meta"></span></span></div>';
+    const ic = panel.querySelector(".nc-icon");
+    if (n.logo) { ic.classList.add("logo"); const im = document.createElement("img"); im.alt = ""; im.src = n.logo; ic.appendChild(im); }
+    else ic.innerHTML = (NOTICE_ICON[n.kind] || NOTICE_ICON.info).replace("<svg", '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"');
+    panel.querySelector("b").textContent = (n.app ? nx(n, n.app) + "  " : "") + nx(n, n.title || "");
+    panel.querySelector(".meta").textContent = nx(n, n.body || "");
+    if (n.tid != null) {
+      const acts = document.createElement("div"); acts.className = "presets";
+      [["Open", "open"], ["Dismiss", "dismiss"]].forEach(([label, act]) => {
+        const b = document.createElement("button"); b.textContent = label;
+        b.addEventListener("click", () => { orbit.barNotice(act, n.tid); paused = false; endNotice(); });
+        acts.appendChild(b);
+      });
+      panel.appendChild(acts);
+    }
+    panel.classList.add("on");
+    reportPanel();
+  }
+
+  // ---- files dropped on the island ----
+  orbit.onBarDrag((p) => {
+    if (p.on) { island.classList.add("drop"); $("d-text").textContent = p.count > 1 ? __t("Drop {n} files to ask Orbit", { n: p.count }) : __t("Drop to ask Orbit"); }
+    else island.classList.remove("drop");
+    if (p.dropped) pushNotice({ kind: "drop", app: "Orbit", title: "Opening the chat", body: "Your files are attached", ms: 2400 });
+    requestAnimationFrame(() => { layout(); settledSoon(); });
+  });
+
+  // ---- drop-down panel ----
+  let panelName = null;
+  const ICON = {
+    dark: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+    mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    dnd: '<path d="M18 16v-4.5a6 6 0 10-12 0V16l-2 2.5h16zM10 20a2 2 0 004 0"/><path d="M4 4l16 16"/>',
+    screenshot: '<path d="M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16"/><circle cx="12" cy="12" r="3"/>',
+    ocr: '<path d="M4 7V5h4M16 5h4v2M20 17v2h-4M8 19H4v-2"/><path d="M8 9h8M8 12h8M8 15h5"/>',
+    wifi: '<path d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.7 16a5 5 0 016.6 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/>',
+    bt: '<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+  };
+  function tile(name, label, on, disabled) {
+    return '<button class="tile' + (on ? " on" : "") + '" data-t="' + name + '"' + (disabled ? " disabled" : "") + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + "</svg>" + label + "</button>";
+  }
+  function bars(sig) { return sig > 66 ? "strong" : sig > 33 ? "good" : "weak"; }
+  function renderPanel() {
+    if (!panelName || panelName === "notice") return;
+    if (panelName === "start") {
+      const apps = S.startApps;
+      let h = "<h2>All apps</h2>";
+      if (!apps) h += '<p class="note">Loading apps…</p>';
+      else h += '<div class="sgrid">' + apps.map((a, i) => '<button class="sapp" data-sa="' + i + '"><span class="ic"></span><span class="nm"></span></button>').join("") + "</div>";
+      h += '<div class="foot"><button id="st-native">Windows Start menu</button></div>';
+      panel.innerHTML = h;
+      (apps || []).forEach((a, i) => {
+        const b = panel.querySelector('[data-sa="' + i + '"]');
+        b.setAttribute("data-notr", ""); b.title = a.name;
+        b.querySelector(".nm").textContent = a.name;
+        const ic = b.querySelector(".ic");
+        if (a.icon) { const im = document.createElement("img"); im.alt = ""; im.src = a.icon; ic.replaceWith(im); }
+        else { ic.className = "letter"; ic.textContent = (a.name || "?").trim().charAt(0).toUpperCase(); }
+        b.addEventListener("click", () => {
+          orbit.barStartApp(a.id);
+          launchFly(b.querySelector("img, .letter"));
+          launchShow(a.name, a.icon);
+          setTimeout(closePanel, flyMs());
+        });
+      });
+      $("st-native").addEventListener("click", () => { closePanel(); orbit.barStart(); });
+      stagger();
+      return;
+    }
+    if (panelName === "toggles") {
+      panel.innerHTML = "<h2>Quick settings</h2><div class=\"tiles\">" +
+        tile("dark", "Dark mode", S.toggles.dark) +
+        tile("mute", "Mute", !!(S.volume && S.volume.muted)) +
+        tile("dnd", "Do not disturb", S.toggles.dnd) +
+        tile("screenshot", "Screenshot", false) +
+        tile("ocr", "Screen text", false) + "</div>";
+      panel.querySelectorAll(".tile").forEach((b) => b.addEventListener("click", () => {
+        const n = b.dataset.t;
+        if (n === "dark") S.toggles.dark = !S.toggles.dark;
+        if (n === "dnd") S.toggles.dnd = !S.toggles.dnd;
+        if (n === "mute" && S.volume) S.volume.muted = !S.volume.muted;
+        orbit.barToggle(n);
+        if (n === "screenshot" || n === "ocr") { closePanel(); return; }
+        renderPanel(); renderVolume();
+      }));
+    } else if (panelName === "net") {
+      const n = S.net || {};
+      const wOn = n.wifi != null ? n.wifi : S.radios ? S.radios.wifi : null;
+      const bOn = n.bluetooth != null ? n.bluetooth : S.radios ? S.radios.bluetooth : null;
+      const sw = (name, on, unknown) => '<button class="tile sw' + (on ? " on" : "") + '" data-t="' + name + '" role="switch" aria-checked="' + on + '"' + (unknown ? " disabled" : "") + "></button>";
+      let h = '<div class="sec"><span>Wi-Fi</span>' + sw("wifi", wOn === true, wOn == null) + "</div>";
+      const nets = n.networks || [];
+      if (wOn === false) h += "<p class=\"note\">Wi-Fi is off.</p>";
+      else if (!nets.length) h += "<p class=\"note\">" + (S.net ? "No networks found." : "Looking for networks…") + "</p>";
+      nets.forEach((w, i) => { h += "<button class=\"row" + (w.connected ? " cur" : "") + "\" data-net=\"" + i + "\"><span class=\"sig\" data-n=\"" + Math.max(1, Math.min(4, Math.ceil(w.signal / 25))) + "\"><i></i><i></i><i></i><i></i></span><span class=\"nm\"></span><span class=\"meta\">" + (w.connected ? "Connected" : w.known ? "Saved" : w.secured ? "Secured" : "Open") + "</span></button>"; });
+      h += '<div class="foot"><button data-open="wifi">Wi-Fi settings</button></div>';
+      h += '<div class="sec"><span>Bluetooth</span>' + sw("bt", bOn === true, bOn == null) + "</div>";
+      const devs = n.devices || [];
+      if (bOn === false) h += "<p class=\"note\">Bluetooth is off.</p>";
+      else if (!devs.length) h += "<p class=\"note\">" + (S.net ? "No paired devices." : "Looking for devices…") + "</p>";
+      devs.forEach((d, i) => { h += "<div class=\"row\" data-dev=\"" + i + "\"><span class=\"dot" + (d.connected ? " up" : "") + "\"></span><span class=\"nm\"></span><span class=\"meta\">" + (d.connected ? "Connected" : "Paired") + "</span></div>"; });
+      h += '<div class="foot"><button data-open="bt">Bluetooth settings</button></div>';
+      panel.innerHTML = h;
+      stagger();
+      panel.querySelectorAll("[data-net]").forEach((b) => { const w = nets[Number(b.dataset.net)]; b.querySelector(".nm").textContent = w.ssid; b.addEventListener("click", () => { if (w.connected) return; if (w.known) orbit.barWifiConnect(w.ssid); else orbit.barWifi(); }); });
+      panel.querySelectorAll("[data-dev]").forEach((r) => { r.querySelector(".nm").textContent = devs[Number(r.dataset.dev)].name; });
+      panel.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.open === "wifi") orbit.barWifi(); else orbit.barBluetooth(); }));
+      panel.querySelectorAll(".tile").forEach((b) => b.addEventListener("click", () => {
+        const kind = b.dataset.t === "wifi" ? "wifi" : "bluetooth";
+        const cur = kind === "wifi" ? wOn : bOn;
+        if (cur == null) return;
+        if (!S.net) S.net = {};
+        S.net[kind] = !cur; renderPanel();
+        orbit.barRadio(kind, !cur);
+      }));
+    } else if (panelName === "clipboard") {
+      if (!cfg.clipboardHistory) {
+        panel.innerHTML = "<h2>Clipboard</h2><p class=\"note\">Clipboard history is off. It keeps what you copy in memory only, never on disk, and skips what password managers copy. Turn it on in Settings, Orbit Bar.</p><button class=\"tile\" id=\"clip-set\" style=\"width:100%;height:36px;flex-direction:row\">Open settings</button>";
+        $("clip-set").addEventListener("click", () => orbit.barSettings());
+      } else if (!S.clip.length) {
+        panel.innerHTML = "<h2>Clipboard</h2><p class=\"note\">Nothing copied yet. Text you copy appears here.</p>";
+      } else {
+        panel.innerHTML = "<h2>Clipboard<button id=\"clip-clear\">Clear</button></h2>";
+        S.clip.forEach((c) => {
+          const row = document.createElement("button");
+          row.className = "clip"; row.dataset.id = c.id;
+          const txt = document.createElement("span"); txt.className = "txt"; txt.textContent = c.text.length > 220 ? c.text.slice(0, 220) + "…" : c.text;
+          const pin = document.createElement("span"); pin.className = "pin" + (c.pinned ? " is" : ""); pin.title = c.pinned ? "Unpin" : "Pin"; pin.textContent = c.pinned ? "★" : "☆";
+          row.append(txt, pin);
+          row.addEventListener("click", (e) => {
+            if (e.target === pin) { orbit.barClip("pin", c.id); return; }
+            orbit.barClip("copy", c.id); row.classList.add("copied"); setTimeout(() => row.classList.remove("copied"), 500);
+          });
+          panel.appendChild(row);
+        });
+        $("clip-clear").addEventListener("click", () => orbit.barClip("clear", 0));
+      }
+    } else if (panelName === "vol") {
+      renderVolPanel();
+    } else if (panelName === "win") {
+      const a = S.apps.find((x) => x.key === winKey);
+      if (!a || (!(a.wins && a.wins.length) && !a.pinned)) { closePanel(); return; }
+      panel.innerHTML = "<h2></h2>";
+      panel.firstChild.textContent = a.name;
+      (a.wins || []).forEach((w) => {
+        const row = document.createElement("button");
+        row.className = "row"; row.dataset.h = w.h;
+        const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = w.t || a.name;
+        row.appendChild(nm);
+        row.addEventListener("click", () => { orbit.barAppWindow(w.h); closePanel(); });
+        panel.appendChild(row);
+      });
+      // Pinning, in plain sight (right click on the icon does the same).
+      if (a.pinned || a.canPin) {
+        const pin = document.createElement("button");
+        pin.className = "row pinrow";
+        const lab = document.createElement("span"); lab.className = "nm"; lab.textContent = a.pinned ? "Unpin from the bar" : "Pin to the bar";
+        pin.appendChild(lab);
+        pin.addEventListener("click", () => { orbit.barApp(a.key, "pin"); closePanel(); });
+        panel.appendChild(pin);
+      }
+    } else if (panelName === "timer") {
+      if (timer) {
+        panel.innerHTML = "<h2>Timer</h2><p class=\"note\">" + __t("{time} left.", { time: fmt(timer.end - Date.now()) }) + "</p><div class=\"presets\"><button id=\"t-cancel\">Cancel timer</button></div>";
+        $("t-cancel").addEventListener("click", () => { timer = null; renderTimer(); layout(); closePanel(); });
+      } else {
+        panel.innerHTML = "<h2>Timer</h2><div class=\"presets\">" + [5, 10, 25, 45, 60].map((m) => "<button data-mins=\"" + m + "\">" + __t("{n} min", { n: m }) + "</button>").join("") + "</div>";
+        panel.querySelectorAll("[data-mins]").forEach((b) => b.addEventListener("click", () => {
+          const ms = Number(b.dataset.mins) * 60000;
+          timer = { end: Date.now() + ms, total: ms }; renderTimer(); layout(); closePanel();
+        }));
+      }
+    }
+    reportPanel();
+    if (nav) navShow(); // the panel was drawn again: the ring stays on the same item
+  }
+  // The card's width and where it hangs: under the button that opened it, kept inside the bar's width.
+  const PANEL_W = { start: 440, net: 360, clipboard: 380, toggles: 336, timer: 300, vol: 300, win: 320, notice: 380 };
+  let lastOpenLeft = 0, panelLeft = 0, panelW = 0, enterTimer = 0;
+  function panelAnchor() {
+    if (panelName === "start") return $("start");
+    if (panelName === "toggles") return $("tog");
+    if (panelName === "clipboard") return $("clipb");
+    if (panelName === "timer") return $("timer");
+    if (panelName === "vol") return $("vol");
+    if (panelName === "net") return $("wifi").hidden ? $("bt") : $("wifi");
+    if (panelName === "win") return [...document.querySelectorAll("#apps .app")].find((e) => e.dataset.key === winKey) || null;
+    return null;
+  }
+  function placePanel() {
+    const w = PANEL_W[panelName] || 340, bw = content.offsetWidth;
+    const a = panelAnchor();
+    let cx = bw / 2;
+    if (a && !a.hidden) { const ar = a.getBoundingClientRect(), ir = island.getBoundingClientRect(); if (ar.width) cx = ar.left + ar.width / 2 - ir.left; }
+    const left = bw <= w ? (bw - w) / 2 : Math.min(Math.max(cx - w / 2, 0), bw - w);
+    panelLeft = left; panelW = w;
+    panel.style.width = w + "px"; panel.style.left = left + "px";
+    panel.style.setProperty("--ox", Math.round(cx - left) + "px");
+  }
+  function stagger() { [...panel.children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 8))); }
+  function openPanel(name) {
+    if (panelName === name) { closePanel(); return; }
+    if (nav) { navBarIdx = navIdx; navIdx = 0; } // into the panel: remember where on the bar we were
+    panel.dataset.k = "";
+    panelName = name; renderPanel(); placePanel(); stagger();
+    panel.classList.add("on", "enter");
+    clearTimeout(enterTimer); enterTimer = setTimeout(() => panel.classList.remove("enter"), 800);
+    if (nav) setTimeout(navShow, 60);
+    $("clipb").classList.toggle("on", name === "clipboard");
+    $("tog").classList.toggle("on", name === "toggles");
+    if (name === "net") orbit.barNetRefresh();
+    if (name === "start") orbit.barStartRefresh();
+  }
+  function closePanel() {
+    if (!panelName && !panel.classList.contains("on")) return;
+    panelName = null; panel.dataset.k = ""; panel.classList.remove("on"); orbit.barPanel(0);
+    $("clipb").classList.remove("on"); $("tog").classList.remove("on");
+    if (nav) { navIdx = navBarIdx; navShow(); } // back to the bar, on the button that opened the panel
+  }
+  // The clickable area has to cover the panel: it starts 8 px under the bar (which is 44 px tall at 8 px down), so tell Rust how much
+  // taller than the 68 px strip it needs to be.
+  function reportPanel() {
+    if (!panelName) return;
+    placePanel();
+    orbit.barPanel(Math.max(0, Math.ceil(panel.offsetHeight) + 6 + 44 + 8 + 12 - WINDOW_H), Math.round(lastOpenLeft + panelLeft), Math.round(panelW));
+  }
+  new ResizeObserver(reportPanel).observe(panel);
+  $("clipb").addEventListener("click", () => openPanel("clipboard"));
+  $("tog").addEventListener("click", () => openPanel("toggles"));
+  $("timer").addEventListener("click", () => openPanel("timer"));
+
+  // ---- the keyboard: the shortcut opens the bar, arrows move, Enter chooses, Esc leaves ----
+  let nav = false, navIdx = 0, navBarIdx = 0;
+  const mkRing = () => { const r = document.createElement("div"); r.className = "navring snap"; return r; };
+  const rings = { bar: mkRing(), panel: mkRing() };
+  function navItems() {
+    const root = panelName && panelName !== "notice" ? panel : content;
+    return [...root.querySelectorAll("button")].filter((b) => !b.disabled && !b.closest("[hidden]") && b.offsetParent !== null);
+  }
+  // Where an item is, from layout (not from what is drawn), so the ring is right even while things are still animating.
+  function itemBox(el, inPanel) {
+    // Add up the positions of the item and of every container between it and the bar (or the panel). Some containers count as the
+    // offset parent because of their effects (apps, media), others do not, so the chain is walked rather than assumed.
+    const stop = inPanel ? panel : content;
+    let x = 0, y = 0, n = el;
+    while (n && n !== stop) {
+      x += n.offsetLeft; y += n.offsetTop;
+      if (n.id === "apps") x -= n.scrollLeft; // the apps row scrolls: what is shown is shifted by how far
+      n = n.offsetParent;
+    }
+    if (!inPanel) { x += content.offsetLeft - content.offsetWidth / 2; y += content.offsetTop; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  function navShow() {
+    const items = navItems();
+    document.querySelectorAll(".nav-focus").forEach((b) => b.classList.remove("nav-focus"));
+    const inPanel = !!(panelName && panelName !== "notice");
+    const ring = inPanel ? rings.panel : rings.bar;
+    (inPanel ? rings.bar : rings.panel).classList.remove("on");
+    if (!nav || !items.length) { ring.classList.remove("on"); return; }
+    navIdx = Math.max(0, Math.min(navIdx, items.length - 1));
+    const el = items[navIdx];
+    el.classList.add("nav-focus");
+    el.scrollIntoView({ inline: "nearest", block: "nearest" });
+    const root = inPanel ? panel : $("pill");
+    let fresh = false;
+    if (ring.parentNode !== root) { root.appendChild(ring); ring.classList.add("snap"); fresh = true; }
+    const b = itemBox(el, inPanel), pad = 3;
+    ring.style.width = (b.w + pad * 2) + "px";
+    ring.style.height = (b.h + pad * 2) + "px";
+    ring.style.transform = "translate(" + (b.x - pad) + "px," + (b.y - pad) + "px)";
+    ring.style.borderRadius = getComputedStyle(el).borderRadius;
+    ring.classList.add("on");
+    // The first placement appears where the item is; every move after that glides.
+    if (fresh || ring.classList.contains("snap")) requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("snap")));
+  }
+  function navStart() { nav = true; navIdx = 0; setTimeout(navShow, 450); }
+  function navStop() { nav = false; navShow(); rings.bar.classList.remove("on"); rings.panel.classList.remove("on"); }
+  const nx = (n, s) => (n.kind === "toast" ? s : __tx(s)); // Windows notifications are other apps' words, Orbit's own notices are translated
+  const pillText = (p) => {
+    const t = p.text || "";
+    if (p.slot === "download") return __t("Downloading {name}", { name: t.replace(/^Downloading /, "") });
+    const m = /^(.*) · (now|\d+ min)$/.exec(t);
+    return m ? m[1] + " · " + (m[2] === "now" ? __t("now") : __t("{n} min", { n: parseInt(m[2], 10) })) : t;
+  };
+  const OPENS_PANEL = { clipb: "clipboard", tog: "toggles", timer: "timer", wifi: "net", bt: "net" };
+  function navKey(k) {
+    const items = navItems();
+    if (!items.length) { if (k === "esc") orbit.barNavEnd(); return; }
+    const cur = items[Math.min(navIdx, items.length - 1)];
+    const move = (d) => { navIdx = (navIdx + d + items.length) % items.length; navShow(); };
+    if (k === "esc") { if (panelName) closePanel(); else orbit.barNavEnd(); return; }
+    if (k === "enter") { cur.click(); setTimeout(navShow, 80); return; }
+    if (k === "left") return move(-1);
+    if (k === "right") return move(1);
+    // Up and Down: inside a panel they move through its items; on the bar they change the volume, or open and close a panel.
+    if (panelName && panelName !== "notice") return move(k === "down" ? 1 : -1);
+    if (cur.id === "vol") return volBy(k === "up" ? 5 : -5);
+    if (OPENS_PANEL[cur.id]) { if (k === "down") cur.click(); else closePanel(); }
+  }
+  orbit.onBarNav((p) => { if (p.on) navStart(); else navStop(); });
+  orbit.onBarNavKey((p) => navKey(p.key));
+
+  // ---- the waiting animation, and the island opening and folding ----
+  function showWait(p) {
+    island.style.setProperty("--ms", ((p && p.ms) || 650) + "ms");
+    island.classList.remove("arming");
+    void island.offsetWidth; // restart the animation from the start
+    island.classList.add("arming");
+  }
+  function hideWait() { island.classList.remove("arming"); }
+  function openBar() {
+    hideWait();
+    isOpen = true;
+    fluid.peek = false;
+    island.classList.remove("peek");
+    island.classList.add("open", fluid.on ? "x" : "jelly");
+    island.classList.remove("osd");
+    progKey = ""; mediaProgress();
+    if (startPending) { startPending = false; setTimeout(() => { if (isOpen && panelName !== "start") openPanel("start"); }, 200); }
+    setTimeout(() => island.classList.remove("jelly"), 760);
+    layout();
+    settledSoon();
+  }
+  function closeBar() {
+    closePanel(); hideWait();
+    isOpen = false;
+    island.classList.remove("open");
+    layout();
+    settledSoon();
+    if (!showing && queue.length) nextNotice();
+  }
+
+  // ---- buttons ----
+  $("start").addEventListener("click", () => openPanel("start"));
+  $("find").addEventListener("click", () => orbit.barFind());
+  $("chat").addEventListener("click", () => orbit.barChat());
+  $("settings").addEventListener("click", () => orbit.barSettings());
+
+  // ---- what Rust sends ----
+  orbit.onBarStats((s) => { setStat("cpu", s.cpu); setStat("ram", s.ram); });
+  orbit.onBarConfig(applyConfig);
+  orbit.onBarSys((p) => {
+    if (p.notice) pushNotice(p.notice);
+    if (p.launch) launchDone(p.launch);
+    for (const k of Object.keys(p)) { if (k === "notice" || k === "launch") continue; S[k] = k === "clip" || k === "apps" ? (p[k] || []) : p[k]; }
+    renderAll();
+    if (panelName === "start" && "startApps" in p) renderPanel();
+    if (panelName && ("clip" in p || "toggles" in p || "volume" in p || "net" in p || "radios" in p || ("apps" in p && panelName === "win") || ("volume" in p && panelName === "vol"))) renderPanel();
+  });
+  orbit.onBarPeek((p) => {
+    if (!fluid.on) return;
+    fluid.peek = !!p.on && !isOpen;
+    island.classList.toggle("peek", fluid.peek);
+    layout();
+  });
+  // A click inside the open bar: one the pointer opened now folds like a clicked one.
+  island.addEventListener("pointerdown", () => { if (fluid.on && isOpen) orbit.barInteract(); }, true);
+  // ---- the Windows key opens Orbit's Start; the volume keys show the volume here ----
+  let startPending = false, osdTimer = 0;
+  orbit.onBarStartOpen(() => {
+    if (isOpen) { if (panelName !== "start") openPanel("start"); }
+    else startPending = true; // opened once the bar has unfolded (openBar)
+  });
+  orbit.onBarOsd((p) => {
+    S.volume = Object.assign({}, S.volume || {}, { level: p.level, muted: !!p.muted });
+    renderVolume();
+    if (panelName === "vol") renderVolPanel();
+    const o = $("c-osd");
+    o.classList.toggle("muted", !!p.muted);
+    $("o-f").style.width = (p.muted ? 0 : p.level) + "%";
+    $("o-v").textContent = p.muted ? __t("mute") : p.level + "%";
+    $("o-w").style.display = p.muted || p.level === 0 ? "none" : "";
+    if (isOpen) return; // the open bar's own volume button shows it
+    island.classList.add("osd");
+    clearTimeout(osdTimer);
+    osdTimer = setTimeout(() => { island.classList.remove("osd"); layout(); }, 1600);
+    layout();
+  });
+
+  // ---- the voice on the island ----
+  let voiceEnd = 0;
+  const VB = [...document.querySelectorAll(".vbars i")];
+  const VW = [0.55, 0.8, 1, 0.8, 0.55];
+  orbit.onBarVoice((p) => {
+    const m = p.mode || "";
+    if (m === "level") {
+      if ($("c-voice").dataset.s !== "listen") return;
+      const l = Math.min(1, Math.max(0, Number(p.level) || 0));
+      VB.forEach((b, i) => { b.style.height = (5 + Math.min(1, l * 2.2) * 14 * VW[i] * (0.8 + Math.random() * 0.4)).toFixed(1) + "px"; });
+      return;
+    }
+    clearTimeout(voiceEnd);
+    if (m === "end") { island.classList.remove("voice"); VB.forEach((b) => (b.style.height = "")); layout(); return; }
+    const st = m === "listen" ? "listen" : m === "status" ? "think" : m === "error" ? "error" : "speak";
+    $("c-voice").dataset.s = st;
+    if (st !== "listen") VB.forEach((b) => (b.style.height = ""));
+    $("v-label").textContent = st === "error" ? __tx(p.error || "Something went wrong") : st === "listen" ? __t("Listening") : st === "think" ? __tx(p.label || "Transcribing") : __t("Reading aloud");
+    island.classList.add("voice");
+    if (st === "error") voiceEnd = setTimeout(() => { island.classList.remove("voice"); layout(); }, 3200);
+    layout();
+  });
+  // ---- an app opening from the bar ----
+  // The island holds the app's icon and name until Rust sees its first window (or the window in front change), then the icon sinks
+  // toward the window and the island folds. Rust gives up after 10 s; the page lets go a second later on its own.
+  let launching = null, launchTimer = 0;
+  const still = () => document.documentElement.dataset.motion === "off";
+  function launchShow(name, icon) {
+    clearTimeout(launchTimer);
+    launching = { name: name || "" };
+    const ic = $("l-icon");
+    ic.textContent = ""; ic.className = "";
+    if (icon) { const im = document.createElement("img"); im.alt = ""; im.src = icon; ic.append(im); ic.className = "img"; }
+    else ic.textContent = (launching.name.trim().charAt(0) || "?").toUpperCase();
+    $("l-label").textContent = __t("Opening {name}", { name: launching.name });
+    const c = $("c-launch");
+    c.dataset.s = ""; void c.offsetWidth; c.dataset.s = "wait"; // the entrance plays again for a second app
+    island.classList.remove("refused");
+    island.classList.add("launch");
+    launchTimer = setTimeout(() => launchDone("timeout"), 11000);
+    layout();
+  }
+  function launchDone(state) {
+    if (!launching) return;
+    clearTimeout(launchTimer);
+    document.querySelectorAll(".app.opening").forEach((e) => e.classList.remove("opening"));
+    const c = $("c-launch");
+    if (state === "failed") {
+      c.dataset.s = "fail";
+      $("l-label").textContent = __t("Couldn't open {name}", { name: launching.name });
+      island.classList.add("refused");
+      layout();
+      launchTimer = setTimeout(launchClear, 2800);
+      return;
+    }
+    c.dataset.s = state === "opened" ? "done" : "gone";
+    launchTimer = setTimeout(launchClear, still() ? 0 : 260);
+  }
+  function launchClear() {
+    launching = null;
+    island.classList.remove("launch", "refused");
+    layout(); settledSoon();
+  }
+  // A Start tile: its icon rises into the bar on its way to the island, then the card closes.
+  const flyMs = () => (still() ? 0 : 340);
+  function launchFly(from) {
+    if (!from || still()) return;
+    const r = from.getBoundingClientRect(), to = $("start").getBoundingClientRect();
+    const ghost = from.cloneNode(true);
+    ghost.style.cssText = "position:fixed;margin:0;z-index:9;pointer-events:none;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+    document.body.append(ghost);
+    const dx = to.left + to.width / 2 - (r.left + r.width / 2), dy = to.top + to.height / 2 - (r.top + r.height / 2);
+    ghost.animate([
+      { transform: "none", opacity: 1 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(0.55)", opacity: 0 },
+    ], { duration: flyMs(), easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" }).onfinish = () => ghost.remove();
+  }
+  // Chat or Find opening under the island: it reaches down to the window's top edge and draws back once the window has taken its
+  // shape. A window going back in (Find closing) makes it take the window in with a small swell.
+  let bridgeTimer = 0;
+  orbit.onBarLaunch((p) => {
+    clearTimeout(bridgeTimer);
+    const kind = p && p.kind;
+    if (kind === "in") {
+      if (isOpen || still()) return;
+      took = true; layout();
+      bridgeTimer = setTimeout(() => { took = false; layout(); settledSoon(); }, 150);
+      return;
+    }
+    if (isOpen || still()) { orbit.barSettled(); return; }
+    bridging = true; island.classList.add("bridge"); layout();
+    bridgeTimer = setTimeout(() => { bridging = false; island.classList.remove("bridge"); layout(); settledSoon(); }, 300);
+  });
+  orbit.onBarRing(showWait);
+  orbit.onBarRingCancel(hideWait);
+  orbit.onBarOpen(openBar);
+  orbit.onBarClose(closeBar);
+
+  // The bar and the compact pill change width as modules, apps and media come and go.
+  new ResizeObserver(layout).observe(content);
+  new ResizeObserver(layout).observe($("c-in"));
+  new ResizeObserver(layout).observe($("c-notice"));
+  layout();
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("boot")));
+  orbit.barInfo().then(applyConfig);
+})();
+</script>
+</body>
+</html>

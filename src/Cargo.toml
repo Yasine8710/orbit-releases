@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/orbit-core", "crates/orbit-providers", "crates/orbit-win", "crates/orbit-app", "crates/orbit-agent", "crates/orbit-find", "crates/orbit-setup", "spikes/win-probe", "spikes/webview-gate", "spikes/hotkey", "spikes/stream"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

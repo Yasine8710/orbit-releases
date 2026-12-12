@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --on-accent: #fff;
+    --danger: #c42b20;
+    --glass-a: rgba(255, 255, 255, 0.92);
+    --glass-b: rgba(240, 244, 254, 0.86);
+    --hi: rgba(255, 255, 255, 0.98);
+    --hi-soft: rgba(255, 255, 255, 0.75);
+    --line: rgba(255, 255, 255, 0.45);
+    --edge: rgba(14, 24, 56, 0.16);
+    --fill: rgba(20, 34, 80, 0.06);
+    --fill-hover: rgba(20, 34, 80, 0.1);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --on-accent: #0a0a0a;
+      --danger: #ff7b72;
+      --glass-a: rgba(46, 46, 46, 0.95);
+      --glass-b: rgba(22, 22, 22, 0.92);
+      --hi: rgba(255, 255, 255, 0.3);
+      --hi-soft: rgba(255, 255, 255, 0.1);
+      --line: rgba(255, 255, 255, 0.1);
+      --edge: rgba(0, 0, 0, 0.55);
+      --fill: rgba(255, 255, 255, 0.07);
+      --fill-hover: rgba(255, 255, 255, 0.12);
+      --sh: 0, 0, 0;
+    }
+  }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 400 15px/1.55 var(--font); color: var(--ink); }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; }
+
+  #card {
+    position: relative; overflow: hidden; box-sizing: border-box; height: calc(100% - 48px); margin: 24px;
+    display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
+    border-radius: 22px;
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    box-shadow:
+      inset 0 1.5px 0 var(--hi),
+      inset 0 0 0 1px var(--line),
+      inset 0 18px 26px -20px var(--hi-soft),
+      0 0 0 0.5px var(--edge),
+      0 2px 5px rgba(var(--sh), 0.12),
+      0 22px 44px -12px rgba(var(--sh), 0.42);
+  }
+  #card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(70% 38% at 24% 0%, var(--hi-soft), transparent 70%); }
+  #card > * { position: relative; z-index: 1; }
+  #card.enter { animation: enter 320ms var(--ease-out) both; }
+
+  header { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+  .mark { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  .mark circle.ring { fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .mark circle.bead { fill: currentColor; }
+  #title { font-weight: 600; font-size: 13px; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sub { margin-left: auto; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  #sub[hidden] { display: none; }
+  #card.error #title { color: var(--danger); }
+  #card.error .mark { color: var(--danger); }
+  #card.wait .mark .bead { transform-origin: 8px 8px; animation: orbit 1.1s linear infinite; }
+
+  #body { flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; user-select: text; padding-right: 4px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
+  #body.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); }
+  #card.clip #body { overflow: hidden; } /* collapsed: no scrolling, the fade and the Show full answer button say there is more */
+  #body.fade { animation: fade 260ms var(--ease-out) both; }
+  #body::-webkit-scrollbar { width: 10px; }
+  #body::-webkit-scrollbar-thumb { background: var(--fill-hover); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+  #body::-webkit-scrollbar-thumb:hover { background: var(--ink-2); background-clip: content-box; }
+
+  #skeleton { display: none; flex-direction: column; gap: 9px; padding: 2px 0 0; }
+  #card.wait #skeleton { display: flex; }
+  #card.wait #body { flex: none; font-size: 13px; color: var(--ink-2); }
+  #skeleton i { display: block; height: 10px; border-radius: 6px; background: linear-gradient(100deg, var(--fill) 30%, var(--fill-hover) 50%, var(--fill) 70%) 0 0 / 220% 100%; animation: sweep 1.5s linear infinite; }
+  #skeleton i:nth-child(1) { width: 92%; } #skeleton i:nth-child(2) { width: 100%; animation-delay: -0.25s; } #skeleton i:nth-child(3) { width: 58%; animation-delay: -0.5s; }
+
+  .row { display: flex; justify-content: flex-end; gap: 8px; }
+  button {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0;
+    background: var(--fill); color: var(--ink); font: 600 13px/1 var(--font); cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--edge);
+    transition: background 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+  button:hover { background: var(--fill-hover); }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent)); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 0.5px rgba(var(--sh), 0.3), 0 3px 8px -2px rgba(var(--sh), 0.35); }
+  button.primary:hover { filter: brightness(0.94); }
+  button[hidden], #morerow[hidden] { display: none; }
+  button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button svg[hidden] { display: none; }
+  kbd { font: 500 11px/1 var(--font); padding: 3px 6px; border-radius: 6px; background: rgba(var(--sh), 0.1); opacity: 0.8; }
+  button.primary kbd { background: rgba(255, 255, 255, 0.22); opacity: 0.95; }
+  #keys { font-size: 11px; line-height: 1.3; color: var(--ink-2); text-align: right; }
+  #keys[hidden] { display: none; }
+
+  .ask { display: flex; }
+  .ask[hidden] { display: none; }
+  #ask { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 14px; border-radius: 999px; border: 0; background: var(--fill); color: var(--ink); font: 400 13px/1 var(--font); box-shadow: inset 0 0 0 1px var(--edge); }
+  #ask::placeholder { color: var(--ink-2); }
+  #ask:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  #timer { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2; background: var(--accent); opacity: 0.55; transform-origin: left center; pointer-events: none; }
+  #timer[hidden] { display: none; }
+  #timer.run { animation: drain var(--secs, 10s) linear forwards; }
+  #card.paused #timer { animation-play-state: paused; }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px) scale(0.97); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  @keyframes fade { from { opacity: 0; translate: 0 4px; } }
+  @keyframes sweep { to { background-position: -220% 0; } }
+  @keyframes orbit { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    #card.enter, #body.fade, #skeleton i, #card.wait .mark .bead { animation: none; }
+    button { transition: none; }
+    #timer { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="card">
+  <header>
+    <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="6"/><circle class="bead" cx="8" cy="2" r="1.9"/></svg>
+    <span id="title"></span>
+    <span id="sub" hidden></span>
+  </header>
+  <div id="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="body" role="status" aria-live="polite"></div>
+  <div class="row" id="morerow" style="justify-content: flex-start" hidden><button id="more">Show full answer</button></div>
+  <div class="ask" id="askrow" hidden><input id="ask" type="text" maxlength="1000" placeholder="Refine the result, then press Enter" aria-label="Follow-up question" /></div>
+  <div class="row" id="row">
+    <button id="cancel" hidden>Cancel</button>
+    <button id="settings" class="primary" hidden>Open settings</button>
+    <button id="followup" hidden title="Ctrl+Alt+F">Follow up <kbd>Ctrl+Alt+F</kbd></button>
+    <button id="copy" class="primary" hidden>
+      <svg id="copyicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+      <svg id="doneicon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <span id="copylabel">Copy</span> <kbd>Ctrl+Alt+C</kbd>
+    </button>
+  </div>
+  <div id="keys" hidden></div>
+  <div id="timer" hidden aria-hidden="true"></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const GAP = 12, PAD = 32;
+  let fresh = true; // the window was hidden: play the entrance on the next state
+  let fixedCap = 0, kind = "loading", opened = false; // collapsed content height, current state kind, full answer shown
+  let streamed = false; // the loading card has been showing streamed text
+
+  // Report the content's natural height so short states do not leave a void above the buttons.
+  function fit() {
+    const parts = [$("skeleton"), $("body"), $("askrow"), $("row"), $("keys")].filter((el) => getComputedStyle(el).display !== "none");
+    const head = document.querySelector("header").offsetHeight;
+    const body = $("body");
+    body.style.flex = "none"; // measure the text unstretched, then restore
+    const heights = parts.map((el) => el.offsetHeight);
+    body.style.flex = "";
+    const content = head + heights.reduce((a, b) => a + b, 0) + GAP * parts.length + PAD;
+    // A result taller than the fixed box is cut off and offers the full answer; the same button folds it back.
+    const asking = !$("askrow").hidden ? $("askrow").offsetHeight + GAP : 0; // the open input must not make a short answer look clipped
+    const tall = kind === "result" && content - asking > fixedCap + 2;
+    $("morerow").hidden = !tall;
+    $("card").classList.toggle("clip", tall && !opened);
+    window.orbit.popupSize(Math.ceil(content + (tall ? $("morerow").offsetHeight + GAP : 0)));
+  }
+
+  // Fades the bottom edge while there is more to scroll to, so clipped text reads as "scroll me", not as a glitch.
+  function hint() {
+    const b = $("body");
+    b.classList.toggle("more", b.scrollHeight - b.scrollTop - b.clientHeight > 4);
+  }
+  $("body").addEventListener("scroll", hint);
+  window.addEventListener("resize", hint);
+
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") fresh = true; });
+
+  window.orbit.onPopup((s) => {
+    const card = $("card"), body = $("body");
+    kind = s.kind;
+    const wasStreamed = streamed;
+    streamed = false;
+    fixedCap = Number.isFinite(s.fixedHeight) ? s.fixedHeight : 0;
+    opened = false;
+    $("more").textContent = "Show full answer";
+    card.classList.remove("clip");
+    card.classList.toggle("error", s.kind === "error");
+    card.classList.toggle("wait", s.kind === "loading");
+    $("title").textContent = s.kind === "error" ? cap(s.action) + " failed" : cap(s.action);
+    const sub = s.kind === "result" ? "" : s.provider || "";
+    $("sub").textContent = sub;
+    $("sub").hidden = !sub;
+    $("cancel").hidden = s.kind !== "loading";
+    $("keys").hidden = s.kind === "loading";
+    $("keys").textContent = s.kind === "result" && s.canReplace ? "Esc closes · Ctrl+Alt+V replaces your selection" : "Esc closes";
+    $("copy").hidden = s.kind !== "result";
+    $("followup").hidden = s.kind !== "result";
+    $("askrow").hidden = true;
+    $("ask").value = "";
+    $("settings").hidden = !(s.kind === "error" && s.fix === "settings");
+    $("copylabel").textContent = "Copy";
+    $("copyicon").hidden = false;
+    $("doneicon").hidden = true;
+    body.setAttribute("role", s.kind === "error" ? "alert" : "status");
+    body.textContent = s.kind === "loading" ? "Sending your text to " + s.provider + "..." : s.kind === "result" ? s.text : s.message;
+    body.classList.remove("fade");
+    void body.offsetWidth;
+    if (s.kind !== "loading" && !wasStreamed) body.classList.add("fade"); // the text is already on screen
+    if (fresh) {
+      card.classList.remove("enter");
+      void card.offsetWidth;
+      card.classList.add("enter");
+      fresh = false;
+    }
+    // Countdown bar: restarts on every state; the main process owns the real timer.
+    const t = $("timer");
+    t.classList.remove("run");
+    card.classList.remove("paused");
+    const secs = Number.isFinite(s.autoCloseSeconds) ? s.autoCloseSeconds : 0;
+    t.hidden = !(s.kind !== "loading" && secs > 0);
+    if (!t.hidden) {
+      t.style.setProperty("--secs", secs + "s");
+      void t.offsetWidth;
+      t.classList.add("run");
+    }
+    requestAnimationFrame(() => { fit(); requestAnimationFrame(hint); });
+  });
+
+  // The main process makes the window focusable only while the follow-up input is open, and says when it opens or closes.
+  window.orbit.onPopupEdit((on) => {
+    $("askrow").hidden = !on;
+    if (on) $("ask").focus();
+    else $("ask").value = "";
+    requestAnimationFrame(() => { fit(); requestAnimationFrame(hint); });
+  });
+  $("ask").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const q = $("ask").value.trim();
+    if (q) window.orbit.popupFollowUp(q);
+  });
+  $("followup").onclick = () => window.orbit.popupAsk();
+  // Streaming: the loading card turns into a growing answer, scrolled to the newest text.
+  window.orbit.onPopupPartial((text) => {
+    if (kind !== "loading") return;
+    streamed = true;
+    $("card").classList.remove("wait");
+    $("body").textContent = text;
+    $("body").scrollTop = $("body").scrollHeight;
+    requestAnimationFrame(() => { fit(); requestAnimationFrame(hint); });
+  });
+
+  // Hovering pauses the countdown (the window ignores focus but still gets mouse events).
+  $("card").addEventListener("mouseenter", () => { $("card").classList.add("paused"); window.orbit.popupHover(true); });
+  $("card").addEventListener("mouseleave", () => { $("card").classList.remove("paused"); window.orbit.popupHover(false); });
+
+  $("copy").onclick = () => {
+    window.orbit.popupCopy();
+    $("copylabel").textContent = "Copied";
+    $("copyicon").hidden = true;
+    $("doneicon").hidden = false;
+  };
+  $("more").onclick = () => {
+    opened = !opened;
+    $("more").textContent = opened ? "Show less" : "Show full answer";
+    $("card").classList.toggle("clip", !opened);
+    window.orbit.popupExpand(opened);
+    requestAnimationFrame(() => { fit(); requestAnimationFrame(hint); });
+  };
+  $("cancel").onclick = () => window.orbit.popupCancel();
+  $("settings").onclick = () => window.orbit.popupSettings();
+</script>
+</body>
+</html>

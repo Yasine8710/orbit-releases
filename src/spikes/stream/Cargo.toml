@@ -1,0 +1,11 @@
+[package]
+name = "stream"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = "0.3"
+serde_json = "1"

@@ -1,0 +1,873 @@
+//! Settings: shape, defaults, validation and migration. Ported from `settings-schema.ts`.
+//! Validation reads a `serde_json::Value` so it behaves like Orbit's on loosely typed files.
+use crate::actions::{
+    default_prompt, is_builtin, BuiltinOverride, BuiltinOverrides, CustomAction, RewriteTone,
+    BUILTIN, MAX_CUSTOM_ACTIONS,
+};
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::collections::HashSet;
+use std::sync::OnceLock;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderId {
+    Anthropic,
+    Gemini,
+    Openai,
+    Ollama,
+}
+
+pub struct ProviderInfo {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub default_model: &'static str,
+    pub keyless: bool,
+}
+
+pub const PROVIDERS: [ProviderInfo; 4] = [
+    ProviderInfo {
+        id: "anthropic",
+        label: "Anthropic",
+        default_model: "claude-haiku-5-5",
+        keyless: false,
+    },
+    ProviderInfo {
+        id: "gemini",
+        label: "Google Gemini",
+        default_model: "gemini-flash-lite-latest",
+        keyless: false,
+    },
+    ProviderInfo {
+        id: "openai",
+        label: "OpenAI",
+        default_model: "gpt-4o-mini",
+        keyless: false,
+    },
+    ProviderInfo {
+        id: "ollama",
+        label: "Ollama (local)",
+        default_model: "llama3.2",
+        keyless: true,
+    },
+];
+
+pub fn default_model(provider: ProviderId) -> &'static str {
+    let id = serde_json::to_value(provider)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
+    PROVIDERS
+        .iter()
+        .find(|p| p.id == id)
+        .map(|p| p.default_model)
+        .unwrap_or("")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TtsProvider {
+    Openai,
+    Gemini,
+    System,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MenuStyle {
+    Ring,
+    List,
+}
+
+pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub language: String,
+    pub ui_language: String,
+    pub shortcut: String,
+    pub provider: ProviderId,
+    pub model: String,
+    pub auto_start: bool,
+    pub speak_shortcut: String,
+    pub translate_shortcut: String,
+    pub tts_provider: TtsProvider,
+    pub voice: String,
+    pub rate: f64,
+    pub history: bool,
+    pub custom_actions: Vec<CustomAction>,
+    pub builtin_overrides: BuiltinOverrides,
+    pub theme: Theme,
+    pub popup_follow_pointer: bool,
+    pub popup_auto_close_seconds: i64,
+    pub menu_style: MenuStyle,
+    pub check_updates: bool,
+    pub rewrite_tone: RewriteTone,
+    pub highlight_pointer: bool,
+    pub save_screenshots: bool,
+    pub voice_commands: bool,
+    pub voice_shortcut: String,
+    pub chat_shortcut: String,
+    pub voice_read_answer: bool,
+    pub agent_shortcut: String,
+    pub agent_control: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            language: "English".into(),
+            ui_language: "system".into(),
+            shortcut: "Control+Alt+Space".into(),
+            provider: ProviderId::Gemini,
+            model: String::new(),
+            auto_start: false,
+            speak_shortcut: "Control+Alt+R".into(),
+            translate_shortcut: "Control+Alt+T".into(),
+            tts_provider: TtsProvider::Gemini,
+            voice: String::new(),
+            rate: 1.0,
+            history: false,
+            custom_actions: vec![],
+            builtin_overrides: BuiltinOverrides::new(),
+            theme: Theme::System,
+            popup_follow_pointer: true,
+            popup_auto_close_seconds: 10,
+            menu_style: MenuStyle::Ring,
+            check_updates: true,
+            rewrite_tone: RewriteTone::Default,
+            highlight_pointer: true,
+            save_screenshots: false,
+            voice_commands: false,
+            voice_shortcut: "Control+Alt+M".into(),
+            chat_shortcut: "Alt+Q".into(),
+            voice_read_answer: false,
+            agent_shortcut: "Control+Alt+A".into(),
+            agent_control: false,
+        }
+    }
+}
+
+const FALLBACK_SPEAK: &str = "Control+Alt+Shift+R";
+const FALLBACK_TRANSLATE: &str = "Control+Alt+Shift+T";
+const FALLBACK_VOICE: &str = "Control+Alt+Shift+M";
+const FALLBACK_AGENT: &str = "Control+Alt+Shift+A";
+const FALLBACK_CHAT: &str = "Alt+Shift+Q";
+
+struct Re {
+    key: Regex,
+    fkey: Regex,
+    language: Regex,
+    model: Regex,
+    action_id: Regex,
+}
+
+fn re() -> &'static Re {
+    static R: OnceLock<Re> = OnceLock::new();
+    R.get_or_init(|| Re {
+        key: Regex::new(r"^(?:[A-Z0-9]|F(?:[1-9]|1\d|2[0-4])|Space|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|[`\-=\[\];',./\\])$").unwrap(),
+        fkey: Regex::new(r"^F(?:[1-9]|1\d|2[0-4])$").unwrap(),
+        language: Regex::new(r"^[\p{L}\p{M} \-()]{2,40}$").unwrap(),
+        model: Regex::new(r"^[A-Za-z0-9._:\-]{1,80}$").unwrap(),
+        action_id: Regex::new(r"^[a-z0-9][a-z0-9-]{0,31}$").unwrap(),
+    })
+}
+
+const MODIFIERS: [&str; 6] = ["Control", "Ctrl", "Alt", "Shift", "Super", "Meta"];
+const STRONG: [&str; 5] = ["Control", "Ctrl", "Alt", "Super", "Meta"];
+
+pub fn normalize_accelerator(s: &str) -> String {
+    let mut parts: Vec<&str> = s.split('+').collect();
+    let key = parts.pop().unwrap_or("").to_uppercase();
+    let mut mods: Vec<String> = parts
+        .iter()
+        .map(|m| match *m {
+            "Ctrl" => "Control".to_string(),
+            "Meta" => "Super".to_string(),
+            o => o.to_string(),
+        })
+        .map(|m| m.to_uppercase())
+        .collect();
+    mods.sort();
+    mods.push(key);
+    mods.join("+")
+}
+
+fn popup_chords() -> [String; 5] {
+    [
+        "Control+Alt+C",
+        "Control+Alt+D",
+        "Control+Alt+F",
+        "Control+Alt+S",
+        "Control+Alt+V",
+    ]
+    .map(normalize_accelerator)
+}
+
+pub fn is_accelerator(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('+').collect();
+    if parts.len() < 2 {
+        return false;
+    }
+    let key = parts[parts.len() - 1];
+    let mods = &parts[..parts.len() - 1];
+    if !re().key.is_match(key) {
+        return false;
+    }
+    let uniq: HashSet<&&str> = mods.iter().collect();
+    if uniq.len() != mods.len() {
+        return false;
+    }
+    if !mods.iter().all(|m| MODIFIERS.contains(m)) {
+        return false;
+    }
+    mods.iter().any(|m| STRONG.contains(m))
+}
+
+/// The chat shortcut may also be one function key (F1 to F24). Letters and digits alone are never allowed.
+pub fn is_chat_accelerator(s: &str) -> bool {
+    re().fkey.is_match(s) || is_accelerator(s)
+}
+
+fn is_ctrl(c: char) -> bool {
+    c.is_control() || c == '\u{2028}' || c == '\u{2029}'
+}
+
+fn str_trim(v: Option<&Value>) -> String {
+    v.and_then(Value::as_str)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+fn provider_known(id: &str) -> bool {
+    PROVIDERS.iter().any(|p| p.id == id)
+}
+
+/// The provider/model a given action runs with: its own choice, else the global one.
+pub fn action_route(cfg: &Settings, action_id: &str) -> (ProviderId, String) {
+    let own = cfg
+        .custom_actions
+        .iter()
+        .find(|c| c.id == action_id)
+        .map(|c| (c.provider.clone(), c.model.clone()))
+        .or_else(|| {
+            cfg.builtin_overrides
+                .get(action_id)
+                .map(|b| (b.provider.clone(), b.model.clone()))
+        });
+    let (p, m) = own.unwrap_or((None, None));
+    let provider = p
+        .and_then(|p| serde_json::from_value::<ProviderId>(Value::String(p)).ok())
+        .unwrap_or(cfg.provider);
+    // A model name belongs to one provider: switching provider without naming a model means that provider's default.
+    let model = m.unwrap_or_else(|| {
+        if provider == cfg.provider {
+            cfg.model.clone()
+        } else {
+            String::new()
+        }
+    });
+    (provider, model)
+}
+
+/// Optional per-action provider/model; empty strings mean "use the global one" and are dropped.
+fn validate_route(o: &Map<String, Value>) -> Result<(Option<String>, Option<String>), String> {
+    let mut provider = None;
+    let mut model = None;
+    if let Some(p) = o.get("provider") {
+        if p.as_str() != Some("") {
+            match p.as_str() {
+                Some(s) if provider_known(s) => provider = Some(s.to_string()),
+                _ => return Err("Unknown provider.".into()),
+            }
+        }
+    }
+    if let Some(m) = o.get("model") {
+        let m = m.as_str().map(str::trim).unwrap_or("");
+        if !m.is_empty() && !re().model.is_match(m) {
+            return Err("Model name has invalid characters.".into());
+        }
+        if !m.is_empty() {
+            model = Some(m.to_string());
+        }
+    }
+    Ok((provider, model))
+}
+
+fn len16(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction>, String> {
+    let Some(input) = input else {
+        return Ok(vec![]);
+    };
+    let Some(arr) = input.as_array() else {
+        return Err("Custom actions must be a list.".into());
+    };
+    if arr.len() > MAX_CUSTOM_ACTIONS {
+        return Err(format!("At most {MAX_CUSTOM_ACTIONS} custom actions."));
+    }
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    let empty = Map::new();
+    for raw in arr {
+        let o = raw.as_object().unwrap_or(&empty);
+        let id = o.get("id").and_then(Value::as_str).unwrap_or("");
+        let label = str_trim(o.get("label"));
+        let prompt = str_trim(o.get("prompt"));
+        if !re().action_id.is_match(id) || is_builtin(id) {
+            return Err("Custom action has an invalid id.".into());
+        }
+        if !seen.insert(id.to_string()) {
+            return Err("Custom action ids must be unique.".into());
+        }
+        if label.is_empty() || len16(&label) > 20 || label.chars().any(is_ctrl) {
+            return Err("Action name must be 1-20 characters.".into());
+        }
+        if prompt.is_empty()
+            || len16(&prompt) > 500
+            || prompt
+                .chars()
+                .any(|c| is_ctrl(c) && !matches!(c, '\t' | '\n' | '\r'))
+        {
+            return Err("Action prompt must be 1-500 characters.".into());
+        }
+        let (provider, model) = validate_route(o)?;
+        out.push(CustomAction {
+            id: id.into(),
+            label,
+            prompt,
+            provider,
+            model,
+        });
+    }
+    Ok(out)
+}
+
+/// Keeps only real differences from the defaults, so an untouched action stores nothing and a reset one disappears.
+pub fn validate_builtin_overrides(input: Option<&Value>) -> Result<BuiltinOverrides, String> {
+    let Some(input) = input else {
+        return Ok(BuiltinOverrides::new());
+    };
+    let Some(map) = input.as_object() else {
+        return Err("Built-in action changes must be an object.".into());
+    };
+    let mut out = BuiltinOverrides::new();
+    let empty = Map::new();
+    for (id, raw) in map {
+        let Some((_, base_label)) = BUILTIN.iter().find(|(b, _)| b == id) else {
+            return Err("Unknown built-in action.".into());
+        };
+        let o = raw.as_object().unwrap_or(&empty);
+        let mut e = BuiltinOverride::default();
+        if o.contains_key("label") {
+            let label = str_trim(o.get("label"));
+            if label.is_empty() || len16(&label) > 20 || label.chars().any(is_ctrl) {
+                return Err("Action name must be 1-20 characters.".into());
+            }
+            if label != *base_label {
+                e.label = Some(label);
+            }
+        }
+        if o.contains_key("prompt") {
+            let prompt = str_trim(o.get("prompt"));
+            if prompt.is_empty()
+                || len16(&prompt) > 500
+                || prompt
+                    .chars()
+                    .any(|c| is_ctrl(c) && !matches!(c, '\t' | '\n' | '\r'))
+            {
+                return Err("Action prompt must be 1-500 characters.".into());
+            }
+            if Some(prompt.as_str()) != default_prompt(id) {
+                e.prompt = Some(prompt);
+            }
+        }
+        let (provider, model) = validate_route(o)?;
+        e.provider = provider;
+        e.model = model;
+        if o.get("hidden") == Some(&Value::Bool(true)) {
+            e.hidden = Some(true);
+        }
+        if e != BuiltinOverride::default() {
+            out.insert(id.clone(), e);
+        }
+    }
+    Ok(out)
+}
+
+pub fn validate_key(key: &Value) -> Result<String, String> {
+    let Some(k) = key.as_str() else {
+        return Err("Key must be text.".into());
+    };
+    let k = k.trim();
+    if len16(k) < 8 || len16(k) > 500 || k.chars().any(char::is_whitespace) {
+        return Err("That does not look like an API key.".into());
+    }
+    Ok(k.to_string())
+}
+
+fn shortcut_field(o: &Map<String, Value>, name: &str, default: &str) -> String {
+    match o.get(name) {
+        None => default.to_string(),
+        Some(v) => v.as_str().map(|s| s.trim().to_string()).unwrap_or_default(),
+    }
+}
+
+const UI_LANGS: [&str; 5] = ["en", "fr", "es", "de", "ar"];
+
+pub fn validate_settings(input: &Value) -> Result<Settings, String> {
+    let empty = Map::new();
+    let o = input.as_object().unwrap_or(&empty);
+    let d = Settings::default();
+    let language = str_trim(o.get("language"));
+    let shortcut = str_trim(o.get("shortcut"));
+    let provider_s = o.get("provider").and_then(Value::as_str).unwrap_or("");
+    let model = str_trim(o.get("model"));
+
+    if !re().language.is_match(&language) {
+        return Err("Language must be 2-40 letters (for example French).".into());
+    }
+    if !is_accelerator(&shortcut) {
+        return Err("Shortcut needs a modifier (Ctrl, Alt or Win) plus a key.".into());
+    }
+    if !provider_known(provider_s) {
+        return Err("Unknown provider.".into());
+    }
+    let provider: ProviderId = serde_json::from_value(Value::String(provider_s.into()))
+        .map_err(|_| "Unknown provider.".to_string())?;
+    if !model.is_empty() && !re().model.is_match(&model) {
+        return Err("Model name has invalid characters.".into());
+    }
+    let chords = popup_chords();
+    let in_popup = |n: &str| chords.iter().any(|c| c == n);
+    let shortcut_norm = normalize_accelerator(&shortcut);
+
+    let speak = str_trim(o.get("speakShortcut"));
+    if !is_accelerator(&speak) {
+        return Err("Read-aloud shortcut needs a modifier (Ctrl, Alt or Win) plus a key.".into());
+    }
+    let speak_n = normalize_accelerator(&speak);
+    if speak_n == shortcut_norm {
+        return Err("The two shortcuts must be different.".into());
+    }
+    if in_popup(&speak_n) {
+        return Err("That shortcut is used by the result popup.".into());
+    }
+
+    let translate = shortcut_field(o, "translateShortcut", &d.translate_shortcut);
+    if !is_accelerator(&translate) {
+        return Err(
+            "Translate-and-read shortcut needs a modifier (Ctrl, Alt or Win) plus a key.".into(),
+        );
+    }
+    let translate_n = normalize_accelerator(&translate);
+    if translate_n == shortcut_norm || translate_n == speak_n {
+        return Err("The three shortcuts must be different.".into());
+    }
+    if in_popup(&translate_n) {
+        return Err("That shortcut is used by the result popup.".into());
+    }
+
+    let voice_sc = shortcut_field(o, "voiceShortcut", &d.voice_shortcut);
+    if !is_accelerator(&voice_sc) {
+        return Err("Voice shortcut needs a modifier (Ctrl, Alt or Win) plus a key.".into());
+    }
+    let voice_n = normalize_accelerator(&voice_sc);
+    if [&shortcut_norm, &speak_n, &translate_n].contains(&&voice_n) {
+        return Err("The four shortcuts must be different.".into());
+    }
+    if in_popup(&voice_n) {
+        return Err("That shortcut is used by the result popup.".into());
+    }
+
+    let agent_sc = shortcut_field(o, "agentShortcut", &d.agent_shortcut);
+    if !is_accelerator(&agent_sc) {
+        return Err(
+            "Computer control shortcut needs a modifier (Ctrl, Alt or Win) plus a key.".into(),
+        );
+    }
+    let agent_n = normalize_accelerator(&agent_sc);
+    if [&shortcut_norm, &speak_n, &translate_n, &voice_n].contains(&&agent_n) {
+        return Err("The five shortcuts must be different.".into());
+    }
+    if in_popup(&agent_n) {
+        return Err("That shortcut is used by the result popup.".into());
+    }
+
+    let chat_sc = shortcut_field(o, "chatShortcut", &d.chat_shortcut);
+    if !is_chat_accelerator(&chat_sc) {
+        return Err("Chat shortcut needs a function key (F1 to F24), or a modifier (Ctrl, Alt or Win) plus a key.".into());
+    }
+    let chat_n = normalize_accelerator(&chat_sc);
+    if [&shortcut_norm, &speak_n, &translate_n, &voice_n, &agent_n].contains(&&chat_n) {
+        return Err("The six shortcuts must be different.".into());
+    }
+    if in_popup(&chat_n) {
+        return Err("That shortcut is used by the result popup.".into());
+    }
+
+    let voice = str_trim(o.get("voice"));
+    if len16(&voice) > 120 || voice.chars().any(|c| c <= '\u{1f}') {
+        return Err("Voice name is invalid.".into());
+    }
+
+    let rate = o.get("rate").and_then(Value::as_f64);
+    let rate = match rate {
+        Some(r) if r.is_finite() && (0.5..=2.0).contains(&r) => r,
+        _ => return Err("Speed must be between 0.5 and 2.".into()),
+    };
+
+    let ui_language = match o.get("uiLanguage") {
+        None => d.ui_language.clone(),
+        Some(v) => match v.as_str() {
+            Some(s) if s == "system" || UI_LANGS.contains(&s) => s.to_string(),
+            _ => return Err("Interface language is not supported.".into()),
+        },
+    };
+
+    let theme = match o.get("theme") {
+        None => Theme::System,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Theme must be System, Light or Dark.".to_string())?,
+    };
+
+    let custom = validate_custom_actions(o.get("customActions"))?;
+    let builtins = validate_builtin_overrides(o.get("builtinOverrides"))?;
+    let hidden = builtins.values().filter(|b| b.hidden == Some(true)).count();
+    if hidden >= BUILTIN.len() && custom.is_empty() {
+        return Err("Keep at least one action.".into());
+    }
+
+    let secs = match o.get("popupAutoCloseSeconds") {
+        None => d.popup_auto_close_seconds,
+        Some(v) => match v
+            .as_i64()
+            .or_else(|| v.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+        {
+            Some(n) if (0..=MAX_AUTO_CLOSE_SECONDS).contains(&n) => n,
+            _ => {
+                return Err(format!(
+                    "Auto-close must be a whole number from 0 to {MAX_AUTO_CLOSE_SECONDS} seconds."
+                ))
+            }
+        },
+    };
+    let flag = |name: &str, default: bool| match o.get(name) {
+        None => default,
+        Some(v) => *v == Value::Bool(true),
+    };
+    let menu_style = match o.get("menuStyle") {
+        None => d.menu_style,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Menu style must be Ring or Stack.".to_string())?,
+    };
+    let rewrite_tone = match o.get("rewriteTone") {
+        None => d.rewrite_tone,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Rewrite tone must be Default, Formal, Casual or Short.".to_string())?,
+    };
+    let tts_provider = o
+        .get("ttsProvider")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or(d.tts_provider);
+
+    Ok(Settings {
+        language,
+        ui_language,
+        shortcut,
+        provider,
+        model,
+        auto_start: flag("autoStart", false),
+        speak_shortcut: speak,
+        translate_shortcut: translate,
+        tts_provider,
+        voice,
+        rate: (rate * 100.0).round() / 100.0,
+        history: flag("history", false),
+        custom_actions: custom,
+        builtin_overrides: builtins,
+        theme,
+        popup_follow_pointer: flag("popupFollowPointer", d.popup_follow_pointer),
+        popup_auto_close_seconds: secs,
+        menu_style,
+        check_updates: flag("checkUpdates", d.check_updates),
+        rewrite_tone,
+        highlight_pointer: flag("highlightPointer", d.highlight_pointer),
+        save_screenshots: flag("saveScreenshots", d.save_screenshots),
+        voice_commands: flag("voiceCommands", false),
+        voice_shortcut: voice_sc,
+        chat_shortcut: chat_sc,
+        voice_read_answer: flag("voiceReadAnswer", false),
+        agent_shortcut: agent_sc,
+        agent_control: flag("agentControl", false),
+    })
+}
+
+/// Settings from a saved file: defaults fill what is missing; if a default shortcut now clashes with one the
+/// user chose, the clashing one gets its fallback, never the whole file reset.
+pub fn migrate_settings(file: &Value) -> Settings {
+    let mut raw = serde_json::to_value(Settings::default()).unwrap();
+    if let (Some(r), Some(f)) = (raw.as_object_mut(), file.as_object()) {
+        for (k, v) in f {
+            r.insert(k.clone(), v.clone());
+        }
+    }
+    let sp = [("speakShortcut", FALLBACK_SPEAK)];
+    let tr = [("translateShortcut", FALLBACK_TRANSLATE)];
+    let vo = [("voiceShortcut", FALLBACK_VOICE)];
+    let ag = [("agentShortcut", FALLBACK_AGENT)];
+    let ch = [("chatShortcut", FALLBACK_CHAT)];
+    let cat = |parts: &[&[(&'static str, &'static str)]]| -> Vec<(&'static str, &'static str)> {
+        parts.iter().flat_map(|p| p.iter().copied()).collect()
+    };
+    // The newest shortcuts give way before any other.
+    let base: Vec<Vec<(&str, &str)>> = vec![
+        vec![],
+        cat(&[&vo]),
+        cat(&[&sp]),
+        cat(&[&sp, &vo]),
+        cat(&[&tr]),
+        cat(&[&tr, &vo]),
+        cat(&[&sp, &tr]),
+        cat(&[&sp, &tr, &vo]),
+    ];
+    for t in &base {
+        for extra in [cat(&[]), cat(&[&ch]), cat(&[&ag]), cat(&[&ag, &ch])] {
+            let mut cand = raw.clone();
+            for (k, v) in t.iter().chain(extra.iter()) {
+                cand[*k] = Value::String((*v).into());
+            }
+            if let Ok(s) = validate_settings(&cand) {
+                return s;
+            }
+        }
+    }
+    Settings::default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn valid() -> Value {
+        serde_json::to_value(Settings::default()).unwrap()
+    }
+
+    #[test]
+    fn defaults_validate_and_round_trip() {
+        let s = validate_settings(&valid()).unwrap();
+        assert_eq!(s, Settings::default());
+    }
+
+    #[test]
+    fn json_field_names_match_orbit() {
+        let v = valid();
+        for k in [
+            "uiLanguage",
+            "speakShortcut",
+            "popupAutoCloseSeconds",
+            "builtinOverrides",
+            "voiceReadAnswer",
+            "chatShortcut",
+            "agentControl",
+        ] {
+            assert!(v.get(k).is_some(), "{k}");
+        }
+        assert_eq!(v["provider"], "gemini");
+        assert_eq!(v["menuStyle"], "ring");
+    }
+
+    #[test]
+    fn accelerator_grammar() {
+        assert!(is_accelerator("Control+Alt+Space"));
+        assert!(is_accelerator("Alt+Q"));
+        assert!(!is_accelerator("Q"));
+        assert!(!is_accelerator("Shift+Q"));
+        assert!(!is_accelerator("Control+Control+Q"));
+        assert!(!is_accelerator("Control+Foo"));
+        assert!(is_accelerator("Control+F24"));
+        assert!(!is_accelerator("Control+F25"));
+        assert!(is_chat_accelerator("F9"));
+        assert!(!is_chat_accelerator("Q"));
+    }
+
+    #[test]
+    fn normalizing_ignores_order_and_case() {
+        assert_eq!(
+            normalize_accelerator("Alt+Ctrl+r"),
+            normalize_accelerator("Control+Alt+R")
+        );
+    }
+
+    #[test]
+    fn rejects_bad_values() {
+        let mut v = valid();
+        v["language"] = json!("x");
+        assert!(validate_settings(&v).is_err());
+        let mut v = valid();
+        v["provider"] = json!("nope");
+        assert_eq!(validate_settings(&v).unwrap_err(), "Unknown provider.");
+        let mut v = valid();
+        v["rate"] = json!(3);
+        assert!(validate_settings(&v).is_err());
+        let mut v = valid();
+        v["popupAutoCloseSeconds"] = json!(121);
+        assert!(validate_settings(&v).is_err());
+        let mut v = valid();
+        v["speakShortcut"] = json!("Control+Alt+Space");
+        assert_eq!(
+            validate_settings(&v).unwrap_err(),
+            "The two shortcuts must be different."
+        );
+        let mut v = valid();
+        v["speakShortcut"] = json!("Control+Alt+V");
+        assert_eq!(
+            validate_settings(&v).unwrap_err(),
+            "That shortcut is used by the result popup."
+        );
+    }
+
+    #[test]
+    fn opt_in_flags_need_a_real_true() {
+        let mut v = valid();
+        v["voiceCommands"] = json!("yes");
+        v["agentControl"] = json!(1);
+        let s = validate_settings(&v).unwrap();
+        assert!(!s.voice_commands && !s.agent_control);
+    }
+
+    #[test]
+    fn rate_is_rounded() {
+        let mut v = valid();
+        v["rate"] = json!(1.2345);
+        assert_eq!(validate_settings(&v).unwrap().rate, 1.23);
+    }
+
+    #[test]
+    fn migration_fills_defaults_and_keeps_user_choices() {
+        let s = migrate_settings(&json!({ "language": "French", "provider": "openai" }));
+        assert_eq!(s.language, "French");
+        assert_eq!(s.provider, ProviderId::Openai);
+        assert_eq!(s.chat_shortcut, "Alt+Q");
+    }
+
+    #[test]
+    fn migration_gives_way_on_a_clash_without_resetting() {
+        // A file whose ring shortcut equals the new default chat shortcut.
+        let s = migrate_settings(&json!({ "language": "French", "shortcut": "Alt+Q" }));
+        assert_eq!(s.shortcut, "Alt+Q");
+        assert_eq!(s.chat_shortcut, "Alt+Shift+Q");
+        assert_eq!(s.language, "French");
+    }
+
+    #[test]
+    fn migration_of_garbage_returns_defaults() {
+        assert_eq!(migrate_settings(&json!(null)), Settings::default());
+    }
+
+    #[test]
+    fn custom_actions_validation() {
+        let ok = json!([{ "id": "poem", "label": " Poem ", "prompt": "Write a poem", "provider": "openai", "model": "" }]);
+        let v = validate_custom_actions(Some(&ok)).unwrap();
+        assert_eq!(v[0].label, "Poem");
+        assert_eq!(v[0].provider.as_deref(), Some("openai"));
+        assert_eq!(v[0].model, None);
+        assert!(validate_custom_actions(Some(
+            &json!([{ "id": "fix", "label": "A", "prompt": "p" }])
+        ))
+        .is_err());
+        assert!(validate_custom_actions(Some(
+            &json!([{ "id": "Bad Id", "label": "A", "prompt": "p" }])
+        ))
+        .is_err());
+        let dup = json!([{ "id": "a", "label": "A", "prompt": "p" }, { "id": "a", "label": "B", "prompt": "p" }]);
+        assert!(validate_custom_actions(Some(&dup)).is_err());
+        let five: Vec<Value> = (0..5)
+            .map(|i| json!({ "id": format!("a{i}"), "label": "A", "prompt": "p" }))
+            .collect();
+        assert!(validate_custom_actions(Some(&Value::Array(five))).is_err());
+    }
+
+    #[test]
+    fn overrides_keep_only_differences() {
+        let v = validate_builtin_overrides(Some(&json!({ "fix": { "label": "Fix", "prompt": default_prompt("fix").unwrap() }, "explain": { "label": "Explique" } }))).unwrap();
+        assert!(!v.contains_key("fix"));
+        assert_eq!(v["explain"].label.as_deref(), Some("Explique"));
+        assert!(validate_builtin_overrides(Some(&json!({ "nope": {} }))).is_err());
+    }
+
+    #[test]
+    fn hiding_everything_is_refused() {
+        let mut v = valid();
+        let all: Map<String, Value> = BUILTIN
+            .iter()
+            .map(|(id, _)| ((*id).to_string(), json!({ "hidden": true })))
+            .collect();
+        v["builtinOverrides"] = Value::Object(all);
+        assert_eq!(
+            validate_settings(&v).unwrap_err(),
+            "Keep at least one action."
+        );
+    }
+
+    #[test]
+    fn key_validation() {
+        assert!(validate_key(&json!("sk-12345678")).is_ok());
+        assert!(validate_key(&json!("short")).is_err());
+        assert!(validate_key(&json!("has space 12345")).is_err());
+        assert!(validate_key(&json!(5)).is_err());
+    }
+
+    #[test]
+    fn action_route_prefers_the_actions_own_choice() {
+        let mut s = Settings {
+            provider: ProviderId::Gemini,
+            model: "g-model".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            action_route(&s, "fix"),
+            (ProviderId::Gemini, "g-model".into())
+        );
+        s.builtin_overrides
+            .entry("fix".into())
+            .or_default()
+            .provider = Some("openai".into());
+        assert_eq!(action_route(&s, "fix"), (ProviderId::Openai, String::new()));
+        s.builtin_overrides.get_mut("fix").unwrap().model = Some("gpt-x".into());
+        assert_eq!(
+            action_route(&s, "fix"),
+            (ProviderId::Openai, "gpt-x".into())
+        );
+        s.custom_actions.push(CustomAction {
+            id: "poem".into(),
+            label: "P".into(),
+            prompt: "p".into(),
+            model: Some("g2".into()),
+            ..Default::default()
+        });
+        assert_eq!(action_route(&s, "poem"), (ProviderId::Gemini, "g2".into()));
+    }
+
+    #[test]
+    fn default_models() {
+        assert_eq!(
+            default_model(ProviderId::Gemini),
+            "gemini-flash-lite-latest"
+        );
+        assert_eq!(default_model(ProviderId::Ollama), "llama3.2");
+    }
+}

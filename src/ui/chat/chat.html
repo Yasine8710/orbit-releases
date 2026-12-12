@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Orbit chat</title>
+<style>
+  :root {
+    --bg: #f2f4fa;
+    --panel: rgba(255, 255, 255, 0.92);
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.66);
+    --accent: #2a62d0;
+    --on-accent: #fff;
+    --danger: #c42b20;
+    --edge: rgba(14, 24, 56, 0.16);
+    --fill: rgba(20, 34, 80, 0.06);
+    --fill-hover: rgba(20, 34, 80, 0.1);
+    --bubble: rgba(255, 255, 255, 0.95);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --panel: rgba(22, 22, 22, 0.96);
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.66);
+      --accent: #ffffff;
+      --on-accent: #0a0a0a;
+      --danger: #ff7b72;
+      --edge: rgba(255, 255, 255, 0.16);
+      --fill: rgba(255, 255, 255, 0.07);
+      --fill-hover: rgba(255, 255, 255, 0.12);
+      --bubble: rgba(40, 40, 40, 0.95);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--font); }
+  main { display: flex; flex-direction: column; height: 100%; max-width: 900px; margin: 0 auto; padding: 0 20px; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; border-bottom: 1px solid var(--edge); }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  #who { color: var(--ink-2); font-size: 12px; margin-right: auto; }
+  button {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0;
+    background: var(--fill); color: var(--ink); font: 600 13px/1 var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--edge);
+    transition: background 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+  button:hover { background: var(--fill-hover); }
+  button:active { transform: scale(0.97); }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  button.primary:hover { filter: brightness(0.92); }
+  button[hidden] { display: none; }
+  button:disabled { opacity: 0.5; cursor: default; }
+
+  #log { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 2px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  #empty { margin: auto; max-width: 420px; text-align: center; color: var(--ink-2); }
+  #empty b { display: block; margin-bottom: 6px; color: var(--ink); font-size: 18px; font-weight: 600; }
+  #empty[hidden] { display: none; }
+
+  .msg { display: flex; flex-direction: column; gap: 4px; max-width: 82%; animation: enter 220ms var(--ease-out) both; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.assistant { align-self: flex-start; align-items: flex-start; }
+  .bubble { padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; unicode-bidi: plaintext; text-align: start; }
+  .user .bubble { background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 6px; }
+  .assistant .bubble { background: var(--bubble); box-shadow: inset 0 0 0 1px var(--edge); border-bottom-left-radius: 6px; }
+  .error .bubble { color: var(--danger); }
+  .tools { display: flex; gap: 8px; padding-left: 4px; }
+  .tools button { height: 26px; padding: 0 10px; font-size: 12px; }
+  .typing .bubble::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--ink-2); animation: pulse 1s ease-in-out infinite; }
+
+  form { display: flex; gap: 10px; align-items: flex-end; padding: 12px 0 6px; }
+  textarea {
+    flex: 1; resize: none; max-height: 180px; min-height: 44px; padding: 11px 14px; border-radius: 16px; border: 0;
+    background: var(--panel); color: var(--ink); font: 400 15px/1.5 var(--font); box-shadow: inset 0 0 0 1px var(--edge); unicode-bidi: plaintext; text-align: start;
+  }
+  textarea::placeholder { color: var(--ink-2); }
+  #send, #stop { height: 44px; padding: 0 20px; }
+  .round { width: 44px; height: 44px; padding: 0; justify-content: center; flex: none; }
+  .round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #mic.rec { background: var(--danger); color: #fff; box-shadow: 0 0 0 calc(var(--lvl, 0) * 10px) color-mix(in srgb, var(--danger) 30%, transparent); transition: box-shadow 80ms linear; }
+  #mic.wait { opacity: 0.6; }
+  #files, .files { display: flex; flex-wrap: wrap; gap: 8px; }
+  #files { padding-top: 10px; }
+  #files:empty { display: none; }
+  .files { justify-content: flex-end; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; height: 40px; padding: 0 8px 0 6px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13px; color: var(--ink); }
+  .chip.sent { padding-right: 12px; }
+  .chip img, .chip .ico { width: 28px; height: 28px; border-radius: 6px; flex: none; }
+  .chip img { object-fit: cover; }
+  .chip .ico { display: grid; place-items: center; background: var(--fill); color: var(--ink-2); font: 700 10px/1 var(--font); }
+  .chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+  .chip button { width: 22px; height: 22px; padding: 0; justify-content: center; font-size: 14px; flex: none; }
+  .note { min-height: 0; padding: 6px 2px 0; font-size: 12px; color: var(--danger); }
+  .note:empty { display: none; }
+  body.dragging main { outline: 2px dashed var(--accent); outline-offset: -8px; border-radius: 16px; }
+  .hint { padding: 0 2px 12px; font-size: 12px; color: var(--ink-2); }
+
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .msg { animation: none; } .typing .bubble::after { animation: none; } #log { scroll-behavior: auto; } button { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chat</h1>
+    <span id="who"></span>
+    <button id="settings" type="button" hidden>Open settings</button>
+    <button id="new" type="button">New chat</button>
+  </header>
+  <div id="log" role="log" aria-live="polite">
+    <div id="empty"><b>Ask anything</b><span id="privacy"></span></div>
+  </div>
+  <div id="files" aria-label="Attached files"></div>
+  <div id="note" class="note" role="status"></div>
+  <form id="form">
+    <input id="pick" type="file" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.csv,.json,.xml,.yml,.yaml,.log,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.php,.sql,.sh,.html,.css" />
+    <button id="attach" class="round" type="button" title="Attach files" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3"/></svg></button>
+    <textarea id="input" rows="1" maxlength="20000" placeholder="Message Orbit" aria-label="Message"></textarea>
+    <button id="mic" class="round" type="button" title="Speak" aria-label="Speak"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="send" class="primary" type="submit">Send</button>
+    <button id="stop" type="button" hidden>Stop</button>
+  </form>
+  <div class="hint">Enter sends. Shift+Enter adds a line. Esc closes.</div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), input = $("input");
+  let history = []; // the conversation as sent to the provider: user, assistant, user, ...
+  let busy = false, turn = 0, live = null; // live: { id, user, wrap, bubble, text }
+
+  const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const toBottom = () => { log.scrollTop = log.scrollHeight; };
+  function syncEmpty() { $("empty").hidden = history.length > 0 || !!live; }
+  function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; }
+
+  function addMsg(role, text, files) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + role;
+    if (files && files.length) {
+      const row = document.createElement("div");
+      row.className = "files";
+      files.forEach((f) => row.appendChild(chipEl(f, false)));
+      wrap.appendChild(row);
+    }
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.setAttribute("data-notr", ""); // a message is never run through the interface translator
+    bubble.textContent = text;
+    if (text || !files || !files.length) wrap.appendChild(bubble);
+    log.appendChild(wrap);
+    return { wrap, bubble };
+  }
+
+  // ---- attached files ----
+  const LIMIT = { files: 5, image: 5000000, pdf: 10000000, text: 50000, total: 20000000 }; // the same caps chat-core.ts enforces
+  const IMAGES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|html?|css|js|mjs|cjs|ts|tsx|jsx|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|sh|bat|ps1|sql|ya?ml|toml|ini|cfg|conf|log|tex|srt|vtt|svg)$/i;
+  let pending = []; // files waiting to be sent: { kind, name, mime, data, bytes }
+  let noteTimer = 0;
+
+  function note(msg) {
+    $("note").textContent = msg;
+    clearTimeout(noteTimer);
+    if (msg) noteTimer = setTimeout(() => { $("note").textContent = ""; }, 6000);
+  }
+
+  function chipEl(f, removable) {
+    const chip = document.createElement("div");
+    chip.className = "chip" + (removable ? "" : " sent");
+    if (f.kind === "image") {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = "data:" + f.mime + ";base64," + f.data;
+      chip.appendChild(img);
+    } else {
+      const ico = document.createElement("span");
+      ico.className = "ico";
+      ico.setAttribute("data-notr", "");
+      ico.textContent = f.kind === "pdf" ? "PDF" : "TXT";
+      chip.appendChild(ico);
+    }
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.setAttribute("data-notr", "");
+    nm.textContent = f.name;
+    chip.appendChild(nm);
+    if (removable) {
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.title = "Remove";
+      x.setAttribute("aria-label", "Remove");
+      x.onclick = () => { pending = pending.filter((p) => p !== f); renderFiles(); input.focus(); };
+      chip.appendChild(x);
+    }
+    return chip;
+  }
+
+  function renderFiles() {
+    $("files").replaceChildren(...pending.map((f) => chipEl(f, true)));
+  }
+
+  function b64(buf) {
+    const u = new Uint8Array(buf);
+    let s = "";
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  async function addFiles(list) {
+    note("");
+    for (const f of Array.from(list)) {
+      if (pending.length >= LIMIT.files) return note("You can attach up to 5 files.");
+      const lower = f.name.toLowerCase();
+      const kind = IMAGES.includes(f.type) ? "image" : f.type === "application/pdf" || lower.endsWith(".pdf") ? "pdf" : f.type.startsWith("text/") || f.type === "application/json" || TEXT_EXT.test(lower) ? "text" : null;
+      if (!kind) { note("That file type is not supported."); continue; }
+      const held = pending.reduce((n, p) => n + p.bytes, 0);
+      if ((kind === "image" && f.size > LIMIT.image) || (kind === "pdf" && f.size > LIMIT.pdf) || (kind !== "text" && held + f.size > LIMIT.total)) { note("That file is too large."); continue; }
+      let buf;
+      try { buf = await f.arrayBuffer(); } catch { note("Could not read that file."); continue; }
+      let data;
+      if (kind === "text") {
+        try { data = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { note("Could not read that file."); continue; }
+        if (!data.trim()) { note("Could not read that file."); continue; }
+        if (data.length > LIMIT.text) { note("That file is too large."); continue; }
+      } else data = b64(buf);
+      pending.push({ kind, name: f.name || "file", mime: kind === "pdf" ? "application/pdf" : kind === "text" ? "text/plain" : f.type, data, bytes: kind === "text" ? 0 : f.size });
+      renderFiles();
+    }
+  }
+
+  function addTools(wrap, text) {
+    const tools = document.createElement("div");
+    tools.className = "tools";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copy";
+    copy.onclick = () => {
+      window.orbit.chatCopy(text);
+      copy.textContent = "Copied";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    };
+    tools.appendChild(copy);
+    wrap.appendChild(tools);
+  }
+
+  function setBusy(on) {
+    busy = on;
+    $("send").hidden = on;
+    $("stop").hidden = !on;
+    input.disabled = false;
+  }
+
+  function finish() {
+    live = null;
+    setBusy(false);
+    syncEmpty();
+    input.focus();
+  }
+
+  function send() {
+    const text = input.value.trim();
+    if ((!text && !pending.length) || busy || dict !== "idle") return;
+    $("settings").hidden = true;
+    log.querySelectorAll(".msg.error").forEach((m) => m.remove());
+    const files = pending;
+    history.push(files.length ? { role: "user", content: text, attachments: files.map((f) => ({ kind: f.kind, name: f.name, mime: f.mime, data: f.data })) } : { role: "user", content: text });
+    const user = addMsg("user", text, files);
+    const reply = addMsg("assistant", "");
+    reply.wrap.classList.add("typing");
+    live = { id: ++turn, user: user.wrap, wrap: reply.wrap, bubble: reply.bubble, text: "", typed: text, files };
+    input.value = "";
+    pending = [];
+    renderFiles();
+    note("");
+    grow();
+    setBusy(true);
+    syncEmpty();
+    toBottom();
+    window.orbit.chatSend(live.id, history);
+  }
+
+  // A failed or stopped turn leaves nothing behind: the question goes back into the box so it can be sent again.
+  function undoTurn() {
+    if (!live) return;
+    live.user.remove();
+    live.wrap.remove();
+    history.pop();
+    input.value = live.typed;
+    pending = live.files;
+    renderFiles();
+    grow();
+  }
+
+  window.orbit.onChatDelta((p) => {
+    if (!live || p.id !== live.id) return;
+    const stick = nearBottom();
+    live.text = p.text;
+    live.bubble.textContent = p.text;
+    if (stick) toBottom();
+  });
+  window.orbit.onChatDone((p) => {
+    if (!live || p.id !== live.id) return;
+    live.wrap.classList.remove("typing");
+    live.bubble.textContent = p.text;
+    history.push({ role: "assistant", content: p.text });
+    addTools(live.wrap, p.text);
+    finish();
+    toBottom();
+  });
+  window.orbit.onChatStopped((p) => {
+    if (!live || p.id !== live.id) return;
+    if (live.text) {
+      live.wrap.classList.remove("typing");
+      history.push({ role: "assistant", content: live.text });
+      addTools(live.wrap, live.text);
+    } else undoTurn();
+    finish();
+  });
+  window.orbit.onChatError((p) => {
+    if (!live || p.id !== live.id) return;
+    undoTurn();
+    const e = addMsg("assistant", p.message);
+    e.wrap.classList.add("error");
+    e.bubble.removeAttribute("data-notr"); // our own message, so it is translated like the rest of the window
+    $("settings").hidden = p.fix !== "settings";
+    finish();
+    toBottom();
+  });
+  window.orbit.onChatFocus(() => input.focus());
+
+  function reset() {
+    window.orbit.chatStop();
+    history = [];
+    live = null;
+    pending = [];
+    renderFiles();
+    note("");
+    stopDict();
+    log.querySelectorAll(".msg").forEach((m) => m.remove());
+    $("settings").hidden = true;
+    setBusy(false);
+    syncEmpty();
+    input.focus();
+  }
+
+  // ---- microphone: click to start, click to stop; the transcript lands in the box to be edited before sending ----
+  const mic = $("mic");
+  let dict = "idle"; // idle | starting | recording | transcribing
+  const basePlaceholder = input.placeholder;
+  function showDict(state) {
+    dict = state;
+    mic.classList.toggle("rec", state === "recording");
+    mic.classList.toggle("wait", state === "transcribing");
+    mic.title = state === "recording" ? "Stop recording" : "Speak";
+    mic.setAttribute("aria-label", mic.title);
+    input.placeholder = state === "recording" ? "Listening… click the microphone again when done" : state === "transcribing" ? "Transcribing…" : basePlaceholder;
+    if (state !== "recording") mic.style.removeProperty("--lvl");
+  }
+  /** Back to idle; main is told too, since it may still be recording. */
+  function stopDict() {
+    if (dict !== "idle") window.orbit.chatDictateCancel();
+    showDict("idle");
+  }
+  mic.onclick = () => {
+    if (dict === "idle") { note(""); showDict("starting"); window.orbit.chatDictate(); }
+    else if (dict === "recording") { showDict("transcribing"); window.orbit.chatDictateStop(); }
+    else if (dict === "starting") stopDict();
+  };
+  window.orbit.onChatDictation((p) => {
+    if (p.kind === "ready") { if (dict === "starting") showDict("recording"); return; }
+    if (p.kind === "level") { if (dict === "recording") mic.style.setProperty("--lvl", String(p.level)); return; }
+    if (dict === "idle") return; // a late report about a recording that was already cancelled
+    showDict("idle");
+    if (p.kind === "text") {
+      const v = input.value;
+      input.value = v + (v && !/\s$/.test(v) ? " " : "") + p.text;
+      grow();
+      input.focus();
+    } else if (p.kind === "nothing") note("Nothing heard. Click the microphone and speak.");
+    else note(p.message || "Could not use the microphone.");
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && dict !== "idle") showDict("idle"); }); // main cancels the recording when the window hides
+
+  // Files dropped on the Orbit Bar arrive here, already read by Orbit; they join the attached files like picked ones.
+  window.orbit.onChatFiles((files) => {
+    const list = (files || []).map((f) => {
+      const bin = atob(f.data);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], f.name, { type: f.mime });
+    });
+    if (list.length) addFiles(list);
+  });
+  $("attach").onclick = () => $("pick").click();
+  $("pick").addEventListener("change", (e) => { void addFiles(e.target.files); e.target.value = ""; });
+  input.addEventListener("paste", (e) => {
+    const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
+    if (!files.length) return;
+    e.preventDefault();
+    void addFiles(files);
+  });
+  // Electron would open a dropped file as a page, so every drag over the window is taken over here.
+  let dragDepth = 0;
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+  document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("dragging");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
+  });
+
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+  $("stop").onclick = () => window.orbit.chatStop();
+  $("new").onclick = reset;
+  $("settings").onclick = () => window.orbit.chatSettings();
+  input.addEventListener("input", grow);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      if (dict !== "idle") stopDict(); // the first Esc only cancels the recording
+      else window.orbit.chatClose();
+    }
+  });
+
+  window.orbit.chatInfo().then((i) => {
+    $("who").textContent = i.provider ? i.provider + (i.model ? " · " + i.model : "") : "";
+    $("privacy").textContent = "Your messages go only to " + (i.provider || "your provider") + ", and only when you press Send. Orbit does not save the conversation.";
+  });
+  syncEmpty();
+  input.focus();
+})();
+</script>
+<script>
+// Opened out of Orbit Bar's island: the window grows out of the island's own shape. It starts as wide as the island along its top
+// edge and in the island's colour, opens to its full size on a curve with no overshoot, and the colour gives way to the page as it
+// does. Closing out of the island (win-leave) runs the same way back; Rust hides the window once it is in.
+(() => {
+  if (!window.orbit || !window.orbit.onWinEnter) return;
+  const still = (p) => (p && p.still) || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // What is seen of the window: Find's card (it has a clear margin round it for its shadow), or the whole page.
+  const surface = () => (document.getElementById("panel") || document.documentElement).getBoundingClientRect();
+  const full = "inset(0px 0px 0px 0px round 0px 0px 0px 0px)";
+  const shut = (w) => {
+    const r = surface(), side = Math.max(0, (r.width - w) / 2);
+    return "inset(" + r.top + "px " + (innerWidth - r.right + side) + "px " + (innerHeight - r.top - 10) + "px " + (r.left + side) + "px round 0px 0px 10px 10px)";
+  };
+  let leave = null;
+  const back = () => { if (leave) { leave.cancel(); leave = null; } };
+  window.orbit.onWinEnter((p) => {
+    back();
+    if (still(p)) return;
+    document.documentElement.animate([{ clipPath: shut((p && p.from) || 100) }, { clipPath: full }], { duration: 440, easing: "cubic-bezier(0.25, 1, 0.5, 1)" });
+    const r = surface(), ink = document.createElement("div");
+    const round = getComputedStyle(document.getElementById("panel") || document.body).borderRadius;
+    ink.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;border-radius:" + round + ";background:" + ((p && p.ink) || "#08080a");
+    document.body.append(ink);
+    ink.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 380, easing: "linear" }).onfinish = () => ink.remove();
+  });
+  if (window.orbit.onWinLeave) window.orbit.onWinLeave((p) => {
+    back();
+    if (still(p)) return;
+    leave = document.documentElement.animate([{ clipPath: full }, { clipPath: shut((p && p.to) || 100) }], { duration: 190, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" });
+  });
+  // A window shown again some other way must never stay folded away.
+  addEventListener("focus", back);
+})();
+</script>
+</body>
+</html>

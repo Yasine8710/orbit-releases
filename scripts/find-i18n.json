@@ -1,0 +1,1898 @@
+{
+  "fr": {
+    "exact": [
+      [
+        "Find a file, folder or project…",
+        "Trouver un fichier, un dossier ou un projet…"
+      ],
+      [
+        "Find files",
+        "Trouver des fichiers"
+      ],
+      [
+        "Close",
+        "Fermer"
+      ],
+      [
+        "Select",
+        "Sélectionner"
+      ],
+      [
+        "Open folder",
+        "Ouvrir le dossier"
+      ],
+      [
+        "Results",
+        "Résultats"
+      ],
+      [
+        "Searching…",
+        "Recherche…"
+      ],
+      [
+        "Orbit Find is off",
+        "Orbit Find est désactivé"
+      ],
+      [
+        "Find files by describing them. Orbit only reads folders you approve, and everything stays on this PC.",
+        "Trouvez des fichiers en les décrivant. Orbit ne lit que les dossiers que vous autorisez, et tout reste sur ce PC."
+      ],
+      [
+        "Set up Orbit Find",
+        "Configurer Orbit Find"
+      ],
+      [
+        "Choose folders to search",
+        "Choisissez les dossiers à explorer"
+      ],
+      [
+        "Orbit Find only looks inside folders you approve.",
+        "Orbit Find ne regarde que dans les dossiers que vous autorisez."
+      ],
+      [
+        "Choose folders",
+        "Choisir des dossiers"
+      ],
+      [
+        "Describe what you are looking for",
+        "Décrivez ce que vous cherchez"
+      ],
+      [
+        "Names, topics, dates and types all work.",
+        "Les noms, les sujets, les dates et les types fonctionnent."
+      ],
+      [
+        "Something went wrong",
+        "Une erreur s'est produite"
+      ],
+      [
+        "The search could not finish. Try again.",
+        "La recherche n'a pas pu aboutir. Réessayez."
+      ],
+      [
+        "Nothing found",
+        "Aucun résultat"
+      ],
+      [
+        "No file matches that clearly enough. Try different words, or fewer of them.",
+        "Aucun fichier ne correspond assez clairement. Essayez d'autres mots, ou moins de mots."
+      ],
+      [
+        "Searching by meaning is off. Download the model in Settings to find files by what they are about.",
+        "La recherche par le sens est désactivée. Téléchargez le modèle dans les paramètres pour trouver des fichiers selon leur sujet."
+      ],
+      [
+        "Project and folder search is not available yet. Showing matching files.",
+        "La recherche de projets et de dossiers n'est pas encore disponible. Affichage des fichiers correspondants."
+      ],
+      [
+        "Several files match. Choose the one to open.",
+        "Plusieurs fichiers correspondent. Choisissez celui à ouvrir."
+      ],
+      [
+        "Show in Explorer",
+        "Afficher dans l'Explorateur"
+      ],
+      [
+        "Copy path",
+        "Copier le chemin"
+      ],
+      [
+        "Path copied",
+        "Chemin copié"
+      ],
+      [
+        "That file is no longer there. It may have been moved or deleted.",
+        "Ce fichier n'est plus là. Il a peut-être été déplacé ou supprimé."
+      ],
+      [
+        "Orbit only opens files inside the folders you approved.",
+        "Orbit n'ouvre que les fichiers situés dans les dossiers que vous avez autorisés."
+      ],
+      [
+        "Orbit does not open files reached through a shortcut or link.",
+        "Orbit n'ouvre pas les fichiers atteints par un raccourci ou un lien."
+      ],
+      [
+        "Orbit does not open network paths from search results.",
+        "Orbit n'ouvre pas les chemins réseau depuis les résultats de recherche."
+      ],
+      [
+        "This is a program or a script. Opening it will run it.",
+        "Ceci est un programme ou un script. L'ouvrir l'exécutera."
+      ],
+      [
+        "Open anyway",
+        "Ouvrir quand même"
+      ],
+      [
+        "That could not be opened.",
+        "Impossible d'ouvrir ceci."
+      ],
+      [
+        "1 result",
+        "1 résultat"
+      ],
+      [
+        "Orbit Find",
+        "Orbit Find"
+      ],
+      [
+        "Find files by describing them. Everything is indexed on this PC and nothing leaves it.",
+        "Trouvez des fichiers en les décrivant. Tout est indexé sur ce PC et rien n'en sort."
+      ],
+      [
+        "Turn on Orbit Find",
+        "Activer Orbit Find"
+      ],
+      [
+        "Reads only the folders you approve below",
+        "Ne lit que les dossiers que vous autorisez ci-dessous"
+      ],
+      [
+        "Open Orbit Find",
+        "Ouvrir Orbit Find"
+      ],
+      [
+        "Type or speak what you are looking for",
+        "Écrivez ou dites ce que vous cherchez"
+      ],
+      [
+        "Folders",
+        "Dossiers"
+      ],
+      [
+        "Add folder",
+        "Ajouter un dossier"
+      ],
+      [
+        "Browser profiles, saved passwords, key files, system folders and dependency or build folders (such as node_modules) are never indexed. Links and shortcuts are not followed.",
+        "Les profils de navigateur, les mots de passe enregistrés, les fichiers de clés, les dossiers système et les dossiers de dépendances ou de compilation (comme node_modules) ne sont jamais indexés. Les liens et raccourcis ne sont pas suivis."
+      ],
+      [
+        "Excluded folders",
+        "Dossiers exclus"
+      ],
+      [
+        "Index",
+        "Index"
+      ],
+      [
+        "Status",
+        "État"
+      ],
+      [
+        "Files indexed",
+        "Fichiers indexés"
+      ],
+      [
+        "Storage used",
+        "Espace utilisé"
+      ],
+      [
+        "The search index and downloaded models, on this PC",
+        "L'index de recherche et les modèles téléchargés, sur ce PC"
+      ],
+      [
+        "Indexing speed",
+        "Vitesse d'indexation"
+      ],
+      [
+        "How much of your PC it may use while you work",
+        "La part de votre PC qu'elle peut utiliser pendant que vous travaillez"
+      ],
+      [
+        "Gentle",
+        "Douce"
+      ],
+      [
+        "Balanced",
+        "Équilibrée"
+      ],
+      [
+        "Fast",
+        "Rapide"
+      ],
+      [
+        "Index actions",
+        "Actions sur l'index"
+      ],
+      [
+        "Rebuild reads every folder again. Clear deletes the index; your folders stay listed",
+        "Reconstruire relit chaque dossier. Effacer supprime l'index ; vos dossiers restent listés"
+      ],
+      [
+        "Pause",
+        "Pause"
+      ],
+      [
+        "Resume",
+        "Reprendre"
+      ],
+      [
+        "Rebuild",
+        "Reconstruire"
+      ],
+      [
+        "Clear",
+        "Effacer"
+      ],
+      [
+        "Search by meaning",
+        "Recherche par le sens"
+      ],
+      [
+        "Finds a file by what it is about, not only by its words. Needs a one-time download",
+        "Trouve un fichier selon son sujet, pas seulement ses mots. Nécessite un téléchargement unique"
+      ],
+      [
+        "Text model",
+        "Modèle de texte"
+      ],
+      [
+        "Runs on this PC. Downloaded once from Hugging Face",
+        "Fonctionne sur ce PC. Téléchargé une fois depuis Hugging Face"
+      ],
+      [
+        "Download",
+        "Télécharger"
+      ],
+      [
+        "Keep the model ready",
+        "Garder le modèle prêt"
+      ],
+      [
+        "Faster first search; uses about 460 MB of memory while on",
+        "Première recherche plus rapide ; utilise environ 460 Mo de mémoire quand activé"
+      ],
+      [
+        "Read results aloud",
+        "Lire les résultats à voix haute"
+      ],
+      [
+        "After a spoken search, say how many files were found",
+        "Après une recherche vocale, annoncer le nombre de fichiers trouvés"
+      ],
+      [
+        "What stays on this PC",
+        "Ce qui reste sur ce PC"
+      ],
+      [
+        "The index, the text from your files and the search vectors are stored in Orbit's data folder. File contents are never sent to an AI provider, and files are never opened or run by searching. Clearing the index deletes all of it.",
+        "L'index, le texte de vos fichiers et les vecteurs de recherche sont stockés dans le dossier de données d'Orbit. Le contenu des fichiers n'est jamais envoyé à un fournisseur d'IA, et chercher n'ouvre ni n'exécute jamais de fichier. Effacer l'index supprime tout cela."
+      ],
+      [
+        "No folders yet. Add the folders you want to search, such as Documents.",
+        "Aucun dossier pour l'instant. Ajoutez les dossiers à explorer, comme Documents."
+      ],
+      [
+        "Remove",
+        "Retirer"
+      ],
+      [
+        "Include again",
+        "Inclure à nouveau"
+      ],
+      [
+        "This folder was not found",
+        "Ce dossier est introuvable"
+      ],
+      [
+        "Off",
+        "Désactivé"
+      ],
+      [
+        "Paused",
+        "En pause"
+      ],
+      [
+        "Looking at your folders…",
+        "Exploration de vos dossiers…"
+      ],
+      [
+        "Reading files…",
+        "Lecture des fichiers…"
+      ],
+      [
+        "Preparing search by meaning…",
+        "Préparation de la recherche par le sens…"
+      ],
+      [
+        "Up to date",
+        "À jour"
+      ],
+      [
+        "Add a folder to begin",
+        "Ajoutez un dossier pour commencer"
+      ],
+      [
+        "Ready",
+        "Prêt"
+      ],
+      [
+        "Downloaded",
+        "Téléchargé"
+      ],
+      [
+        "Download failed",
+        "Échec du téléchargement"
+      ],
+      [
+        "Try again",
+        "Réessayer"
+      ],
+      [
+        "Press keys…",
+        "Appuyez sur les touches…"
+      ],
+      [
+        "Rebuilding the index…",
+        "Reconstruction de l'index…"
+      ],
+      [
+        "Index cleared",
+        "Index effacé"
+      ],
+      [
+        "Preview",
+        "Aperçu"
+      ],
+      [
+        "Close preview",
+        "Fermer l'aperçu"
+      ],
+      [
+        "Loading preview…",
+        "Chargement de l'aperçu…"
+      ],
+      [
+        "The preview could not be loaded.",
+        "L'aperçu n'a pas pu être chargé."
+      ],
+      [
+        "No preview is available for this file type.",
+        "Aucun aperçu n'est disponible pour ce type de fichier."
+      ],
+      [
+        "Only the first lines are shown.",
+        "Seules les premières lignes sont affichées."
+      ],
+      [
+        "First page",
+        "Première page"
+      ],
+      [
+        "Search pictures by what they show",
+        "Rechercher les images selon leur contenu"
+      ],
+      [
+        "Find a photo by describing it, even when its name is IMG_3928. Needs a larger one-time download",
+        "Trouvez une photo en la décrivant, même si elle s'appelle IMG_3928. Nécessite un téléchargement unique plus volumineux"
+      ],
+      [
+        "Search videos by their frames",
+        "Rechercher les vidéos selon leurs images"
+      ],
+      [
+        "Reads a few small pictures from each video to find it by what happens in it",
+        "Lit quelques petites images de chaque vidéo pour la retrouver selon ce qui s'y passe"
+      ],
+      [
+        "Picture model",
+        "Modèle d'images"
+      ],
+      [
+        "Read text inside scans and pictures",
+        "Lire le texte des scans et des images"
+      ],
+      [
+        "Uses Windows text recognition on this PC for scanned PDFs and pictures that contain text. Makes indexing slower",
+        "Utilise la reconnaissance de texte de Windows sur ce PC pour les PDF numérisés et les images contenant du texte. Ralentit l'indexation"
+      ],
+      [
+        "Let my AI provider read hard requests",
+        "Laisser mon fournisseur d'IA lire les demandes difficiles"
+      ],
+      [
+        "Only for requests Orbit cannot read itself. Sends only the words you typed or said, never file names or contents",
+        "Seulement pour les demandes qu'Orbit ne sait pas lire seul. N'envoie que les mots que vous avez écrits ou dits, jamais de noms ni de contenus de fichiers"
+      ],
+      [
+        "Search the whole PC",
+        "Rechercher dans tout le PC"
+      ],
+      [
+        "Indexes every internal drive except system, app-data, password and dependency folders. Updated twice a day",
+        "Indexe chaque disque interne sauf les dossiers système, de données d'applications, de mots de passe et de dépendances. Mis à jour deux fois par jour"
+      ]
+    ],
+    "patterns": [
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) results$",
+        "to": "{n} résultats",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files left$",
+        "to": "{n} fichiers restants",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) folders?$",
+        "to": "{n} dossier(s)",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files could not be read, but can still be found by name$",
+        "to": "{n} fichiers n'ont pas pu être lus, mais restent trouvables par leur nom",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) of ([\\d.,\\s\\u00a0]+)$",
+        "to": "{a} sur {b}",
+        "slots": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "src": "^p\\. (\\d+) — (.*)$",
+        "to": "p. {n} — {x}",
+        "slots": [
+          "n",
+          "x"
+        ]
+      }
+    ]
+  },
+  "es": {
+    "exact": [
+      [
+        "Find a file, folder or project…",
+        "Buscar un archivo, carpeta o proyecto…"
+      ],
+      [
+        "Find files",
+        "Buscar archivos"
+      ],
+      [
+        "Close",
+        "Cerrar"
+      ],
+      [
+        "Select",
+        "Seleccionar"
+      ],
+      [
+        "Open folder",
+        "Abrir carpeta"
+      ],
+      [
+        "Results",
+        "Resultados"
+      ],
+      [
+        "Searching…",
+        "Buscando…"
+      ],
+      [
+        "Orbit Find is off",
+        "Orbit Find está desactivado"
+      ],
+      [
+        "Find files by describing them. Orbit only reads folders you approve, and everything stays on this PC.",
+        "Encuentra archivos describiéndolos. Orbit solo lee las carpetas que apruebas y todo se queda en este PC."
+      ],
+      [
+        "Set up Orbit Find",
+        "Configurar Orbit Find"
+      ],
+      [
+        "Choose folders to search",
+        "Elige las carpetas donde buscar"
+      ],
+      [
+        "Orbit Find only looks inside folders you approve.",
+        "Orbit Find solo mira dentro de las carpetas que apruebas."
+      ],
+      [
+        "Choose folders",
+        "Elegir carpetas"
+      ],
+      [
+        "Describe what you are looking for",
+        "Describe lo que buscas"
+      ],
+      [
+        "Names, topics, dates and types all work.",
+        "Funcionan nombres, temas, fechas y tipos."
+      ],
+      [
+        "Something went wrong",
+        "Algo salió mal"
+      ],
+      [
+        "The search could not finish. Try again.",
+        "La búsqueda no pudo terminar. Inténtalo de nuevo."
+      ],
+      [
+        "Nothing found",
+        "No se encontró nada"
+      ],
+      [
+        "No file matches that clearly enough. Try different words, or fewer of them.",
+        "Ningún archivo coincide con suficiente claridad. Prueba con otras palabras, o con menos."
+      ],
+      [
+        "Searching by meaning is off. Download the model in Settings to find files by what they are about.",
+        "La búsqueda por significado está desactivada. Descarga el modelo en Ajustes para encontrar archivos por su contenido."
+      ],
+      [
+        "Project and folder search is not available yet. Showing matching files.",
+        "La búsqueda de proyectos y carpetas aún no está disponible. Se muestran los archivos coincidentes."
+      ],
+      [
+        "Several files match. Choose the one to open.",
+        "Varios archivos coinciden. Elige el que quieres abrir."
+      ],
+      [
+        "Show in Explorer",
+        "Mostrar en el Explorador"
+      ],
+      [
+        "Copy path",
+        "Copiar ruta"
+      ],
+      [
+        "Path copied",
+        "Ruta copiada"
+      ],
+      [
+        "That file is no longer there. It may have been moved or deleted.",
+        "Ese archivo ya no está. Puede que se haya movido o eliminado."
+      ],
+      [
+        "Orbit only opens files inside the folders you approved.",
+        "Orbit solo abre archivos dentro de las carpetas que aprobaste."
+      ],
+      [
+        "Orbit does not open files reached through a shortcut or link.",
+        "Orbit no abre archivos a los que se llega mediante un acceso directo o enlace."
+      ],
+      [
+        "Orbit does not open network paths from search results.",
+        "Orbit no abre rutas de red desde los resultados de búsqueda."
+      ],
+      [
+        "This is a program or a script. Opening it will run it.",
+        "Esto es un programa o un script. Abrirlo lo ejecutará."
+      ],
+      [
+        "Open anyway",
+        "Abrir de todos modos"
+      ],
+      [
+        "That could not be opened.",
+        "No se pudo abrir."
+      ],
+      [
+        "1 result",
+        "1 resultado"
+      ],
+      [
+        "Orbit Find",
+        "Orbit Find"
+      ],
+      [
+        "Find files by describing them. Everything is indexed on this PC and nothing leaves it.",
+        "Encuentra archivos describiéndolos. Todo se indexa en este PC y nada sale de él."
+      ],
+      [
+        "Turn on Orbit Find",
+        "Activar Orbit Find"
+      ],
+      [
+        "Reads only the folders you approve below",
+        "Solo lee las carpetas que apruebas abajo"
+      ],
+      [
+        "Open Orbit Find",
+        "Abrir Orbit Find"
+      ],
+      [
+        "Type or speak what you are looking for",
+        "Escribe o di lo que buscas"
+      ],
+      [
+        "Folders",
+        "Carpetas"
+      ],
+      [
+        "Add folder",
+        "Añadir carpeta"
+      ],
+      [
+        "Browser profiles, saved passwords, key files, system folders and dependency or build folders (such as node_modules) are never indexed. Links and shortcuts are not followed.",
+        "Los perfiles del navegador, las contraseñas guardadas, los archivos de claves, las carpetas del sistema y las carpetas de dependencias o compilación (como node_modules) nunca se indexan. No se siguen enlaces ni accesos directos."
+      ],
+      [
+        "Excluded folders",
+        "Carpetas excluidas"
+      ],
+      [
+        "Index",
+        "Índice"
+      ],
+      [
+        "Status",
+        "Estado"
+      ],
+      [
+        "Files indexed",
+        "Archivos indexados"
+      ],
+      [
+        "Storage used",
+        "Almacenamiento usado"
+      ],
+      [
+        "The search index and downloaded models, on this PC",
+        "El índice de búsqueda y los modelos descargados, en este PC"
+      ],
+      [
+        "Indexing speed",
+        "Velocidad de indexación"
+      ],
+      [
+        "How much of your PC it may use while you work",
+        "Cuánto de tu PC puede usar mientras trabajas"
+      ],
+      [
+        "Gentle",
+        "Suave"
+      ],
+      [
+        "Balanced",
+        "Equilibrada"
+      ],
+      [
+        "Fast",
+        "Rápida"
+      ],
+      [
+        "Index actions",
+        "Acciones del índice"
+      ],
+      [
+        "Rebuild reads every folder again. Clear deletes the index; your folders stay listed",
+        "Reconstruir vuelve a leer cada carpeta. Borrar elimina el índice; tus carpetas siguen en la lista"
+      ],
+      [
+        "Pause",
+        "Pausar"
+      ],
+      [
+        "Resume",
+        "Reanudar"
+      ],
+      [
+        "Rebuild",
+        "Reconstruir"
+      ],
+      [
+        "Clear",
+        "Borrar"
+      ],
+      [
+        "Search by meaning",
+        "Buscar por significado"
+      ],
+      [
+        "Finds a file by what it is about, not only by its words. Needs a one-time download",
+        "Encuentra un archivo por su tema, no solo por sus palabras. Requiere una descarga única"
+      ],
+      [
+        "Text model",
+        "Modelo de texto"
+      ],
+      [
+        "Runs on this PC. Downloaded once from Hugging Face",
+        "Funciona en este PC. Se descarga una vez desde Hugging Face"
+      ],
+      [
+        "Download",
+        "Descargar"
+      ],
+      [
+        "Keep the model ready",
+        "Mantener el modelo listo"
+      ],
+      [
+        "Faster first search; uses about 460 MB of memory while on",
+        "Primera búsqueda más rápida; usa unos 460 MB de memoria mientras está activo"
+      ],
+      [
+        "Read results aloud",
+        "Leer los resultados en voz alta"
+      ],
+      [
+        "After a spoken search, say how many files were found",
+        "Tras una búsqueda por voz, decir cuántos archivos se encontraron"
+      ],
+      [
+        "What stays on this PC",
+        "Lo que se queda en este PC"
+      ],
+      [
+        "The index, the text from your files and the search vectors are stored in Orbit's data folder. File contents are never sent to an AI provider, and files are never opened or run by searching. Clearing the index deletes all of it.",
+        "El índice, el texto de tus archivos y los vectores de búsqueda se guardan en la carpeta de datos de Orbit. El contenido de los archivos nunca se envía a un proveedor de IA, y buscar nunca abre ni ejecuta archivos. Borrar el índice elimina todo esto."
+      ],
+      [
+        "No folders yet. Add the folders you want to search, such as Documents.",
+        "Aún no hay carpetas. Añade las carpetas donde quieres buscar, como Documentos."
+      ],
+      [
+        "Remove",
+        "Quitar"
+      ],
+      [
+        "Include again",
+        "Incluir de nuevo"
+      ],
+      [
+        "This folder was not found",
+        "No se encontró esta carpeta"
+      ],
+      [
+        "Off",
+        "Desactivado"
+      ],
+      [
+        "Paused",
+        "En pausa"
+      ],
+      [
+        "Looking at your folders…",
+        "Revisando tus carpetas…"
+      ],
+      [
+        "Reading files…",
+        "Leyendo archivos…"
+      ],
+      [
+        "Preparing search by meaning…",
+        "Preparando la búsqueda por significado…"
+      ],
+      [
+        "Up to date",
+        "Al día"
+      ],
+      [
+        "Add a folder to begin",
+        "Añade una carpeta para empezar"
+      ],
+      [
+        "Ready",
+        "Listo"
+      ],
+      [
+        "Downloaded",
+        "Descargado"
+      ],
+      [
+        "Download failed",
+        "Falló la descarga"
+      ],
+      [
+        "Try again",
+        "Reintentar"
+      ],
+      [
+        "Press keys…",
+        "Pulsa las teclas…"
+      ],
+      [
+        "Rebuilding the index…",
+        "Reconstruyendo el índice…"
+      ],
+      [
+        "Index cleared",
+        "Índice borrado"
+      ],
+      [
+        "Preview",
+        "Vista previa"
+      ],
+      [
+        "Close preview",
+        "Cerrar vista previa"
+      ],
+      [
+        "Loading preview…",
+        "Cargando vista previa…"
+      ],
+      [
+        "The preview could not be loaded.",
+        "No se pudo cargar la vista previa."
+      ],
+      [
+        "No preview is available for this file type.",
+        "No hay vista previa disponible para este tipo de archivo."
+      ],
+      [
+        "Only the first lines are shown.",
+        "Solo se muestran las primeras líneas."
+      ],
+      [
+        "First page",
+        "Primera página"
+      ],
+      [
+        "Search pictures by what they show",
+        "Buscar imágenes por lo que muestran"
+      ],
+      [
+        "Find a photo by describing it, even when its name is IMG_3928. Needs a larger one-time download",
+        "Encuentra una foto describiéndola, aunque se llame IMG_3928. Requiere una descarga única más grande"
+      ],
+      [
+        "Search videos by their frames",
+        "Buscar vídeos por sus fotogramas"
+      ],
+      [
+        "Reads a few small pictures from each video to find it by what happens in it",
+        "Lee unas pocas imágenes pequeñas de cada vídeo para encontrarlo por lo que ocurre en él"
+      ],
+      [
+        "Picture model",
+        "Modelo de imágenes"
+      ],
+      [
+        "Read text inside scans and pictures",
+        "Leer el texto de escaneos e imágenes"
+      ],
+      [
+        "Uses Windows text recognition on this PC for scanned PDFs and pictures that contain text. Makes indexing slower",
+        "Usa el reconocimiento de texto de Windows en este PC para PDF escaneados e imágenes con texto. Hace más lenta la indexación"
+      ],
+      [
+        "Let my AI provider read hard requests",
+        "Dejar que mi proveedor de IA lea las peticiones difíciles"
+      ],
+      [
+        "Only for requests Orbit cannot read itself. Sends only the words you typed or said, never file names or contents",
+        "Solo para peticiones que Orbit no sabe leer por sí mismo. Envía únicamente las palabras que escribiste o dijiste, nunca nombres ni contenidos de archivos"
+      ],
+      [
+        "Search the whole PC",
+        "Buscar en todo el PC"
+      ],
+      [
+        "Indexes every internal drive except system, app-data, password and dependency folders. Updated twice a day",
+        "Indexa cada unidad interna excepto las carpetas del sistema, de datos de aplicaciones, de contraseñas y de dependencias. Se actualiza dos veces al día"
+      ]
+    ],
+    "patterns": [
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) results$",
+        "to": "{n} resultados",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files left$",
+        "to": "{n} archivos restantes",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) folders?$",
+        "to": "{n} carpeta(s)",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files could not be read, but can still be found by name$",
+        "to": "{n} archivos no se pudieron leer, pero se pueden encontrar por su nombre",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) of ([\\d.,\\s\\u00a0]+)$",
+        "to": "{a} de {b}",
+        "slots": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "src": "^p\\. (\\d+) — (.*)$",
+        "to": "p. {n} — {x}",
+        "slots": [
+          "n",
+          "x"
+        ]
+      }
+    ]
+  },
+  "de": {
+    "exact": [
+      [
+        "Find a file, folder or project…",
+        "Datei, Ordner oder Projekt finden…"
+      ],
+      [
+        "Find files",
+        "Dateien finden"
+      ],
+      [
+        "Close",
+        "Schließen"
+      ],
+      [
+        "Select",
+        "Auswählen"
+      ],
+      [
+        "Open folder",
+        "Ordner öffnen"
+      ],
+      [
+        "Results",
+        "Ergebnisse"
+      ],
+      [
+        "Searching…",
+        "Suche läuft…"
+      ],
+      [
+        "Orbit Find is off",
+        "Orbit Find ist ausgeschaltet"
+      ],
+      [
+        "Find files by describing them. Orbit only reads folders you approve, and everything stays on this PC.",
+        "Finde Dateien, indem du sie beschreibst. Orbit liest nur Ordner, die du freigibst, und alles bleibt auf diesem PC."
+      ],
+      [
+        "Set up Orbit Find",
+        "Orbit Find einrichten"
+      ],
+      [
+        "Choose folders to search",
+        "Ordner zum Durchsuchen wählen"
+      ],
+      [
+        "Orbit Find only looks inside folders you approve.",
+        "Orbit Find sucht nur in Ordnern, die du freigibst."
+      ],
+      [
+        "Choose folders",
+        "Ordner wählen"
+      ],
+      [
+        "Describe what you are looking for",
+        "Beschreibe, was du suchst"
+      ],
+      [
+        "Names, topics, dates and types all work.",
+        "Namen, Themen, Daten und Typen funktionieren."
+      ],
+      [
+        "Something went wrong",
+        "Etwas ist schiefgelaufen"
+      ],
+      [
+        "The search could not finish. Try again.",
+        "Die Suche konnte nicht abgeschlossen werden. Versuche es erneut."
+      ],
+      [
+        "Nothing found",
+        "Nichts gefunden"
+      ],
+      [
+        "No file matches that clearly enough. Try different words, or fewer of them.",
+        "Keine Datei passt deutlich genug. Versuche andere Wörter oder weniger davon."
+      ],
+      [
+        "Searching by meaning is off. Download the model in Settings to find files by what they are about.",
+        "Die Suche nach Bedeutung ist aus. Lade das Modell in den Einstellungen herunter, um Dateien nach ihrem Inhalt zu finden."
+      ],
+      [
+        "Project and folder search is not available yet. Showing matching files.",
+        "Die Suche nach Projekten und Ordnern ist noch nicht verfügbar. Passende Dateien werden angezeigt."
+      ],
+      [
+        "Several files match. Choose the one to open.",
+        "Mehrere Dateien passen. Wähle die zu öffnende aus."
+      ],
+      [
+        "Show in Explorer",
+        "Im Explorer anzeigen"
+      ],
+      [
+        "Copy path",
+        "Pfad kopieren"
+      ],
+      [
+        "Path copied",
+        "Pfad kopiert"
+      ],
+      [
+        "That file is no longer there. It may have been moved or deleted.",
+        "Diese Datei ist nicht mehr da. Sie wurde möglicherweise verschoben oder gelöscht."
+      ],
+      [
+        "Orbit only opens files inside the folders you approved.",
+        "Orbit öffnet nur Dateien in den Ordnern, die du freigegeben hast."
+      ],
+      [
+        "Orbit does not open files reached through a shortcut or link.",
+        "Orbit öffnet keine Dateien, die über eine Verknüpfung oder einen Link erreicht werden."
+      ],
+      [
+        "Orbit does not open network paths from search results.",
+        "Orbit öffnet keine Netzwerkpfade aus Suchergebnissen."
+      ],
+      [
+        "This is a program or a script. Opening it will run it.",
+        "Dies ist ein Programm oder ein Skript. Beim Öffnen wird es ausgeführt."
+      ],
+      [
+        "Open anyway",
+        "Trotzdem öffnen"
+      ],
+      [
+        "That could not be opened.",
+        "Das konnte nicht geöffnet werden."
+      ],
+      [
+        "1 result",
+        "1 Ergebnis"
+      ],
+      [
+        "Orbit Find",
+        "Orbit Find"
+      ],
+      [
+        "Find files by describing them. Everything is indexed on this PC and nothing leaves it.",
+        "Finde Dateien, indem du sie beschreibst. Alles wird auf diesem PC indexiert und nichts verlässt ihn."
+      ],
+      [
+        "Turn on Orbit Find",
+        "Orbit Find einschalten"
+      ],
+      [
+        "Reads only the folders you approve below",
+        "Liest nur die unten freigegebenen Ordner"
+      ],
+      [
+        "Open Orbit Find",
+        "Orbit Find öffnen"
+      ],
+      [
+        "Type or speak what you are looking for",
+        "Tippe oder sprich, was du suchst"
+      ],
+      [
+        "Folders",
+        "Ordner"
+      ],
+      [
+        "Add folder",
+        "Ordner hinzufügen"
+      ],
+      [
+        "Browser profiles, saved passwords, key files, system folders and dependency or build folders (such as node_modules) are never indexed. Links and shortcuts are not followed.",
+        "Browserprofile, gespeicherte Passwörter, Schlüsseldateien, Systemordner sowie Abhängigkeits- und Build-Ordner (wie node_modules) werden nie indexiert. Links und Verknüpfungen werden nicht verfolgt."
+      ],
+      [
+        "Excluded folders",
+        "Ausgeschlossene Ordner"
+      ],
+      [
+        "Index",
+        "Index"
+      ],
+      [
+        "Status",
+        "Status"
+      ],
+      [
+        "Files indexed",
+        "Indexierte Dateien"
+      ],
+      [
+        "Storage used",
+        "Belegter Speicher"
+      ],
+      [
+        "The search index and downloaded models, on this PC",
+        "Der Suchindex und heruntergeladene Modelle auf diesem PC"
+      ],
+      [
+        "Indexing speed",
+        "Indexierungsgeschwindigkeit"
+      ],
+      [
+        "How much of your PC it may use while you work",
+        "Wie viel von deinem PC sie während der Arbeit nutzen darf"
+      ],
+      [
+        "Gentle",
+        "Schonend"
+      ],
+      [
+        "Balanced",
+        "Ausgewogen"
+      ],
+      [
+        "Fast",
+        "Schnell"
+      ],
+      [
+        "Index actions",
+        "Index-Aktionen"
+      ],
+      [
+        "Rebuild reads every folder again. Clear deletes the index; your folders stay listed",
+        "Neu aufbauen liest jeden Ordner erneut. Leeren löscht den Index; deine Ordner bleiben aufgelistet"
+      ],
+      [
+        "Pause",
+        "Pause"
+      ],
+      [
+        "Resume",
+        "Fortsetzen"
+      ],
+      [
+        "Rebuild",
+        "Neu aufbauen"
+      ],
+      [
+        "Clear",
+        "Leeren"
+      ],
+      [
+        "Search by meaning",
+        "Suche nach Bedeutung"
+      ],
+      [
+        "Finds a file by what it is about, not only by its words. Needs a one-time download",
+        "Findet eine Datei nach ihrem Inhalt, nicht nur nach ihren Wörtern. Benötigt einen einmaligen Download"
+      ],
+      [
+        "Text model",
+        "Textmodell"
+      ],
+      [
+        "Runs on this PC. Downloaded once from Hugging Face",
+        "Läuft auf diesem PC. Einmalig von Hugging Face heruntergeladen"
+      ],
+      [
+        "Download",
+        "Herunterladen"
+      ],
+      [
+        "Keep the model ready",
+        "Modell bereithalten"
+      ],
+      [
+        "Faster first search; uses about 460 MB of memory while on",
+        "Schnellere erste Suche; belegt etwa 460 MB Speicher, solange aktiv"
+      ],
+      [
+        "Read results aloud",
+        "Ergebnisse vorlesen"
+      ],
+      [
+        "After a spoken search, say how many files were found",
+        "Nach einer Sprachsuche ansagen, wie viele Dateien gefunden wurden"
+      ],
+      [
+        "What stays on this PC",
+        "Was auf diesem PC bleibt"
+      ],
+      [
+        "The index, the text from your files and the search vectors are stored in Orbit's data folder. File contents are never sent to an AI provider, and files are never opened or run by searching. Clearing the index deletes all of it.",
+        "Der Index, der Text deiner Dateien und die Suchvektoren liegen im Datenordner von Orbit. Dateiinhalte werden nie an einen KI-Anbieter gesendet, und beim Suchen werden nie Dateien geöffnet oder ausgeführt. Das Leeren des Index löscht alles davon."
+      ],
+      [
+        "No folders yet. Add the folders you want to search, such as Documents.",
+        "Noch keine Ordner. Füge die Ordner hinzu, die du durchsuchen willst, etwa Dokumente."
+      ],
+      [
+        "Remove",
+        "Entfernen"
+      ],
+      [
+        "Include again",
+        "Wieder einschließen"
+      ],
+      [
+        "This folder was not found",
+        "Dieser Ordner wurde nicht gefunden"
+      ],
+      [
+        "Off",
+        "Aus"
+      ],
+      [
+        "Paused",
+        "Pausiert"
+      ],
+      [
+        "Looking at your folders…",
+        "Ordner werden durchsucht…"
+      ],
+      [
+        "Reading files…",
+        "Dateien werden gelesen…"
+      ],
+      [
+        "Preparing search by meaning…",
+        "Suche nach Bedeutung wird vorbereitet…"
+      ],
+      [
+        "Up to date",
+        "Aktuell"
+      ],
+      [
+        "Add a folder to begin",
+        "Füge einen Ordner hinzu, um zu beginnen"
+      ],
+      [
+        "Ready",
+        "Bereit"
+      ],
+      [
+        "Downloaded",
+        "Heruntergeladen"
+      ],
+      [
+        "Download failed",
+        "Download fehlgeschlagen"
+      ],
+      [
+        "Try again",
+        "Erneut versuchen"
+      ],
+      [
+        "Press keys…",
+        "Tasten drücken…"
+      ],
+      [
+        "Rebuilding the index…",
+        "Index wird neu aufgebaut…"
+      ],
+      [
+        "Index cleared",
+        "Index geleert"
+      ],
+      [
+        "Preview",
+        "Vorschau"
+      ],
+      [
+        "Close preview",
+        "Vorschau schließen"
+      ],
+      [
+        "Loading preview…",
+        "Vorschau wird geladen…"
+      ],
+      [
+        "The preview could not be loaded.",
+        "Die Vorschau konnte nicht geladen werden."
+      ],
+      [
+        "No preview is available for this file type.",
+        "Für diesen Dateityp ist keine Vorschau verfügbar."
+      ],
+      [
+        "Only the first lines are shown.",
+        "Es werden nur die ersten Zeilen angezeigt."
+      ],
+      [
+        "First page",
+        "Erste Seite"
+      ],
+      [
+        "Search pictures by what they show",
+        "Bilder nach ihrem Inhalt suchen"
+      ],
+      [
+        "Find a photo by describing it, even when its name is IMG_3928. Needs a larger one-time download",
+        "Finde ein Foto, indem du es beschreibst, auch wenn es IMG_3928 heißt. Benötigt einen größeren einmaligen Download"
+      ],
+      [
+        "Search videos by their frames",
+        "Videos nach ihren Einzelbildern suchen"
+      ],
+      [
+        "Reads a few small pictures from each video to find it by what happens in it",
+        "Liest einige kleine Bilder aus jedem Video, um es nach dem Geschehen darin zu finden"
+      ],
+      [
+        "Picture model",
+        "Bildmodell"
+      ],
+      [
+        "Read text inside scans and pictures",
+        "Text in Scans und Bildern lesen"
+      ],
+      [
+        "Uses Windows text recognition on this PC for scanned PDFs and pictures that contain text. Makes indexing slower",
+        "Nutzt die Windows-Texterkennung auf diesem PC für gescannte PDFs und Bilder mit Text. Verlangsamt die Indexierung"
+      ],
+      [
+        "Let my AI provider read hard requests",
+        "Meinen KI-Anbieter schwierige Anfragen lesen lassen"
+      ],
+      [
+        "Only for requests Orbit cannot read itself. Sends only the words you typed or said, never file names or contents",
+        "Nur für Anfragen, die Orbit nicht selbst lesen kann. Sendet nur die Wörter, die du getippt oder gesagt hast, nie Dateinamen oder Inhalte"
+      ],
+      [
+        "Search the whole PC",
+        "Den ganzen PC durchsuchen"
+      ],
+      [
+        "Indexes every internal drive except system, app-data, password and dependency folders. Updated twice a day",
+        "Indexiert jedes interne Laufwerk außer System-, App-Daten-, Passwort- und Abhängigkeitsordnern. Wird zweimal täglich aktualisiert"
+      ]
+    ],
+    "patterns": [
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) results$",
+        "to": "{n} Ergebnisse",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files left$",
+        "to": "{n} Dateien übrig",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) folders?$",
+        "to": "{n} Ordner",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files could not be read, but can still be found by name$",
+        "to": "{n} Dateien konnten nicht gelesen werden, sind aber weiter über den Namen auffindbar",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) of ([\\d.,\\s\\u00a0]+)$",
+        "to": "{a} von {b}",
+        "slots": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "src": "^p\\. (\\d+) — (.*)$",
+        "to": "S. {n} — {x}",
+        "slots": [
+          "n",
+          "x"
+        ]
+      }
+    ]
+  },
+  "ar": {
+    "exact": [
+      [
+        "Find a file, folder or project…",
+        "ابحث عن ملف أو مجلد أو مشروع…"
+      ],
+      [
+        "Find files",
+        "البحث عن الملفات"
+      ],
+      [
+        "Close",
+        "إغلاق"
+      ],
+      [
+        "Select",
+        "تحديد"
+      ],
+      [
+        "Open folder",
+        "فتح المجلد"
+      ],
+      [
+        "Results",
+        "النتائج"
+      ],
+      [
+        "Searching…",
+        "جارٍ البحث…"
+      ],
+      [
+        "Orbit Find is off",
+        "Orbit Find متوقف"
+      ],
+      [
+        "Find files by describing them. Orbit only reads folders you approve, and everything stays on this PC.",
+        "اعثر على الملفات بوصفها. يقرأ Orbit المجلدات التي توافق عليها فقط، ويبقى كل شيء على هذا الكمبيوتر."
+      ],
+      [
+        "Set up Orbit Find",
+        "إعداد Orbit Find"
+      ],
+      [
+        "Choose folders to search",
+        "اختر المجلدات التي سيُبحث فيها"
+      ],
+      [
+        "Orbit Find only looks inside folders you approve.",
+        "يبحث Orbit Find داخل المجلدات التي توافق عليها فقط."
+      ],
+      [
+        "Choose folders",
+        "اختيار المجلدات"
+      ],
+      [
+        "Describe what you are looking for",
+        "صف ما تبحث عنه"
+      ],
+      [
+        "Names, topics, dates and types all work.",
+        "تعمل الأسماء والمواضيع والتواريخ والأنواع."
+      ],
+      [
+        "Something went wrong",
+        "حدث خطأ ما"
+      ],
+      [
+        "The search could not finish. Try again.",
+        "تعذّر إكمال البحث. حاول مرة أخرى."
+      ],
+      [
+        "Nothing found",
+        "لم يُعثر على شيء"
+      ],
+      [
+        "No file matches that clearly enough. Try different words, or fewer of them.",
+        "لا يوجد ملف يطابق ذلك بوضوح كافٍ. جرّب كلمات أخرى أو عددًا أقل منها."
+      ],
+      [
+        "Searching by meaning is off. Download the model in Settings to find files by what they are about.",
+        "البحث بالمعنى متوقف. نزّل النموذج من الإعدادات للعثور على الملفات بحسب موضوعها."
+      ],
+      [
+        "Project and folder search is not available yet. Showing matching files.",
+        "البحث عن المشاريع والمجلدات غير متاح بعد. تُعرض الملفات المطابقة."
+      ],
+      [
+        "Several files match. Choose the one to open.",
+        "تتطابق عدة ملفات. اختر الملف الذي تريد فتحه."
+      ],
+      [
+        "Show in Explorer",
+        "إظهار في مستكشف الملفات"
+      ],
+      [
+        "Copy path",
+        "نسخ المسار"
+      ],
+      [
+        "Path copied",
+        "تم نسخ المسار"
+      ],
+      [
+        "That file is no longer there. It may have been moved or deleted.",
+        "هذا الملف لم يعد موجودًا. ربما نُقل أو حُذف."
+      ],
+      [
+        "Orbit only opens files inside the folders you approved.",
+        "يفتح Orbit الملفات الموجودة داخل المجلدات التي وافقت عليها فقط."
+      ],
+      [
+        "Orbit does not open files reached through a shortcut or link.",
+        "لا يفتح Orbit الملفات التي يُوصل إليها عبر اختصار أو رابط."
+      ],
+      [
+        "Orbit does not open network paths from search results.",
+        "لا يفتح Orbit مسارات الشبكة من نتائج البحث."
+      ],
+      [
+        "This is a program or a script. Opening it will run it.",
+        "هذا برنامج أو سكربت. فتحه سيؤدي إلى تشغيله."
+      ],
+      [
+        "Open anyway",
+        "فتح على أي حال"
+      ],
+      [
+        "That could not be opened.",
+        "تعذّر فتح هذا."
+      ],
+      [
+        "1 result",
+        "نتيجة واحدة"
+      ],
+      [
+        "Orbit Find",
+        "Orbit Find"
+      ],
+      [
+        "Find files by describing them. Everything is indexed on this PC and nothing leaves it.",
+        "اعثر على الملفات بوصفها. تتم فهرسة كل شيء على هذا الكمبيوتر ولا يغادره شيء."
+      ],
+      [
+        "Turn on Orbit Find",
+        "تشغيل Orbit Find"
+      ],
+      [
+        "Reads only the folders you approve below",
+        "يقرأ المجلدات التي توافق عليها أدناه فقط"
+      ],
+      [
+        "Open Orbit Find",
+        "فتح Orbit Find"
+      ],
+      [
+        "Type or speak what you are looking for",
+        "اكتب أو انطق ما تبحث عنه"
+      ],
+      [
+        "Folders",
+        "المجلدات"
+      ],
+      [
+        "Add folder",
+        "إضافة مجلد"
+      ],
+      [
+        "Browser profiles, saved passwords, key files, system folders and dependency or build folders (such as node_modules) are never indexed. Links and shortcuts are not followed.",
+        "لا تتم فهرسة ملفات تعريف المتصفح وكلمات المرور المحفوظة وملفات المفاتيح ومجلدات النظام ومجلدات الاعتماديات أو البناء (مثل node_modules) أبدًا. ولا تُتبع الروابط والاختصارات."
+      ],
+      [
+        "Excluded folders",
+        "المجلدات المستبعدة"
+      ],
+      [
+        "Index",
+        "الفهرس"
+      ],
+      [
+        "Status",
+        "الحالة"
+      ],
+      [
+        "Files indexed",
+        "الملفات المفهرسة"
+      ],
+      [
+        "Storage used",
+        "المساحة المستخدمة"
+      ],
+      [
+        "The search index and downloaded models, on this PC",
+        "فهرس البحث والنماذج المنزّلة على هذا الكمبيوتر"
+      ],
+      [
+        "Indexing speed",
+        "سرعة الفهرسة"
+      ],
+      [
+        "How much of your PC it may use while you work",
+        "مقدار ما يمكنها استخدامه من جهازك أثناء عملك"
+      ],
+      [
+        "Gentle",
+        "هادئة"
+      ],
+      [
+        "Balanced",
+        "متوازنة"
+      ],
+      [
+        "Fast",
+        "سريعة"
+      ],
+      [
+        "Index actions",
+        "إجراءات الفهرس"
+      ],
+      [
+        "Rebuild reads every folder again. Clear deletes the index; your folders stay listed",
+        "إعادة البناء تقرأ كل مجلد من جديد. المسح يحذف الفهرس، وتبقى مجلداتك مدرجة"
+      ],
+      [
+        "Pause",
+        "إيقاف مؤقت"
+      ],
+      [
+        "Resume",
+        "استئناف"
+      ],
+      [
+        "Rebuild",
+        "إعادة البناء"
+      ],
+      [
+        "Clear",
+        "مسح"
+      ],
+      [
+        "Search by meaning",
+        "البحث بالمعنى"
+      ],
+      [
+        "Finds a file by what it is about, not only by its words. Needs a one-time download",
+        "يعثر على الملف بحسب موضوعه لا بكلماته فقط. يحتاج إلى تنزيل لمرة واحدة"
+      ],
+      [
+        "Text model",
+        "نموذج النص"
+      ],
+      [
+        "Runs on this PC. Downloaded once from Hugging Face",
+        "يعمل على هذا الكمبيوتر. يُنزَّل مرة واحدة من Hugging Face"
+      ],
+      [
+        "Download",
+        "تنزيل"
+      ],
+      [
+        "Keep the model ready",
+        "إبقاء النموذج جاهزًا"
+      ],
+      [
+        "Faster first search; uses about 460 MB of memory while on",
+        "أول بحث أسرع؛ يستخدم نحو 460 ميغابايت من الذاكرة أثناء التشغيل"
+      ],
+      [
+        "Read results aloud",
+        "قراءة النتائج بصوت عالٍ"
+      ],
+      [
+        "After a spoken search, say how many files were found",
+        "بعد البحث الصوتي، يُذكر عدد الملفات التي وُجدت"
+      ],
+      [
+        "What stays on this PC",
+        "ما يبقى على هذا الكمبيوتر"
+      ],
+      [
+        "The index, the text from your files and the search vectors are stored in Orbit's data folder. File contents are never sent to an AI provider, and files are never opened or run by searching. Clearing the index deletes all of it.",
+        "يُخزَّن الفهرس ونص ملفاتك ومتجهات البحث في مجلد بيانات Orbit. لا يُرسل محتوى الملفات إلى أي مزوّد ذكاء اصطناعي، ولا يفتح البحث أي ملف ولا يشغّله. ومسح الفهرس يحذف كل ذلك."
+      ],
+      [
+        "No folders yet. Add the folders you want to search, such as Documents.",
+        "لا توجد مجلدات بعد. أضف المجلدات التي تريد البحث فيها، مثل المستندات."
+      ],
+      [
+        "Remove",
+        "إزالة"
+      ],
+      [
+        "Include again",
+        "تضمين مجددًا"
+      ],
+      [
+        "This folder was not found",
+        "لم يُعثر على هذا المجلد"
+      ],
+      [
+        "Off",
+        "متوقف"
+      ],
+      [
+        "Paused",
+        "متوقف مؤقتًا"
+      ],
+      [
+        "Looking at your folders…",
+        "جارٍ فحص مجلداتك…"
+      ],
+      [
+        "Reading files…",
+        "جارٍ قراءة الملفات…"
+      ],
+      [
+        "Preparing search by meaning…",
+        "جارٍ تجهيز البحث بالمعنى…"
+      ],
+      [
+        "Up to date",
+        "محدّث"
+      ],
+      [
+        "Add a folder to begin",
+        "أضف مجلدًا للبدء"
+      ],
+      [
+        "Ready",
+        "جاهز"
+      ],
+      [
+        "Downloaded",
+        "تم التنزيل"
+      ],
+      [
+        "Download failed",
+        "فشل التنزيل"
+      ],
+      [
+        "Try again",
+        "حاول مرة أخرى"
+      ],
+      [
+        "Press keys…",
+        "اضغط على المفاتيح…"
+      ],
+      [
+        "Rebuilding the index…",
+        "جارٍ إعادة بناء الفهرس…"
+      ],
+      [
+        "Index cleared",
+        "تم مسح الفهرس"
+      ],
+      [
+        "Preview",
+        "معاينة"
+      ],
+      [
+        "Close preview",
+        "إغلاق المعاينة"
+      ],
+      [
+        "Loading preview…",
+        "جارٍ تحميل المعاينة…"
+      ],
+      [
+        "The preview could not be loaded.",
+        "تعذّر تحميل المعاينة."
+      ],
+      [
+        "No preview is available for this file type.",
+        "لا تتوفر معاينة لهذا النوع من الملفات."
+      ],
+      [
+        "Only the first lines are shown.",
+        "تُعرض الأسطر الأولى فقط."
+      ],
+      [
+        "First page",
+        "الصفحة الأولى"
+      ],
+      [
+        "Search pictures by what they show",
+        "البحث في الصور بحسب ما تُظهره"
+      ],
+      [
+        "Find a photo by describing it, even when its name is IMG_3928. Needs a larger one-time download",
+        "اعثر على صورة بوصفها حتى لو كان اسمها IMG_3928. يحتاج إلى تنزيل لمرة واحدة أكبر حجمًا"
+      ],
+      [
+        "Search videos by their frames",
+        "البحث في مقاطع الفيديو بحسب لقطاتها"
+      ],
+      [
+        "Reads a few small pictures from each video to find it by what happens in it",
+        "يقرأ بضع صور صغيرة من كل فيديو للعثور عليه بحسب ما يحدث فيه"
+      ],
+      [
+        "Picture model",
+        "نموذج الصور"
+      ],
+      [
+        "Read text inside scans and pictures",
+        "قراءة النص داخل الصور الممسوحة ضوئيًا والصور"
+      ],
+      [
+        "Uses Windows text recognition on this PC for scanned PDFs and pictures that contain text. Makes indexing slower",
+        "يستخدم التعرّف على النص في Windows على هذا الكمبيوتر لملفات PDF الممسوحة والصور التي تحتوي على نص. يجعل الفهرسة أبطأ"
+      ],
+      [
+        "Let my AI provider read hard requests",
+        "السماح لمزوّد الذكاء الاصطناعي بقراءة الطلبات الصعبة"
+      ],
+      [
+        "Only for requests Orbit cannot read itself. Sends only the words you typed or said, never file names or contents",
+        "فقط للطلبات التي لا يستطيع Orbit قراءتها بنفسه. يرسل الكلمات التي كتبتها أو قلتها فقط، ولا يرسل أسماء الملفات أو محتوياتها أبدًا"
+      ],
+      [
+        "Search the whole PC",
+        "البحث في الكمبيوتر بالكامل"
+      ],
+      [
+        "Indexes every internal drive except system, app-data, password and dependency folders. Updated twice a day",
+        "يفهرس كل قرص داخلي باستثناء مجلدات النظام وبيانات التطبيقات وكلمات المرور والاعتماديات. يتم التحديث مرتين يوميًا"
+      ]
+    ],
+    "patterns": [
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) results$",
+        "to": "{n} نتيجة",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files left$",
+        "to": "{n} ملف متبقٍ",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) folders?$",
+        "to": "{n} مجلد",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) files could not be read, but can still be found by name$",
+        "to": "تعذّرت قراءة {n} ملف، لكن يمكن العثور عليها بالاسم",
+        "slots": [
+          "n"
+        ]
+      },
+      {
+        "src": "^([\\d.,\\s\\u00a0]+) of ([\\d.,\\s\\u00a0]+)$",
+        "to": "{a} من {b}",
+        "slots": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "src": "^p\\. (\\d+) — (.*)$",
+        "to": "ص. {n} — {x}",
+        "slots": [
+          "n",
+          "x"
+        ]
+      }
+    ]
+  }
+}

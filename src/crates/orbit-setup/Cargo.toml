@@ -1,0 +1,24 @@
+[package]
+name = "orbit-setup"
+version = "1.1.0"
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "Orbit-RS-Setup"
+path = "src/main.rs"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_Networking_WinInet",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_Com_Urlmon",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+]

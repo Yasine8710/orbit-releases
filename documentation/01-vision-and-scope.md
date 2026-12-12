@@ -1,0 +1,59 @@
+# 1. Vision and scope
+
+## 1.1 Vision
+
+Orbit stays what it is: a quiet glass instrument at the cursor. Select text anywhere on Windows, press one shortcut, pick an action, read the answer next to the pointer. The rewrite changes the engine, not the product. A user who swaps Orbit 0.0.18 for the Rust build should notice only that it is lighter and faster.
+
+## 1.2 Goals
+
+| ID | Goal |
+|---|---|
+| G-1 | Feature parity with Orbit 0.0.18: every item in the [parity spec](02-feature-parity-spec.md) |
+| G-2 | Visual parity: same layout, spacing, colors, glass look, animations, light and dark themes |
+| G-3 | Behavioral parity: same defaults, shortcuts, prompts, timings, privacy rules, consent gates |
+| G-4 | Lighter: Rust executable on the system WebView2, no bundled Chromium, no Node, no PowerShell helpers |
+| G-5 | Faster capture: hotkey to captured text no slower than Orbit's roughly 30 ms warm path |
+| G-6 | Safe upgrade: an Orbit user keeps settings, actions and history (see [06](06-data-and-compatibility.md)) |
+| G-7 | Same privacy posture: no telemetry, no account, keys encrypted, nothing sent before the user picks an action |
+
+## 1.3 Non-goals
+
+- New features. The rewrite adds none until parity sign-off. New ideas go to a backlog list in `knowledge/`.
+- macOS or Linux. Windows 10 and 11 x64 only, as Orbit.
+- A plugin system, a server component or any hosted backend.
+- Rewriting the website. It stays in the Orbit repo (Astro, Vercel).
+- Moving the release repo again: the public `Yasine8710/orbit` (formerly `orbit-releases`) holds this source, the owner's README and the installers of both builds. The Electron source stays private in `Yasine8710/orbit-electron`.
+
+## 1.4 What "same" means
+
+| Aspect | Rule |
+|---|---|
+| Features | Every feature ID in the parity spec reaches status `done` |
+| Shortcuts and defaults | Identical values; see spec section 2.3 |
+| Prompts | Built-in prompt strings and tone prompts are byte-identical (golden tests) |
+| Interface strings | Same keys and texts in English, French, Spanish, German, Arabic |
+| Layout | Same window sizes, positions, element order and spacing, checked by screenshot diff |
+| Timings | Auto-close, follow-pointer, tooltip and animation durations equal Orbit's |
+| Files | `settings.json` keeps the same field names and meaning |
+| Privacy | Same rules as Orbit's privacy section, line for line |
+
+## 1.5 Allowed differences
+
+| Difference | Why it is fine |
+|---|---|
+| Installer technology and file name pattern | No electron-builder; the updater changes with it (ADR-007). The name `Orbit-Setup-<version>.exe` is kept |
+| Update mechanism internals | `latest.yml` is not required; behavior seen by the user is the same |
+| Rendering engine version | WebView2 (Chromium) instead of Electron's Chromium; the same HTML should render the same, differences get diffed in [07](07-testing-and-parity.md) |
+| Startup, memory and disk numbers | Expected to improve |
+| Secrets file format | If Orbit's ciphertext cannot be read natively, keys are re-entered once (see [06](06-data-and-compatibility.md)) |
+| App identity string | May differ during side-by-side testing so both apps can run |
+| Orbit Bar, an island-style bar at the top of the screen that can replace the Windows taskbar (off by default) | The owner decided on 2026-11-18 that Orbit-RS no longer has to match Orbit 0.0.18; the bar is new, see [11](11-orbit-bar.md) |
+
+Anything else that differs is a bug.
+
+## 1.6 Success criteria
+
+1. All parity features `done`, all ported tests green, all manual checks signed.
+2. Budgets in [07](07-testing-and-parity.md) met on the owner's PC.
+3. The owner uses the Rust build as the daily driver for one week with no regression found.
+4. Only then is a public release cut.

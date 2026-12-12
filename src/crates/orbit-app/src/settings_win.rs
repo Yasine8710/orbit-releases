@@ -1,0 +1,125 @@
+//! The Settings window: a normal window (not an overlay) hosting Orbit's own settings page.
+use crate::overlay::Win;
+use crate::Ev;
+use serde_json::Value;
+use tao::dpi::{LogicalSize, PhysicalPosition};
+use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
+use tao::platform::windows::WindowExtWindows;
+use tao::window::{Window, WindowBuilder, WindowId};
+use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
+
+const HTML: &str = include_str!("../../../ui/settings/settings.html");
+const W: f64 = 780.0;
+const H: f64 = 520.0;
+
+/// The solid ground behind the page: Orbit's dark and light ground colors.
+pub fn ground(dark: bool) -> (u8, u8, u8, u8) {
+    if dark {
+        (0x10, 0x10, 0x10, 255)
+    } else {
+        (0xf2, 0xf4, 0xfa, 255)
+    }
+}
+
+pub struct SettingsWin {
+    pub window: Window,
+    view: WebView,
+}
+
+impl SettingsWin {
+    pub fn new(
+        target: &EventLoopWindowTarget<Ev>,
+        proxy: EventLoopProxy<Ev>,
+        ctx: &mut WebContext,
+        dark: bool,
+    ) -> SettingsWin {
+        let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
+            .ok()
+            .and_then(|i| {
+                let i = i.to_rgba8();
+                let (w, h) = i.dimensions();
+                tao::window::Icon::from_rgba(i.into_raw(), w, h).ok()
+            });
+        // Mica did not render behind the transparent page here: the window stayed white under light text in the dark theme.
+        // Orbit's own no-Mica branch is used instead: a solid ground that follows the theme.
+        let mica = false;
+        let window = WindowBuilder::new()
+            .with_title("Orbit settings")
+            .with_inner_size(LogicalSize::new(W, H))
+            .with_resizable(false)
+            .with_minimizable(false)
+            .with_maximizable(false)
+            .with_transparent(mica)
+            .with_window_icon(icon)
+            .with_visible(false)
+            .build(target)
+            .expect("settings window");
+        orbit_win::theme::style_window(window.hwnd(), dark, mica);
+        // Centre on the monitor under the pointer.
+        let (cx, cy) = orbit_win::screen::cursor();
+        let m = orbit_win::screen::monitor_at(cx, cy);
+        let size = window.outer_size();
+        window.set_outer_position(PhysicalPosition::new(
+            (m.work.x + (m.work.w - size.width as f64) / 2.0) as i32,
+            (m.work.y + (m.work.h - size.height as f64) / 2.0) as i32,
+        ));
+        let init = format!(
+            "{}\n{}",
+            crate::overlay::bridge_script(),
+            if mica {
+                "document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.add('mica'));"
+            } else {
+                ""
+            }
+        );
+        let view = WebViewBuilder::new_with_web_context(ctx)
+            .with_additional_browser_args(crate::overlay::BROWSER_ARGS)
+            .with_transparent(mica)
+            .with_background_color(ground(dark))
+            .with_initialization_script(&init)
+            .with_ipc_handler(move |req| {
+                let _ = proxy.send_event(Ev::Ipc(Win::Settings, req.into_body()));
+            })
+            .with_navigation_handler(crate::overlay::allow_navigation) // a window never leaves its own page
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_devtools(cfg!(debug_assertions))
+            .with_html(HTML)
+            .build(&window)
+            .expect("settings webview");
+        window.set_visible(true);
+        window.set_focus();
+        SettingsWin { window, view }
+    }
+
+    pub fn id(&self) -> WindowId {
+        self.window.id()
+    }
+
+    pub fn show(&self) {
+        self.window.set_minimized(false);
+        self.window.set_visible(true);
+        self.window.set_focus();
+    }
+
+    pub fn set_theme(&self, theme: wry::Theme, dark: bool) {
+        let _ = self.view.set_theme(theme);
+        let _ = self.view.set_background_color(ground(dark));
+        orbit_win::theme::style_window(self.window.hwnd(), dark, false);
+    }
+
+    /// Delivers an event to the Settings page (progress of the Find index, for example).
+    pub fn emit(&self, channel: &str, payload: &Value) {
+        let js = format!(
+            "window.__emit({},{})",
+            Value::String(channel.into()),
+            payload
+        );
+        let _ = self.view.evaluate_script(&js);
+    }
+
+    pub fn resolve(&self, id: u64, value: &Value) {
+        let _ = self
+            .view
+            .evaluate_script(&format!("window.__resolve({id},{value})"));
+    }
+}

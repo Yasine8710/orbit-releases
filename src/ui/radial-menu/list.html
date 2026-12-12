@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --pill: rgba(47, 107, 220, 0.16);
+    --glass-a: rgba(255, 255, 255, 0.86);
+    --glass-b: rgba(236, 241, 253, 0.82);
+    --hi: rgba(255, 255, 255, 0.95);
+    --edge: rgba(14, 24, 56, 0.16);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.42, 0.5, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --pill: rgba(255, 255, 255, 0.14);
+      --glass-a: rgba(48, 48, 48, 0.92);
+      --glass-b: rgba(22, 22, 22, 0.9);
+      --hi: rgba(255, 255, 255, 0.22);
+      --edge: rgba(0, 0, 0, 0.55);
+      --sh: 0, 0, 0;
+    }
+  }
+  html, body { margin: 0; width: 248px; background: transparent; overflow: hidden; user-select: none; font: 600 14px/1.2 var(--font); color: var(--ink); }
+  .card {
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 2px 5px rgba(var(--sh), 0.12), 0 14px 30px -10px rgba(var(--sh), 0.4);
+  }
+  #stage { position: absolute; left: 0; top: 0; width: 248px; }
+  #list { position: relative; padding: 8px; }
+  #pill { position: absolute; left: 8px; top: 8px; right: 8px; height: 38px; border-radius: 10px; background: var(--pill); transition: transform 300ms var(--spring); }
+  .row { position: relative; height: 38px; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-radius: 10px; color: var(--ink-2); transition: color 160ms var(--ease-out); }
+  .row.on { color: var(--accent); }
+  .row svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  kbd { font: 600 11px/1 var(--font); padding: 4px 8px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); }
+  #hint { display: flex; align-items: center; justify-content: center; gap: 5px; height: 38px; margin: 0 8px; border-top: 1px solid var(--edge); font: 500 12px/1 var(--font); color: var(--ink-2); white-space: nowrap; }
+  #hint kbd { padding: 4px 8px; }
+  .open .card { animation: slide 260ms var(--ease-out) both; }
+  .open .row { animation: in 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms + 50ms); }
+  @keyframes slide { from { opacity: 0; transform: translateX(-10px) scale(0.97); } }
+  @keyframes in { from { opacity: 0; translate: -6px 0; } }
+  @media (prefers-reduced-motion: reduce) { .open .card, .open .row { animation: none; } #pill { transition: none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="card" role="menu" aria-label="Orbit actions">
+    <div id="list"><div id="pill"></div></div>
+    <div id="hint" aria-hidden="true"><kbd>&uarr;</kbd><kbd>&darr;</kbd> choose <kbd>Enter</kbd> run <kbd>Esc</kbd> close</div>
+  </div>
+</div>
+<script>
+  const stage = document.getElementById("stage");
+  const list = document.getElementById("list");
+  const pill = document.getElementById("pill");
+  const ROW = 38;
+  let rows = [], built = "";
+
+  const ICONS = {
+    translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
+    explain: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
+    examples: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    synonyms: '<circle cx="9" cy="12" r="5.4"/><circle cx="15" cy="12" r="5.4"/>',
+    rewrite: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20z"/><path d="M14.5 6.3l3.2 3.2"/>',
+    fix: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    simplify: '<path d="M4 9h16M4 15h10"/>',
+    summarize: '<path d="M4 6.5h16M4 12h11M4 17.5h6"/>',
+    screenshot: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.2"/>',
+    ocr: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 10.5h8M8 14h5"/>',
+  };
+  const icon = (id) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[id] || '<rect x="5" y="5" width="14" height="14" rx="3"/>') + "</svg>";
+
+  function fill(el, a, i) {
+    el.dataset.id = a.id;
+    el.setAttribute("aria-label", i < 9 ? a.label + " (key " + (i + 1) + ")" : a.label);
+    el.innerHTML = icon(a.id) + "<span></span>" + (i < 9 ? "<kbd>" + (i + 1) + "</kbd>" : "");
+    el.querySelector("span").textContent = a.label;
+  }
+
+  function build(actions) {
+    rows = actions.map((a, i) => {
+      const el = document.createElement("div");
+      el.className = "row";
+      el.style.setProperty("--i", i);
+      el.setAttribute("role", "menuitem");
+      fill(el, a, i);
+      list.appendChild(el);
+      return el;
+    });
+  }
+
+  function select(index) {
+    pill.style.transform = "translateY(" + index * ROW + "px)";
+    rows.forEach((el, i) => {
+      el.classList.toggle("on", i === index);
+      if (i === index) el.setAttribute("aria-current", "true");
+      else el.removeAttribute("aria-current");
+    });
+  }
+
+  window.orbit.onState(({ actions, index, reveal }) => {
+    const sig = JSON.stringify(actions.map((x) => x.id + ":" + x.label).sort());
+    if (sig !== built) { // a custom action was added, renamed or removed: rebuild
+      rows.forEach((el) => el.remove());
+      build(actions);
+      built = sig;
+    } else actions.forEach((a, i) => { if (rows[i].dataset.id !== a.id) fill(rows[i], a, i); }); // same set, new order
+    if (reveal) {
+      pill.style.transition = "none";
+      select(index);
+      void pill.offsetWidth;
+      pill.style.transition = "";
+      stage.classList.remove("open");
+      void stage.offsetWidth;
+      stage.classList.add("open");
+    } else select(index);
+  });
+</script>
+</body>
+</html>

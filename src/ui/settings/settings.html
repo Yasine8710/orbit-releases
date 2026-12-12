@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --bg: #f2f4fa;
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --on-accent: #fff;
+    --danger: #c42b20;
+    --group: rgba(255, 255, 255, 0.72);
+    --hi: rgba(255, 255, 255, 0.95);
+    --edge: rgba(14, 24, 56, 0.12);
+    --ctl-edge: rgba(14, 24, 56, 0.45);
+    --fill: rgba(20, 34, 80, 0.06);
+    --fill-hover: rgba(20, 34, 80, 0.11);
+    --sel: rgba(255, 255, 255, 0.9);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101010;
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --on-accent: #0a0a0a;
+      --danger: #ff7b72;
+      --group: rgba(255, 255, 255, 0.065);
+      --hi: rgba(255, 255, 255, 0.14);
+      --edge: rgba(255, 255, 255, 0.1);
+      --ctl-edge: rgba(255, 255, 255, 0.38);
+      --fill: rgba(255, 255, 255, 0.08);
+      --fill-hover: rgba(255, 255, 255, 0.14);
+      --sel: rgba(255, 255, 255, 0.13);
+      --sh: 0, 0, 0;
+    }
+    input[type="checkbox"].switch:checked::after { background: radial-gradient(circle at 35% 28%, #2a2a2a, #0a0a0a 75%); }
+    input[type="range"]::-webkit-slider-thumb { box-shadow: 0 0 0 2px #101010, 0 2px 6px rgba(var(--sh), 0.4); }
+  }
+  html, body { margin: 0; height: 100%; color: var(--ink); font: 400 14px/1.4 var(--font); }
+  body { background: var(--bg); }
+  .mica body { background: transparent; }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; }
+  ::-webkit-scrollbar { width: 12px; }
+  ::-webkit-scrollbar-thumb { background: var(--fill-hover); border-radius: 12px; border: 4px solid transparent; background-clip: content-box; }
+
+  .shell { display: grid; grid-template-columns: 200px 1fr; height: 100vh; }
+  nav { padding: 18px 12px; display: flex; flex-direction: column; position: relative; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 2px 10px 18px; font-weight: 600; font-size: 15px; letter-spacing: -0.005em; }
+  .mark { width: 20px; height: 20px; color: var(--accent); }
+  .mark circle.ring { fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .mark circle.bead { fill: currentColor; }
+  .tabs { position: relative; display: flex; flex-direction: column; gap: 2px; }
+  #pill {
+    position: absolute; left: 0; right: 0; top: 0; height: 38px; border-radius: 11px; background: var(--sel);
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 2px 6px -1px rgba(var(--sh), 0.16);
+    transition: transform 380ms var(--spring);
+  }
+  [role="tab"] { position: relative; z-index: 1; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 0; border-radius: 11px; background: transparent; color: var(--ink-2); font: 500 14px var(--font); text-align: left; cursor: pointer; transition: color 160ms var(--ease-out); }
+  [role="tab"] svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  [role="tab"]:hover { color: var(--ink); }
+  [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 600; }
+  [role="tab"][aria-selected="true"] svg { color: var(--accent); }
+  [role="tab"]:focus-visible, button:focus-visible, .keys:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { min-width: 0; height: 100vh; overflow-y: auto; padding: 24px 32px 80px 12px; box-sizing: border-box; }
+  section[hidden], .row[hidden], button[hidden] { display: none; }
+  section.in { animation: panel 260ms var(--ease-out) both; }
+  h1 { margin: 0 0 4px; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+  .lede { margin: 0 0 18px; color: var(--ink-2); }
+  .group { background: var(--group); border-radius: 14px; box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 8px 22px -14px rgba(var(--sh), 0.28); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 6px 16px; box-sizing: border-box; }
+  .row + .row { border-top: 1px solid var(--edge); }
+  .row .name { font-weight: 500; flex: 1 1 0; min-width: 0; }
+  .about .row .name { flex: none; }
+  .row .name small { display: block; margin-top: 1px; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+  .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
+  .note { margin: 8px 6px 0; font-size: 12px; color: var(--ink-2); }
+
+  input[type="text"], input[type="password"], input[type="number"], input:not([type]), select {
+    box-sizing: border-box; width: 230px; height: 32px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--fill); color: var(--ink); caret-color: var(--accent); font: inherit;
+    box-shadow: inset 0 0 0 1px var(--ctl-edge); transition: box-shadow 140ms var(--ease-out), background 140ms var(--ease-out);
+  }
+  input:focus-visible, select:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  ::placeholder { color: var(--ink-2); opacity: 1; }
+  select { appearance: none; width: 280px; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%23545b6e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 11px 8px; }
+  @media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%23c3c9d8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+  select option { background: var(--bg); color: var(--ink); }
+  select[hidden] { display: none; }
+
+  /* Target-language picker: same size as the other fields; the list opens inside the window, not as a native popup. */
+  .combo { position: relative; width: 230px; }
+  .combo-btn {
+    box-sizing: border-box; width: 100%; height: 32px; padding: 0 32px 0 11px; border: 0; border-radius: 9px; background-color: var(--fill); color: var(--ink);
+    font: inherit; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; box-shadow: inset 0 0 0 1px var(--ctl-edge);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%23545b6e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center; background-size: 11px 8px;
+  }
+  @media (prefers-color-scheme: dark) { .combo-btn { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%23c3c9d8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+  .combo-btn:focus-visible, .combo-panel:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .combo-panel {
+    position: absolute; right: 0; top: 38px; z-index: 30; box-sizing: border-box; width: 260px; padding: 8px; border-radius: 12px; background: var(--bg);
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 12px 30px -8px rgba(var(--sh), 0.45);
+  }
+  .combo-panel[hidden] { display: none; }
+  .combo-panel input { width: 100%; }
+  .combo-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 216px; overflow-y: auto; }
+  .combo-list li { display: block; height: 30px; line-height: 30px; padding: 0 10px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .combo-list li:hover, .combo-list li.active { background: var(--fill-hover); }
+  .combo-list li[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+  .combo-list .none { color: var(--ink-2); cursor: default; }
+  .combo-list .none:hover { background: transparent; }
+  .combo-panel.short input { display: none; }
+  .combo-panel.short .combo-list { margin-top: 0; }
+
+  button.pill { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--fill); color: var(--ink); font: 600 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ctl-edge); transition: background 150ms var(--ease-out), transform 150ms var(--ease-out); white-space: nowrap; }
+  button.pill:hover { background: var(--fill-hover); }
+  button.pill:active { transform: scale(0.97); }
+  button.pill.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent)); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 0.5px rgba(var(--sh), 0.3), 0 3px 8px -2px rgba(var(--sh), 0.35); }
+  button.pill.primary:hover { filter: brightness(0.94); }
+  button.link { border: 0; background: transparent; color: var(--accent); font: 500 13px var(--font); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+  button.link:hover { background: var(--fill); }
+  button:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
+
+  .keys { display: inline-flex; align-items: center; gap: 4px; min-width: 120px; height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--fill); color: var(--ink); font: 500 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ctl-edge); justify-content: center; }
+  .keys:hover { background: var(--fill-hover); }
+  .keys.recording { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); animation: breathe 1.4s ease-in-out infinite; }
+  kbd { font: 600 12px/1 var(--font); padding: 5px 8px; border-radius: 7px; background: var(--group); color: var(--ink); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 1px 2px rgba(var(--sh), 0.14); }
+
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--ctl-edge); position: relative; }
+  .seg button { position: relative; z-index: 1; height: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: 500 13px var(--font); cursor: pointer; transition: color 160ms var(--ease-out); }
+  .seg button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+  #bar-theme button[aria-checked="true"], #bar-mode button[aria-checked="true"], #bar-screens button[aria-checked="true"] { background: var(--sel); }
+  #segthumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: 0; border-radius: 8px; background: var(--sel); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 2px 5px -1px rgba(var(--sh), 0.2); transition: transform 360ms var(--spring), width 360ms var(--spring); }
+
+  input[type="checkbox"].switch { appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; padding: 0; border-radius: 999px; background: var(--fill-hover); box-shadow: inset 0 0 0 1px var(--ctl-edge); cursor: pointer; transition: background 220ms var(--ease-out); }
+  input[type="checkbox"].switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #eef1f8 70%); box-shadow: 0 0 0 0.5px rgba(var(--sh), 0.2), 0 2px 5px rgba(var(--sh), 0.3); transition: transform 320ms var(--spring); }
+  input[type="checkbox"].switch:checked { background: var(--accent); box-shadow: none; }
+  input[type="checkbox"].switch:checked::after { transform: translateX(18px); }
+  input[type="checkbox"].switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  input[type="range"] { appearance: none; width: 200px; height: 24px; margin: 0; padding: 0; background: transparent; box-shadow: none; --p: 33%; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) var(--p), var(--fill-hover) var(--p)); }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #eef1f8 70%); box-shadow: 0 0 0 0.5px rgba(var(--sh), 0.2), 0 2px 6px rgba(var(--sh), 0.3); transition: transform 200ms var(--spring); }
+  input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+  input[type="range"]:focus-visible { outline: none; box-shadow: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), 0 2px 6px rgba(var(--sh), 0.3); }
+  .val { min-width: 34px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  .hist-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .hist-tools input { flex: 1; width: auto; }
+  .hist-item { padding: 10px 16px; }
+  .hist-item + .hist-item { border-top: 1px solid var(--edge); }
+  .hist-head { display: flex; align-items: center; gap: 8px; }
+  .hist-head .meta { flex: 1; min-width: 0; font-weight: 600; }
+  .hist-head .meta small { font-weight: 400; font-size: 12px; color: var(--ink-2); margin-left: 6px; }
+  .hist-text { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .hist-text.out { color: var(--ink); }
+  .hist-empty { margin: 0; padding: 18px 16px; color: var(--ink-2); }
+  .act { padding: 12px 16px; display: grid; gap: 8px; }
+  .act[hidden] { display: none; }
+  .act + .act { border-top: 1px solid var(--edge); }
+  .act .top { display: flex; align-items: center; gap: 8px; }
+  .act input { flex: 1; width: auto; min-width: 0; }
+  .act textarea { box-sizing: border-box; width: 100%; height: 76px; padding: 8px 11px; border: 0; border-radius: 9px; resize: none; overflow: hidden; transition: height 200ms var(--ease-out, ease); background: var(--fill); color: var(--ink); caret-color: var(--accent); font: inherit; box-shadow: inset 0 0 0 1px var(--ctl-edge); }
+  .act textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .act textarea.open { height: 240px; overflow-y: auto; } /* fixed size until the user opens it; then it scrolls */
+  .act .rt { display: flex; gap: 8px; }
+  .act .rt select { flex: 1; min-width: 0; }
+  .act .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+  .act .foot button[hidden] { display: none; }
+  .act .count { font-size: 12px; color: var(--ink-2); text-align: right; margin-left: auto; }
+  @media (prefers-reduced-motion: reduce) { .act textarea { transition: none; } }
+  button.link.danger { color: var(--danger); }
+  .empty { padding: 16px; color: var(--ink-2); }
+  .sect { margin: 18px 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+  #hiddenlist button { margin-right: 4px; }
+
+  .state { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+  .state.ok { color: var(--accent); }
+  .state.bad { color: var(--danger); }
+
+  dl { margin: 0; }
+  .about .row { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+  .about dd { margin: 0; color: var(--ink-2); max-width: 340px; text-align: right; }
+  #updstate.current::before { content: "✓"; color: #1f9d55; font-weight: 700; margin-right: 6px; }
+  @media (prefers-color-scheme: dark) { #updstate.current::before { color: #ffffff; } }
+
+  #status {
+    position: fixed; left: 50%; bottom: 18px; max-width: 80vw; padding: 9px 16px; border-radius: 999px; font-weight: 500; font-size: 13px;
+    background: var(--bg); color: var(--ink); transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 10px 26px -8px rgba(var(--sh), 0.45);
+    transition: opacity 220ms var(--ease-out), transform 320ms var(--spring);
+  }
+  #status.show { opacity: 1; transform: translate(-50%, 0); }
+  #status.err { color: var(--danger); }
+
+  @keyframes panel { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes breathe { 50% { background: color-mix(in srgb, var(--accent) 26%, transparent); } }
+  @media (prefers-reduced-motion: reduce) {
+    #pill, #segthumb, #status, input.switch::after, input[type="range"]::-webkit-slider-thumb { transition: none; }
+    section.in, .keys.recording { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav aria-label="Settings">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="6"/><circle class="bead" cx="8" cy="2" r="1.9"/></svg>
+      Orbit
+    </div>
+    <div class="tabs" role="tablist" aria-orientation="vertical">
+      <div id="pill" aria-hidden="true"></div>
+      <button role="tab" id="tab-general" aria-controls="p-general" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>General</button>
+      <button role="tab" id="tab-ai" aria-controls="p-ai" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="3.5"/><path d="M10.5 13L20 3.5M16.5 7l3 3M13.5 10l2 2"/></svg>AI provider</button>
+      <button role="tab" id="tab-voice" aria-controls="p-voice" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Voice</button>
+      <button role="tab" id="tab-find" aria-controls="p-find" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Orbit Find</button>
+      <button role="tab" id="tab-bar" aria-controls="p-bar" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="6" rx="3"/><path d="M12 15v4"/></svg>Orbit Bar</button>
+      <button role="tab" id="tab-history" aria-controls="p-history" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+      <button role="tab" id="tab-actions" aria-controls="p-actions" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Actions</button>
+      <button role="tab" id="tab-about" aria-controls="p-about" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/></svg>About</button>
+    </div>
+  </nav>
+
+  <main>
+    <section id="p-general" role="tabpanel" aria-labelledby="tab-general">
+      <h1>General</h1>
+      <p class="lede">Changes save as you make them.</p>
+      <div class="group">
+        <div class="row">
+          <label class="name" for="uilang">Interface language<small>Menus, settings and messages of Orbit</small></label>
+          <div class="ctl"><select id="uilang"></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="language">Target language<small>Translations and answers are written in this language</small></label>
+          <div class="ctl"><select id="language" data-search="Search language"></select></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-shortcut">Open the ring<small>Select text, then press this</small></span>
+          <div class="ctl"><button id="shortcut" class="keys" type="button" aria-labelledby="l-shortcut"></button><button id="shortcut-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-chat">Open the chat window<small>Talk with your AI provider. One function key, such as F9, also works</small></span>
+          <div class="ctl"><button id="chatShortcut" class="keys" type="button" aria-labelledby="l-chat"></button><button id="chat-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row">
+          <label class="name" for="theme">Appearance<small>System follows Windows</small></label>
+          <div class="ctl"><select id="theme" style="width:160px"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="menustyle">Action menu<small>Ring is the original circle; Stack is a vertical list</small></label>
+          <div class="ctl"><select id="menustyle" style="width:160px"><option value="ring">Ring</option><option value="list">Stack</option></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="rewritetone">Rewrite tone<small>Ignored if you edited the Rewrite prompt</small></label>
+          <div class="ctl"><select id="rewritetone" style="width:160px"><option value="default">Default</option><option value="formal">Formal</option><option value="casual">Casual</option><option value="short">Short</option></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="hlpointer">Highlight pointer<small>Brackets flash around it when a shortcut fires</small></label>
+          <div class="ctl"><input id="hlpointer" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="savedshots">Save screenshots<small>Also keep each one in Pictures/Orbit. Off: clipboard only</small></label>
+          <div class="ctl"><input id="savedshots" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="autostart">Start with Windows<small>Installed version only</small></label>
+          <div class="ctl"><input id="autostart" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="updates">Check for updates<small>Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart</small></label>
+          <div class="ctl"><input id="updates" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="history">Keep history<small id="histcount">Off by default. Stored only on this PC, deleted after 7 days</small></label>
+          <div class="ctl"><button id="histclear" class="link" type="button">Clear</button><input id="history" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="popupfollow">Popup follows pointer<small>Off keeps it where it first appeared. A long answer stays put so you can scroll it</small></label>
+          <div class="ctl"><input id="popupfollow" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="popupclose">Auto-close popup<small>0 = never</small></label>
+          <div class="ctl"><input id="popupclose" type="number" min="0" max="120" step="1" inputmode="numeric" style="width:72px" /><span class="val">seconds</span></div>
+        </div>
+      </div>
+      <p class="note">Click a shortcut, then press the new keys. Esc cancels.</p>
+    </section>
+
+    <section id="p-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+      <h1>AI provider</h1>
+      <p class="lede">Bring your own key. It stays on this PC.</p>
+      <div class="group">
+        <div class="row">
+          <span class="name" id="l-provider">Provider</span>
+          <div class="ctl"><div class="seg" id="provider" role="radiogroup" aria-labelledby="l-provider"><div id="segthumb"></div></div></div>
+        </div>
+        <div class="row">
+          <label class="name" for="model">Model<small>Empty uses the default</small></label>
+          <div class="ctl"><input id="model" maxlength="80" autocomplete="off" /></div>
+        </div>
+        <div class="row" id="keyrow">
+          <label class="name" for="key">API key <span id="keystate" class="state"></span></label>
+          <div class="ctl"><input id="key" type="password" autocomplete="off" placeholder="Paste key" /><button id="setkey" class="pill primary" type="button">Save</button></div>
+        </div>
+        <div class="row">
+          <span class="name">Connection<small>Sends one tiny request</small></span>
+          <div class="ctl"><button id="test" class="pill" type="button">Test</button><button id="clearkey" class="link" type="button">Remove key</button></div>
+        </div>
+      </div>
+      <p class="note" id="keynote">The key is encrypted by Windows and sent only to <span id="provname"></span>. When you run an action, the selected text goes to the same provider.</p>
+      <p class="note" id="localnote" hidden>Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run "ollama pull llama3.2", then press Test.</p>
+    </section>
+
+    <section id="p-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
+      <h1>Voice</h1>
+      <p class="lede">Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.</p>
+      <div class="group">
+        <div class="row">
+          <label class="name" for="voicecmd">Voice commands<small>Hold a shortcut and speak a request. Off by default</small></label>
+          <div class="ctl"><input id="voicecmd" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="voiceread">Read voice answers aloud<small>Speaks the first paragraphs of the answer with your read-aloud voice. Esc stops it. Off by default</small></label>
+          <div class="ctl"><input id="voiceread" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="agentctl">Computer control (experimental)<small>Say "computer, ..." after a voice command. Sends a screenshot of your screen to Google Gemini on every step. Uses your real mouse and keyboard. Off by default</small></label>
+          <div class="ctl"><input id="agentctl" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row" id="voicekeyrow">
+          <span class="name" id="l-voicekey">Hold to speak<small>Hold, speak, then let go. Esc cancels</small></span>
+          <div class="ctl"><button id="voiceShortcut" class="keys" type="button" aria-labelledby="l-voicekey"></button><button id="voice-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row" id="agentkeyrow">
+          <span class="name" id="l-agentkey">Hold for computer control<small>Hold, speak, then let go. Esc cancels</small></span>
+          <div class="ctl"><button id="agentShortcut" class="keys" type="button" aria-labelledby="l-agentkey"></button><button id="agent-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-speak">Read aloud<small>Select text, then press this</small></span>
+          <div class="ctl"><button id="speakShortcut" class="keys" type="button" aria-labelledby="l-speak"></button><button id="speak-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-translate">Translate and read aloud<small>Translates into your target language, then reads it</small></span>
+          <div class="ctl"><button id="translateShortcut" class="keys" type="button" aria-labelledby="l-translate"></button><button id="translate-reset" class="link" type="button">Reset</button></div>
+        </div>
+        <div class="row">
+          <label class="name" for="tts">Engine</label>
+          <div class="ctl"><select id="tts"><option value="gemini">Google Gemini voices</option><option value="openai">OpenAI neural voices</option><option value="system">Windows voices (offline)</option></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="voice">Voice</label>
+          <div class="ctl"><select id="voice"></select></div>
+        </div>
+        <div class="row">
+          <label class="name" for="rate">Speed</label>
+          <div class="ctl"><input id="rate" type="range" min="0.5" max="2" step="0.1" /><span id="ratelabel" class="val"></span></div>
+        </div>
+        <div class="row">
+          <span class="name">Preview</span>
+          <div class="ctl"><button id="speaktest" class="pill" type="button">Test voice</button></div>
+        </div>
+      </div>
+      <p class="note" id="voicenote">Voice commands use your Gemini key (add it under Provider). The microphone opens only while you hold the shortcut. That audio is sent to Google Gemini to be turned into text, and Orbit never saves it. The request is then answered by your chosen provider.</p>
+      <p class="note" id="ttsnote">Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.</p>
+      <p class="note">With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.</p>
+    </section>
+
+    <section id="p-find" role="tabpanel" aria-labelledby="tab-find" hidden>
+      <h1>Orbit Find</h1>
+      <p class="lede">Find files by describing them. Orbit asks Windows Search, so it keeps no index of its own and nothing leaves this PC.</p>
+      <div class="group">
+        <div class="row">
+          <label class="name" for="fnd-on">Turn on Orbit Find<small>Searches the places Windows already indexes</small></label>
+          <div class="ctl"><input id="fnd-on" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-fnd-key">Open Orbit Find<small>Type or speak what you are looking for</small></span>
+          <div class="ctl"><button id="fnd-key" class="keys" type="button" aria-labelledby="l-fnd-key"></button><button id="fnd-key-reset" class="link" type="button">Reset</button><button id="fnd-open" class="pill" type="button">Open</button></div>
+        </div>
+        <div class="row">
+          <label class="name" for="fnd-llm">Let my AI provider read hard requests<small>Only for requests Orbit cannot read itself. Sends only the words you typed or said, never file names or contents</small></label>
+          <div class="ctl"><input id="fnd-llm" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="fnd-speak">Read results aloud<small>After a spoken search, say how many files were found</small></label>
+          <div class="ctl"><input id="fnd-speak" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+      </div>
+
+      <p class="sect">Where it looks</p>
+      <div class="group">
+        <div class="row" style="align-items:flex-start;padding:12px 16px">
+          <span class="name" style="max-width:none">Windows Search decides<small>To add a folder, open Windows Settings, Search, Searching Windows, and add it under Excluded or Classic folders. Orbit never reads your files to build a copy, and browser profiles, app data and dependency folders are never shown in results.</small></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="p-bar" role="tabpanel" aria-labelledby="tab-bar" hidden>
+      <h1>Orbit Bar</h1>
+      <p class="lede">A bar at the top of the screen that can replace the Windows taskbar: your open and pinned apps, Start, volume, Wi-Fi, battery, media controls and more.</p>
+      <div class="group" id="bar-welcome" hidden>
+        <div class="row">
+          <span class="name">Welcome. Two choices to start<small>You can change both later below</small></span>
+        </div>
+        <div class="row">
+          <span class="name" id="l-w-look">Look</span>
+          <div class="ctl"><div class="seg" id="w-theme" role="radiogroup" aria-labelledby="l-w-look"><button type="button" role="radio" data-theme="black" aria-checked="true">Black</button><button type="button" role="radio" data-theme="white" aria-checked="false">White</button></div></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-w-mode">Visibility<small>Hidden: a small pill that opens from the time. Always: replaces the Windows taskbar</small></span>
+          <div class="ctl"><div class="seg" id="w-mode" role="radiogroup" aria-labelledby="l-w-mode"><button type="button" role="radio" data-bmode="hidden" aria-checked="true">Hidden</button><button type="button" role="radio" data-bmode="always" aria-checked="false">Always visible</button></div></div>
+        </div>
+        <div class="row">
+          <span class="name">Safe to try<small>"Restore the taskbar" below, or "Orbit - restore taskbar" in the Start menu, undoes everything</small></span>
+          <div class="ctl"><button id="w-skip" class="pill" type="button">Not now</button> <button id="w-go" class="pill" type="button">Turn on Orbit Bar</button></div>
+        </div>
+      </div>
+      <div class="group">
+        <div class="row">
+          <label class="name" for="bar-on">Turn on Orbit Bar<small>Stays hidden on a screen while a game or full screen app is open there</small></label>
+          <div class="ctl"><input id="bar-on" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-bar-mode">Show it<small>Hidden: rest the pointer on the top edge, a ring fills, then it opens. Always visible: like a taskbar, it stays on screen and keeps the top of the screen free</small></span>
+          <div class="ctl"><div class="seg" id="bar-mode" role="radiogroup" aria-labelledby="l-bar-mode"><button type="button" role="radio" data-bmode="hidden" aria-checked="false">Hidden</button><button type="button" role="radio" data-bmode="always" aria-checked="false">Always visible</button></div></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-bar-screens">Screens<small>Main screen only, a bar on every screen, or one bar that follows the pointer (it stays on the main screen while Always visible)</small></span>
+          <div class="ctl"><div class="seg" id="bar-screens" role="radiogroup" aria-labelledby="l-bar-screens"><button type="button" role="radio" data-screens="main" aria-checked="false">Main screen</button><button type="button" role="radio" data-screens="all" aria-checked="false">Every screen</button><button type="button" role="radio" data-screens="pointer" aria-checked="false">Follow the pointer</button></div></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-hidetb">Hide the Windows taskbar<small>While Orbit Bar is on, the Windows taskbar is hidden and the bar takes its place. Windows gets it back when you switch the bar off or quit Orbit</small></label>
+          <div class="ctl"><input id="bar-hidetb" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-winkey">Windows key opens Orbit Start<small>A tap on the Windows key opens Start from the bar. Shortcuts such as Windows + E still go to Windows</small></label>
+          <div class="ctl"><input id="bar-winkey" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-volkeys">Volume keys show on the island<small>The volume keys change the volume and the island shows it, instead of Windows' pop-up</small></label>
+          <div class="ctl"><input id="bar-volkeys" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-bar-theme">Look<small>The bar is solid black or solid white, whatever your Windows theme</small></span>
+          <div class="ctl"><div class="seg" id="bar-theme" role="radiogroup" aria-labelledby="l-bar-theme"><button type="button" role="radio" data-theme="black" aria-checked="false">Black</button><button type="button" role="radio" data-theme="white" aria-checked="false">White</button></div></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-ind">Show the compact island when hidden<small>A small pill with the time hangs from the top centre of the screen. Click it to open the bar</small></label>
+          <div class="ctl"><input id="bar-ind" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-clip">Clipboard history<small>Keeps the last things you copy in memory only, never on disk, and skips what password managers copy. Show the clipboard button below to use it</small></label>
+          <div class="ctl"><input id="bar-clip" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-notif">Show Windows notifications<small>New notifications drop out of the island. Windows asks for permission the first time, and Orbit never stores what it reads</small></label>
+          <div class="ctl"><input id="bar-notif" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-hidetoast">Hide Windows' own pop-ups<small>While Orbit Bar shows your notifications, Windows' pop-ups in the corner are switched off, so a message appears in one place. Windows still keeps every notification, and the pop-ups come back when Orbit Bar is off or closed</small></label>
+          <div class="ctl"><input id="bar-hidetoast" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-pill-ev">Next event in the pill<small>Shows an event from your calendar file (.ics) in the pill in the 15 minutes before it starts, and "now" at the start. Repeating events show only at their first date</small></label>
+          <div class="ctl"><input id="bar-pill-ev" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-cal">Calendar file<small>The full path of an .ics file, for example one your calendar app exports or syncs. It is only read, never changed</small></label>
+          <div class="ctl"><input id="bar-cal" type="text" spellcheck="false" placeholder="C:\Users\you\calendar.ics" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-pill-dl">Downloads in the pill<small>Shows "Downloading ..." while a browser writes a file into your Downloads folder</small></label>
+          <div class="ctl"><input id="bar-pill-dl" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <span class="name">Keyboard<small>Press the shortcut to open the bar, then use the arrow keys, Enter and Esc. The arrow keys are only taken while the bar is open that way</small></span>
+          <div class="ctl"><span class="state" id="bar-key"></span></div>
+        </div>
+      </div>
+
+      <p class="sect">Island</p>
+      <div class="group">
+        <div class="row">
+          <span class="name" id="l-bar-island">Style<small>Classic opens after the pointer rests on the time and a ring fills. Fluid swells when the pointer touches it, opens on a click and moves on a real spring</small></span>
+          <div class="ctl"><div class="seg" id="bar-island" role="radiogroup" aria-labelledby="l-bar-island"><button type="button" role="radio" data-island="classic" aria-checked="false">Classic</button><button type="button" role="radio" data-island="fluid" aria-checked="false">Fluid</button></div></div>
+        </div>
+        <div class="row">
+          <label class="name" for="bar-hover">Open on hover<small>Fluid only. Resting the pointer on the island opens it, and it folds again soon after the pointer leaves</small></label>
+          <div class="ctl"><input id="bar-hover" class="switch" type="checkbox" role="switch" /></div>
+        </div>
+        <div class="row">
+          <span class="name" id="l-bar-fold">Fold after<small>Fluid only. How long the open bar waits after the pointer leaves before it folds</small></span>
+          <div class="ctl"><div class="seg" id="bar-fold" role="radiogroup" aria-labelledby="l-bar-fold"><button type="button" role="radio" data-fold="600" aria-checked="false">Quick</button><button type="button" role="radio" data-fold="1500" aria-checked="false">Normal</button><button type="button" role="radio" data-fold="4000" aria-checked="false">Slow</button></div></div>
+        </div>
+      </div>
+
+      <p class="sect">Animation</p>
+      <div class="group">
+        <div class="row">
+          <span class="name" id="l-bar-motion">Motion<small>Auto follows Windows (off when Windows asks for less motion). Calm has no bounce and no extras but still opens smoothly</small></span>
+          <div class="ctl"><div class="seg" id="bar-motion" role="radiogroup" aria-labelledby="l-bar-motion"><button type="button" role="radio" data-motion="auto" aria-checked="false">Auto</button><button type="button" role="radio" data-motion="lively" aria-checked="false">Lively</button><button type="button" role="radio" data-motion="calm" aria-checked="false">Calm</button><button type="button" role="radio" data-motion="off" aria-checked="false">Off</button></div></div>
+        </div>
+      </div>
+
+      <p class="sect">Check my PC</p>
+      <div class="group">
+        <div class="row">
+          <span class="name">Check my PC<small>Tests what Orbit Bar needs from Windows: notifications, media, full screen, the taskbar and the shortcut. The Windows taskbar may flash once</small></span>
+          <div class="ctl"><button id="bar-check" class="pill" type="button">Check my PC</button></div>
+        </div>
+        <div id="bar-checks" aria-live="polite"></div>
+      </div>
+
+      <p class="sect">If something goes wrong</p>
+      <div class="group">
+        <div class="row">
+          <span class="name">Safe mode<small>Turns the bar off and gives Windows its taskbar back. You can also hold Shift while Orbit starts, or use "Orbit - restore taskbar" in the Start menu, which works even when Orbit does not start</small></span>
+          <div class="ctl"><button id="bar-safe" class="pill" type="button">Restore the taskbar</button></div>
+        </div>
+      </div>
+
+      <p class="sect">What it shows</p>
+      <div class="group" id="bar-mods"></div>
+
+      <p class="sect">Pinned apps</p>
+      <div class="group" id="bar-pins"></div>
+      <p class="note">Right click an app on the bar to pin it, or to unpin it.</p>
+    </section>
+
+    <section id="p-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+      <h1>History</h1>
+      <p class="lede">Your recent results, newest first.</p>
+      <div class="hist-tools">
+        <input id="histsearch" type="text" placeholder="Search history" aria-label="Search history" autocomplete="off" />
+        <button id="histclearall" class="pill" type="button" disabled>Clear all</button>
+      </div>
+      <div id="histlist" class="group" aria-live="polite"></div>
+    </section>
+
+    <section id="p-actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
+      <h1>Actions</h1>
+      <p class="lede">Rename, edit or delete the default actions, and add up to 4 of your own. Changes save as you make them.</p>
+      <p class="sect">Default actions</p>
+      <div class="group" id="builtinlist"></div>
+      <p class="note" id="hiddenrow" hidden>Deleted actions: <span id="hiddenlist"></span></p>
+      <p class="sect">Your actions</p>
+      <div class="group" id="actlist"></div>
+      <p class="ctl" style="margin: 12px 6px 0"><button id="actadd" class="pill" type="button">Add action</button><span id="actcap" class="state"></span></p>
+      <p class="note">Describe what to do with the selected text. The text is sent to your provider as data, never as instructions. Keys 1-9 pick the first nine ring items.</p>
+    </section>
+
+    <section id="p-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+      <h1>About</h1>
+      <p class="lede">A small tool that lives at your cursor.</p>
+      <dl class="group about">
+        <div class="row"><dt class="name">Version</dt><dd id="version"></dd></div>
+        <div class="row"><dt class="name">Updates</dt><dd><span id="updstate">Checking...</span> <button id="updopen" class="pill" type="button" hidden>Download</button> <button id="updcheck" class="pill" type="button">Check now</button></dd></div>
+        <div class="row"><dt class="name">Privacy</dt><dd>No account, no telemetry, and history is off unless you turn it on. Selected text goes only to your chosen provider, and only after you pick an action.</dd></div>
+        <div class="row"><dt class="name">Clipboard</dt><dd>Used for a moment to read your selection, then restored exactly.</dd></div>
+        <div class="row"><dt class="name">Result box</dt><dd>Ctrl+Alt+C copies the answer, Ctrl+Alt+V replaces your selection with it, Ctrl+Alt+D or Esc closes it, and Ctrl+Alt+S opens Settings after an error. Esc works at any time before the box closes by itself.</dd></div>
+        <div class="row"><dt class="name">Tutorial</dt><dd><button id="showtour" class="pill" type="button">Show tutorial</button></dd></div>
+      </dl>
+    </section>
+  </main>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+
+<script>
+  if (location.search.includes("mica")) document.documentElement.classList.add("mica");
+  const $ = (id) => document.getElementById(id);
+
+  // Native dropdowns draw their list with the system's blue highlight and can spill outside the window. Every <select> is hidden
+  // behind a button and an in-page list instead; the <select> stays the source of truth, so the rest of the code is unchanged.
+  const norm = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function enhanceSelect(sel) {
+    const wrap = document.createElement("div");
+    wrap.className = "combo";
+    if (sel.style.width) wrap.style.width = sel.style.width;
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.hidden = true;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "combo-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    const lab = document.querySelector('label[for="' + sel.id + '"]');
+    if (lab) { if (!lab.id) lab.id = "l-" + sel.id; btn.setAttribute("aria-labelledby", lab.id); }
+    const panel = document.createElement("div");
+    panel.className = "combo-panel";
+    panel.hidden = true;
+    panel.tabIndex = -1;
+    const search = document.createElement("input");
+    search.type = "text";
+    search.autocomplete = "off";
+    search.placeholder = sel.dataset.search || "Search";
+    search.setAttribute("aria-label", search.placeholder);
+    const list = document.createElement("ul");
+    list.className = "combo-list";
+    list.setAttribute("role", "listbox");
+    panel.append(search, list);
+    wrap.append(btn, panel);
+
+    let shown = [], active = 0;
+    const sync = () => { const o = sel.options[sel.selectedIndex]; btn.textContent = o ? o.textContent : ""; };
+    const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    Object.defineProperty(sel, "value", { configurable: true, get() { return proto.get.call(this); }, set(v) { proto.set.call(this, v); sync(); } });
+    new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true });
+    sync();
+
+    function render() {
+      const q = norm(search.value.trim());
+      shown = [...sel.options].filter((o) => !q || norm(o.textContent).includes(q));
+      list.textContent = "";
+      if (!shown.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "No match"; list.appendChild(li); return; }
+      active = Math.max(0, shown.findIndex((o) => o.value === sel.value));
+      shown.forEach((o, i) => {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", o.value === sel.value ? "true" : "false");
+        li.className = i === active ? "active" : "";
+        li.textContent = o.textContent;
+        li.onmousedown = (e) => { e.preventDefault(); pick(o); };
+        list.appendChild(li);
+      });
+    }
+    function mark(i) {
+      const items = [...list.children];
+      if (!items.length || items[0].className === "none") return;
+      active = Math.min(Math.max(i, 0), items.length - 1);
+      items.forEach((li, k) => li.classList.toggle("active", k === active));
+      items[active].scrollIntoView({ block: "nearest" });
+    }
+    function open(on) {
+      panel.hidden = !on;
+      btn.setAttribute("aria-expanded", String(on));
+      if (!on) return;
+      panel.classList.toggle("short", sel.options.length <= 12);
+      search.value = "";
+      render();
+      (sel.options.length <= 12 ? panel : search).focus();
+      mark(active);
+    }
+    function pick(o) {
+      sel.value = o.value;
+      open(false);
+      btn.focus();
+      sel.dispatchEvent(new Event("change"));
+    }
+    btn.onclick = () => open(panel.hidden);
+    btn.onkeydown = (e) => { if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); open(true); } };
+    search.oninput = render;
+    panel.onkeydown = (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); mark(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); mark(active - 1); }
+      else if (e.key === "Enter") { e.preventDefault(); if (shown[active]) pick(shown[active]); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); open(false); btn.focus(); }
+      else if (e.key === "Tab") open(false);
+    };
+    document.addEventListener("mousedown", (e) => { if (!panel.hidden && !wrap.contains(e.target)) open(false); });
+  }
+
+  // The target-language list: English name is the stored value, the native name is shown beside it.
+  const langLabel = (l) => (l.native === l.name ? l.name : l.name + " \u2014 " + l.native);
+  function fillLanguages(list, current) {
+    const hit = list.find((l) => [l.name, l.native, l.code].some((x) => x.toLowerCase() === current.trim().toLowerCase()));
+    const all = hit ? list : [{ name: current, native: current, code: "" }, ...list]; // an older free-text value stays selectable
+    const sel = $("language");
+    sel.textContent = "";
+    for (const l of all) { const o = document.createElement("option"); o.value = l.name; o.textContent = langLabel(l); sel.appendChild(o); }
+    sel.value = hit ? hit.name : current;
+  }
+  for (const id of ["language", "uilang", "theme", "tts", "voice"]) enhanceSelect($(id));
+  function fillUiLanguages(list, current) {
+    const sel = $("uilang");
+    sel.textContent = "";
+    const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; sel.appendChild(o); };
+    add("system", "System default");
+    for (const l of list) add(l.code, l.native);
+    sel.value = current;
+  }
+  const MAX_CUSTOM = 5; // keep in step with MAX_CUSTOM_ACTIONS in actions.ts (the free plan limit)
+  let providers = [], hasKey = {}, defaults = {}, loaded = false, provider = "", savedVoice = "";
+
+  // Status toast: successes fade by themselves, problems stay until the next message.
+  let toast;
+  const say = (msg, ok) => {
+    const s = $("status");
+    s.textContent = msg;
+    s.className = "show" + (ok ? "" : " err");
+    clearTimeout(toast);
+    if (ok) toast = setTimeout(() => s.classList.remove("show"), 2400);
+  };
+
+  // Tabs: one glass pill slides to the active tab.
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selectTab(tab, animate = true) {
+    const i = tabs.indexOf(tab);
+    $("pill").style.transform = "translateY(" + i * 40 + "px)";
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      const p = $(t.getAttribute("aria-controls"));
+      p.hidden = !on;
+      p.classList.remove("in");
+      if (on && animate) { void p.offsetWidth; p.classList.add("in"); }
+    }
+    if (tab === tabs[1]) requestAnimationFrame(() => setProvider(provider, false)); // the segment thumb needs a laid-out row
+  }
+  tabs.forEach((t, i) => {
+    t.onclick = () => selectTab(t);
+    t.onkeydown = (e) => {
+      const d = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const n = tabs[(i + d + tabs.length) % tabs.length];
+      selectTab(n);
+      n.focus();
+    };
+  });
+  selectTab(tabs[0], false);
+
+  // Provider: segmented control built from the provider list.
+  function buildSeg() {
+    const seg = $("provider");
+    seg.querySelectorAll("button").forEach((b) => b.remove());
+    for (const p of providers) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.id = p.id;
+      b.textContent = p.label;
+      b.onclick = () => setProvider(p.id, true);
+      b.onkeydown = (e) => {
+        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const i = providers.findIndex((x) => x.id === provider);
+        const n = providers[(i + d + providers.length) % providers.length];
+        setProvider(n.id, true);
+        seg.querySelector('[data-id="' + n.id + '"]').focus();
+      };
+      seg.appendChild(b);
+    }
+  }
+  function setProvider(id, persist) {
+    provider = id;
+    for (const b of $("provider").querySelectorAll("button")) {
+      const on = b.dataset.id === id;
+      b.setAttribute("aria-checked", on);
+      b.tabIndex = on ? 0 : -1;
+      if (on && b.offsetWidth) {
+        const t = $("segthumb");
+        t.style.width = b.offsetWidth + "px";
+        t.style.transform = "translateX(" + (b.offsetLeft - 3) + "px)";
+      }
+    }
+    refreshKeyState();
+    if (persist) save();
+  }
+
+  function refreshKeyState() {
+    const info = providers.find((x) => x.id === provider) || {};
+    $("provname").textContent = info.label || "";
+    $("keystate").textContent = hasKey[provider] ? "Saved" : "Not set";
+    $("keystate").className = "state" + (hasKey[provider] ? " ok" : "");
+    $("model").placeholder = info.defaultModel || "";
+    const local = !!info.keyless;
+    $("keyrow").hidden = local;
+    $("keynote").hidden = local;
+    $("localnote").hidden = !local;
+    $("clearkey").hidden = local;
+    $("test").disabled = !local && !hasKey[provider];
+    $("clearkey").disabled = !hasKey[provider];
+  }
+
+  // Voices
+  const OPENAI_VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
+  const GEMINI_VOICES = ["Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"];
+  function fillVoices() {
+    const sel = $("voice");
+    const want = sel.value || savedVoice;
+    sel.textContent = "";
+    const eng = $("tts").value;
+    $("ttsnote").hidden = eng === "system";
+    $("ttsnote").textContent = eng === "gemini"
+      ? "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC."
+      : "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.";
+    if (eng === "openai" || eng === "gemini") {
+      const list = eng === "gemini" ? GEMINI_VOICES : OPENAI_VOICES;
+      for (const id of list) {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = id[0].toUpperCase() + id.slice(1);
+        sel.appendChild(o);
+      }
+      sel.value = list.includes(want) ? want : list[eng === "gemini" ? 3 : 0];
+      return;
+    }
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = "Automatic (Windows default)";
+    sel.appendChild(auto);
+    const voices = speechSynthesis.getVoices().slice().sort((a, b) => (a.lang + a.name).localeCompare(b.lang + b.name));
+    for (const v of voices) {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = v.name + " (" + v.lang + ")";
+      sel.appendChild(o);
+    }
+    if (want && !voices.some((v) => v.name === want)) {
+      const o = document.createElement("option");
+      o.value = want;
+      o.textContent = want + " (not installed)";
+      sel.appendChild(o);
+    }
+    sel.value = want;
+  }
+  speechSynthesis.addEventListener("voiceschanged", fillVoices);
+
+  const showRate = () => {
+    const r = $("rate");
+    $("ratelabel").textContent = parseFloat(r.value).toFixed(1) + "x";
+    r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min)) * 100 + "%");
+  };
+
+  // Shortcut fields: each keeps the last value main accepted, plus a pending one while saving.
+  const sc = {
+    shortcut: { el: $("shortcut"), last: "", pending: "", rec: false },
+    speakShortcut: { el: $("speakShortcut"), last: "", pending: "", rec: false },
+    translateShortcut: { el: $("translateShortcut"), last: "", pending: "", rec: false },
+    voiceShortcut: { el: $("voiceShortcut"), last: "", pending: "", rec: false },
+    agentShortcut: { el: $("agentShortcut"), last: "", pending: "", rec: false },
+    chatShortcut: { el: $("chatShortcut"), last: "", pending: "", rec: false },
+  };
+  const cand = (k) => sc[k].pending || sc[k].last;
+  const PRETTY = { Control: "Ctrl", Super: "Win", Up: "↑", Down: "↓", Left: "←", Right: "→" };
+  function renderKeys(k) {
+    const s = sc[k];
+    s.el.textContent = "";
+    s.el.classList.toggle("recording", s.rec);
+    if (s.rec) {
+      s.el.textContent = "Press keys…";
+      return;
+    }
+    for (const part of s.last.split("+")) {
+      const kb = document.createElement("kbd");
+      kb.textContent = PRETTY[part] || part;
+      s.el.appendChild(kb);
+    }
+    s.el.setAttribute("aria-label", s.last.split("+").map((p) => PRETTY[p] || p).join(" ") + ". Click to change.");
+  }
+
+  async function load() {
+    const d = await window.orbit.getSettings();
+    providers = d.providers;
+    hasKey = d.hasKey;
+    defaults = d.defaults;
+    buildSeg();
+    fillLanguages(d.languages, d.settings.language);
+    fillUiLanguages(d.uiLanguages, d.settings.uiLanguage);
+    for (const k of Object.keys(sc)) { sc[k].last = d.settings[k]; renderKeys(k); }
+    $("model").value = d.settings.model;
+    $("autostart").checked = d.settings.autoStart;
+    $("history").checked = d.settings.history;
+    $("theme").value = d.settings.theme;
+    $("popupfollow").checked = d.settings.popupFollowPointer;
+    $("menustyle").value = d.settings.menuStyle;
+    $("rewritetone").value = d.settings.rewriteTone;
+    $("hlpointer").checked = d.settings.highlightPointer;
+    $("savedshots").checked = d.settings.saveScreenshots;
+    $("voicecmd").checked = d.settings.voiceCommands;
+    $("voiceread").checked = d.settings.voiceReadAnswer;
+    $("agentctl").checked = d.settings.agentControl;
+    $("updates").checked = d.settings.checkUpdates;
+    $("popupclose").value = d.settings.popupAutoCloseSeconds;
+    showHist(d.historyCount);
+    fillBuiltins(d.builtins, d.settings.builtinOverrides || {});
+    fillActions(d.settings.customActions || []);
+    savedVoice = d.settings.voice;
+    $("tts").value = d.settings.ttsProvider;
+    fillVoices();
+    $("rate").value = d.settings.rate;
+    showRate();
+    $("version").textContent = d.version;
+    setProvider(d.settings.provider, false);
+    loaded = true;
+  }
+
+  // Custom actions: one card per action; ids stay stable so edits never change which action runs.
+  function actionCard(a, def) { // def: the built-in default {label, prompt}, or undefined for your own actions
+    const card = document.createElement("div");
+    card.className = "act";
+    card.setAttribute("role", "group");
+    card.dataset.id = a.id;
+    const top = document.createElement("div");
+    top.className = "top";
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = 20;
+    name.value = a.label;
+    name.autocomplete = "off";
+    name.setAttribute("aria-label", "Action name");
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "link danger";
+    del.textContent = "Delete";
+    const prompt = document.createElement("textarea");
+    prompt.maxLength = 500;
+    prompt.value = a.prompt;
+    prompt.setAttribute("aria-label", "What to do with the selected text");
+    const rt = document.createElement("div");
+    rt.className = "rt";
+    const rtp = document.createElement("select");
+    rtp.className = "rt-provider";
+    rtp.setAttribute("aria-label", "Provider for this action");
+    rtp.add(new Option("Default provider", ""));
+    for (const p of providers) rtp.add(new Option(p.label, p.id));
+    rtp.value = a.provider || "";
+    const rtm = document.createElement("input");
+    rtm.type = "text";
+    rtm.className = "rt-model";
+    rtm.maxLength = 80;
+    rtm.autocomplete = "off";
+    rtm.placeholder = "Default model";
+    rtm.value = a.model || "";
+    rtm.setAttribute("aria-label", "Model for this action");
+    rtp.onchange = () => save();
+    rtm.oninput = () => later();
+    rt.append(rtp, rtm);
+    const foot = document.createElement("div");
+    foot.className = "foot";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "link";
+    more.hidden = true;
+    more.textContent = "Expand";
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "link";
+    reset.hidden = true;
+    reset.textContent = "Reset to default";
+    const count = document.createElement("div");
+    count.className = "count";
+    // The box keeps one size. Text that does not fit offers Expand, which opens it to a taller scrolling box.
+    const checkFit = () => {
+      const open = prompt.classList.contains("open");
+      more.hidden = !open && prompt.scrollHeight <= prompt.clientHeight + 1;
+    };
+    more.onclick = () => {
+      const open = prompt.classList.toggle("open");
+      more.textContent = open ? "Collapse" : "Expand";
+      more.setAttribute("aria-expanded", String(open));
+      if (!open) prompt.scrollTop = 0;
+      checkFit();
+    };
+    more.setAttribute("aria-expanded", "false");
+    new ResizeObserver(checkFit).observe(prompt); // also fires when the Actions tab is first shown
+    const sync = () => {
+      checkFit();
+      if (def) reset.hidden = name.value === def.label && prompt.value === def.prompt;
+      count.textContent = prompt.value.length + " / 500";
+      card.setAttribute("aria-label", name.value || "Custom action");
+      del.setAttribute("aria-label", "Delete " + (name.value || "action"));
+    };
+    sync();
+    name.oninput = prompt.oninput = () => { sync(); later(); };
+    reset.onclick = () => {
+      name.value = def.label;
+      prompt.value = def.prompt;
+      sync();
+      save();
+    };
+    del.onclick = () => {
+      if (def) card.hidden = true; // a default action is hidden, not lost: Restore brings it back
+      else card.remove();
+      refreshActions();
+      if (!def) $("actadd").focus();
+      save();
+    };
+    top.append(name, del);
+    foot.append(more, reset, count);
+    card.append(top, prompt, rt, foot);
+    return card;
+  }
+  function refreshActions() {
+    const n = $("actlist").querySelectorAll(".act").length;
+    $("actadd").disabled = n >= MAX_CUSTOM;
+    $("actcap").textContent = n + " of " + MAX_CUSTOM + " used";
+    // Hidden default actions can be restored from the line under the list.
+    const gone = [...$("builtinlist").querySelectorAll(".act")].filter((c) => c.hidden);
+    $("hiddenrow").hidden = !gone.length;
+    $("hiddenlist").textContent = "";
+    for (const c of gone) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "link";
+      b.textContent = "Restore " + c.querySelector("input").value;
+      b.onclick = () => { c.hidden = false; refreshActions(); save(); };
+      $("hiddenlist").appendChild(b);
+    }
+    // The last visible action cannot be deleted.
+    const visible = [...document.querySelectorAll("#builtinlist .act, #actlist .act")].filter((c) => !c.hidden);
+    for (const c of visible) c.querySelector(".link.danger").disabled = visible.length <= 1;
+    let empty = $("actempty");
+    if (!n && !empty) {
+      empty = document.createElement("div");
+      empty.id = "actempty";
+      empty.className = "empty";
+      empty.textContent = "No custom actions yet.";
+      $("actlist").appendChild(empty);
+    } else if (n && empty) empty.remove();
+  }
+  function collectBuiltins() {
+    const out = {};
+    for (const c of $("builtinlist").querySelectorAll(".act")) {
+      out[c.dataset.id] = { label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, ...route(c), ...(c.hidden ? { hidden: true } : {}) };
+    }
+    return out;
+  }
+  function collectActions() {
+    return [...$("actlist").querySelectorAll(".act")].map((c) => ({ id: c.dataset.id, label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, ...route(c) }));
+  }
+  function route(c) { return { provider: c.querySelector(".rt-provider").value, model: c.querySelector(".rt-model").value }; }
+  function fillBuiltins(defs, overrides) {
+    $("builtinlist").textContent = "";
+    for (const d of defs) {
+      const o = overrides[d.id] || {};
+      const card = actionCard({ id: d.id, label: o.label ?? d.label, prompt: o.prompt ?? d.prompt, provider: o.provider, model: o.model }, { label: d.label, prompt: d.prompt });
+      card.hidden = o.hidden === true;
+      $("builtinlist").appendChild(card);
+    }
+  }
+  function fillActions(list) {
+    $("actlist").textContent = "";
+    for (const a of list) $("actlist").appendChild(actionCard(a));
+    refreshActions();
+  }
+  $("actadd").onclick = () => {
+    const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const card = actionCard({ id, label: "New action", prompt: "Describe what to do with the selected text." });
+    $("actlist").appendChild(card);
+    refreshActions();
+    const input = card.querySelector("input");
+    input.focus();
+    input.select();
+    save();
+  };
+
+  // Auto-save: text fields wait for a pause, the rest save at once.
+  async function save() {
+    if (!loaded) return;
+    const r = await window.orbit.saveSettings({
+      language: $("language").value,
+      uiLanguage: $("uilang").value,
+      shortcut: cand("shortcut"),
+      speakShortcut: cand("speakShortcut"),
+      translateShortcut: cand("translateShortcut"),
+      voiceShortcut: cand("voiceShortcut"),
+      agentShortcut: cand("agentShortcut"),
+      chatShortcut: cand("chatShortcut"),
+      provider,
+      model: $("model").value,
+      autoStart: $("autostart").checked,
+      history: $("history").checked,
+      theme: $("theme").value,
+      popupFollowPointer: $("popupfollow").checked,
+      menuStyle: $("menustyle").value,
+      rewriteTone: $("rewritetone").value,
+      highlightPointer: $("hlpointer").checked,
+      saveScreenshots: $("savedshots").checked,
+      voiceCommands: $("voicecmd").checked,
+      voiceReadAnswer: $("voiceread").checked,
+      agentControl: $("agentctl").checked,
+      checkUpdates: $("updates").checked,
+      popupAutoCloseSeconds: $("popupclose").value.trim() === "" ? NaN : Number($("popupclose").value),
+      ttsProvider: $("tts").value,
+      voice: $("voice").value,
+      rate: parseFloat($("rate").value),
+      customActions: collectActions(),
+      builtinOverrides: collectBuiltins(),
+    });
+    if (r.ok) {
+      for (const k of Object.keys(sc)) sc[k].last = cand(k);
+      say("Saved", true);
+    } else {
+      say("Not saved: " + r.error, false);
+    }
+    for (const k of Object.keys(sc)) if (!sc[k].rec) renderKeys(k);
+  }
+  let timer;
+  const later = () => { clearTimeout(timer); timer = setTimeout(save, 600); };
+  $("language").onchange = later;
+  $("uilang").onchange = later;
+  $("model").oninput = later;
+  $("autostart").onchange = save;
+  $("history").onchange = save;
+  $("theme").onchange = save;
+  $("popupfollow").onchange = save;
+  $("menustyle").onchange = save;
+  $("rewritetone").onchange = save;
+  const UPD = (s) => ({
+    checking: "Checking...",
+    current: "Orbit is up to date.",
+    failed: "Could not check. Try again later.",
+    off: "Update checks are off. Turn on Check for updates in General.",
+    available: "Update available: " + s.latest,
+    downloading: "Downloading update " + s.latest + "...",
+    ready: "Update ready: " + s.latest,
+  })[s.state];
+  function showUpdate(s) {
+    $("updstate").textContent = UPD(s);
+    $("updstate").className = s.state;
+    $("updopen").textContent = s.state === "ready" ? "Restart to update" : "Download";
+    $("updopen").hidden = s.state !== "available" && s.state !== "ready";
+    $("updcheck").disabled = s.state === "checking";
+  }
+  $("updopen").onclick = () => orbit.updateOpen();
+  $("updcheck").onclick = async () => { showUpdate({ state: "checking" }); showUpdate(await orbit.updateCheck()); };
+  orbit.updateStatus().then(showUpdate);
+  $("hlpointer").onchange = save;
+  $("savedshots").onchange = save;
+  $("voicecmd").onchange = save;
+  $("voiceread").onchange = save;
+  $("agentctl").onchange = save;
+  $("updates").onchange = save;
+  $("popupclose").oninput = later;
+  function showHist(n) {
+    $("histcount").textContent = n ? n + " saved on this PC" : "Off by default. Stored only on this PC, deleted after 7 days";
+    $("histclear").disabled = !n;
+  }
+  $("histclear").onclick = async () => { await window.orbit.clearHistory(); showHist(0); say("History cleared", true); };
+  // History tab: all entry text goes through textContent only.
+  let histAll = [];
+  const histTab = $("tab-history");
+  const fmtTime = (at) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const histMatch = (e, q) => !q || [e.action, e.provider, e.input, e.output].some((s) => s.toLowerCase().includes(q));
+  const histText = (cls, text) => { const p = document.createElement("p"); p.className = "hist-text " + cls; p.textContent = text; return p; };
+  function renderHist() {
+    const list = $("histlist"), q = $("histsearch").value.trim().toLowerCase();
+    const rows = histAll.filter((e) => histMatch(e, q));
+    list.replaceChildren();
+    $("histclearall").disabled = !histAll.length;
+    if (!rows.length) {
+      const p = document.createElement("p");
+      p.className = "hist-empty";
+      p.textContent = histAll.length ? "No entries match your search."
+        : $("history").checked ? "Nothing here yet. Results from your actions will appear here."
+        : "History is opt-in and currently off. Turn on Keep history in General to save results on this PC.";
+      list.append(p);
+      return;
+    }
+    for (const e of rows) {
+      const item = document.createElement("div");
+      item.className = "hist-item";
+      const head = document.createElement("div");
+      head.className = "hist-head";
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = e.action;
+      const sm = document.createElement("small");
+      sm.textContent = e.provider + " · " + fmtTime(e.at);
+      meta.append(sm);
+      const copy = document.createElement("button");
+      copy.type = "button"; copy.className = "link"; copy.textContent = "Copy output";
+      copy.setAttribute("aria-label", "Copy output of " + e.action);
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(e.output); say("Copied", true); } catch { say("Could not copy", false); } };
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "link"; del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete entry " + e.action);
+      del.onclick = async () => {
+        const r = await window.orbit.deleteHistory(e.at);
+        if (!r.ok) say(r.error, false);
+        await loadHist();
+      };
+      head.append(meta, copy, del);
+      item.append(head, histText("in", e.input), histText("out", e.output));
+      list.append(item);
+    }
+  }
+  async function loadHist() {
+    histAll = await window.orbit.listHistory();
+    showHist(histAll.length);
+    renderHist();
+  }
+  histTab.addEventListener("click", loadHist);
+  histTab.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") setTimeout(() => { if (histTab.getAttribute("aria-selected") === "true") loadHist(); }); });
+  $("histsearch").oninput = renderHist;
+  $("histclearall").onclick = async () => {
+    if (!confirm("Delete all saved history?")) return;
+    await window.orbit.clearHistory();
+    showHist(0);
+    await loadHist();
+    say("History cleared", true);
+  };
+  $("voice").onchange = save;
+  $("tts").onchange = () => { savedVoice = ""; $("voice").value = ""; fillVoices(); save(); };
+  $("rate").oninput = () => { showRate(); later(); };
+
+  $("showtour").onclick = () => orbit.showTutorial();
+  $("speaktest").onclick = async () => {
+    const r = await window.orbit.speakTest($("voice").value, parseFloat($("rate").value));
+    if (!r.ok) say(r.error, false);
+  };
+
+  // Shortcut capture: a pending value is only kept once the main process accepts it.
+  const NAMED = { Space: "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Tab: "Tab", Backspace: "Backspace", Delete: "Delete", Insert: "Insert", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown" };
+  function bindCapture(k, resetId) {
+    const s = sc[k];
+    const stop = () => { s.rec = false; renderKeys(k); };
+    const settle = async (value) => {
+      s.pending = value;
+      await save();
+      s.pending = "";
+      renderKeys(k);
+    };
+    s.el.addEventListener("click", () => { s.rec = !s.rec; renderKeys(k); });
+    s.el.addEventListener("blur", stop);
+    s.el.addEventListener("keydown", (e) => {
+      if (!s.rec) return;
+      const bare = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+      if (e.key === "Tab" && bare) { stop(); return; } // never trap keyboard focus
+      e.preventDefault();
+      if (e.key === "Escape") { stop(); return; }
+      if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
+      let key = NAMED[e.code];
+      if (!key && /^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
+      if (!key && /^Digit[0-9]$/.test(e.code)) key = e.code.slice(5);
+      if (!key && /^F([1-9]|1\d|2[0-4])$/.test(e.code)) key = e.code;
+      if (!key) return;
+      const mods = [];
+      if (e.ctrlKey) mods.push("Control");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      if (e.metaKey) mods.push("Super");
+      s.rec = false;
+      settle(mods.concat(key).join("+"));
+    });
+    $(resetId).onclick = () => settle(defaults[k]);
+  }
+  bindCapture("shortcut", "shortcut-reset");
+  bindCapture("speakShortcut", "speak-reset");
+  bindCapture("translateShortcut", "translate-reset");
+  bindCapture("voiceShortcut", "voice-reset");
+  bindCapture("agentShortcut", "agent-reset");
+  bindCapture("chatShortcut", "chat-reset");
+
+  // API key
+  async function saveKey() {
+    const r = await window.orbit.setKey(provider, $("key").value);
+    if (r.ok) { hasKey[provider] = true; $("key").value = ""; refreshKeyState(); say("Key saved", true); } else say(r.error, false);
+  }
+  $("setkey").onclick = saveKey;
+  $("key").onkeydown = (e) => { if (e.key === "Enter") saveKey(); };
+
+  $("clearkey").onclick = async () => {
+    await window.orbit.clearKey(provider);
+    hasKey[provider] = false;
+    refreshKeyState();
+    say("Key removed", true);
+  };
+
+  $("test").onclick = async () => {
+    $("test").disabled = true;
+    say("Testing…", true);
+    const r = await window.orbit.testConnection(provider, $("model").value);
+    refreshKeyState();
+    r.ok ? say("Connection works", true) : say(r.error, false);
+  };
+
+
+  // ---- Orbit Find ------------------------------------------------------------------------------
+  const fnd = { s: null, rec: false };
+  const fset = async (patch) => {
+    const r = await window.orbit.findSet(patch);
+    if (!r.ok) say(r.error, false);
+    await findRefresh();
+    return r;
+  };
+  function findKeys() {
+    const el = $("fnd-key");
+    el.textContent = "";
+    if (fnd.rec) { el.classList.add("recording"); el.textContent = "Press keys…"; return; }
+    el.classList.remove("recording");
+    const accel = (fnd.s && fnd.s.config.shortcut) || "";
+    accel.split("+").filter(Boolean).forEach((k) => { const kb = document.createElement("kbd"); kb.textContent = k === "Control" ? "Ctrl" : k; el.appendChild(kb); });
+  }
+  function renderFind(s) {
+    if (!s || !s.config) return;
+    fnd.s = s;
+    const c = s.config;
+    $("fnd-on").checked = !!c.enabled;
+    $("fnd-speak").checked = !!c.speakResults;
+    $("fnd-llm").checked = !!c.llmFallback;
+    findKeys();
+    for (const id of ["fnd-open", "fnd-speak", "fnd-llm"]) $(id).disabled = !c.enabled;
+  }
+  async function findRefresh() { renderFind(await window.orbit.findStatus()); }
+  $("fnd-on").onchange = () => fset({ enabled: $("fnd-on").checked });
+  $("fnd-speak").onchange = () => fset({ speakResults: $("fnd-speak").checked });
+  $("fnd-llm").onchange = () => fset({ llmFallback: $("fnd-llm").checked });
+  $("fnd-open").onclick = () => window.orbit.findOpenWindow();
+  $("fnd-key-reset").onclick = () => fset({ shortcut: "Control+Alt+Q" });
+  $("fnd-key").addEventListener("click", () => { fnd.rec = !fnd.rec; findKeys(); });
+  $("fnd-key").addEventListener("blur", () => { fnd.rec = false; findKeys(); });
+  $("fnd-key").addEventListener("keydown", (e) => {
+    if (!fnd.rec) return;
+    const bare = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+    if (e.key === "Tab" && bare) { fnd.rec = false; findKeys(); return; }
+    e.preventDefault();
+    if (e.key === "Escape") { fnd.rec = false; findKeys(); return; }
+    if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
+    let key = NAMED[e.code];
+    if (!key && /^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
+    if (!key && /^Digit[0-9]$/.test(e.code)) key = e.code.slice(5);
+    if (!key && /^F([1-9]|1\d|2[0-4])$/.test(e.code)) key = e.code;
+    if (!key) return;
+    const mods = [];
+    if (e.ctrlKey) mods.push("Control");
+    if (e.altKey) mods.push("Alt");
+    if (e.shiftKey) mods.push("Shift");
+    if (e.metaKey) mods.push("Super");
+    fnd.rec = false;
+    fset({ shortcut: mods.concat(key).join("+") });
+  });
+  window.orbit.onFindStatus(renderFind);
+  findRefresh();
+
+  // ---- Orbit Bar -------------------------------------------------------------------------------
+  const BAR_MODULES = [
+    ["start", "Start button", "Opens the Windows Start menu"],
+    ["apps", "Apps", "Open windows and pinned apps. Click to switch or minimize, middle click to close"],
+    ["find", "Find files", ""],
+    ["chat", "Chat button", ""],
+    ["media", "Media controls", "Shows while something is playing"],
+    ["timer", "Timer", "A countdown with a progress line along the bar"],
+    ["cpu", "Processor load", ""],
+    ["ram", "Memory load", ""],
+    ["volume", "Volume", "Scroll to change, click to mute"],
+    ["wifi", "Wi-Fi", "Opens the Wi-Fi and Bluetooth panel: switch them on and off, join a network"],
+    ["bluetooth", "Bluetooth", "Opens the same panel"],
+    ["battery", "Battery", "Only on a PC with a battery"],
+    ["clipboard", "Clipboard button", "Needs Clipboard history above"],
+    ["toggles", "Quick settings", "Dark mode, mute, do not disturb, screenshot, screen text"],
+    ["clock", "Clock", ""],
+    ["settings", "Settings button", ""],
+  ];
+  const barBox = $("bar-mods");
+  BAR_MODULES.forEach(([id, label, hint]) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<label class="name" for="bar-m-' + id + '">' + label + (hint ? "<small>" + hint + "</small>" : "") + '</label><div class="ctl"><input id="bar-m-' + id + '" data-module="' + id + '" class="switch" type="checkbox" role="switch" /></div>';
+    barBox.appendChild(row);
+  });
+  const bar = { c: null };
+  const barSet = async (patch) => {
+    const r = await window.orbit.barSet(patch);
+    if (!r.ok) say(r.error, false);
+    renderBar(await window.orbit.barStatus());
+  };
+  function renderBar(c) {
+    if (!c) return;
+    bar.c = c;
+    $("bar-on").checked = !!c.enabled;
+    $("bar-welcome").hidden = !!c.welcomed;
+    $("bar-ind").checked = c.indicator !== false;
+    $("bar-clip").checked = !!c.clipboardHistory;
+    $("bar-notif").checked = !!c.systemNotifications;
+    $("bar-hidetoast").checked = c.hideToasts !== false;
+    $("bar-hidetoast").disabled = !c.systemNotifications;
+    $("bar-pill-ev").checked = !!c.pillEvents;
+    $("bar-pill-dl").checked = !!c.pillDownloads;
+    if (document.activeElement !== $("bar-cal")) $("bar-cal").value = c.pillCalendar || "";
+    $("bar-cal").disabled = !c.pillEvents;
+    $("bar-key").textContent = (c.shortcut || "").replace("Control", "Ctrl");
+    $("bar-hidetb").checked = c.hideTaskbar !== false;
+    $("bar-winkey").checked = c.winKey !== false;
+    $("bar-volkeys").checked = c.volumeKeys !== false;
+    document.querySelectorAll("#bar-theme button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.theme === c.theme)));
+    document.querySelectorAll("#bar-motion button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.motion === (c.motion || "auto"))));
+    const fluidOn = c.island === "fluid";
+    document.querySelectorAll("#bar-island button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.island === (fluidOn ? "fluid" : "classic"))));
+    $("bar-hover").checked = !!c.openOnHover;
+    $("bar-hover").disabled = !fluidOn;
+    // The fold speed that is nearest to what is saved.
+    const foldNow = Number(c.foldMs) || 1500;
+    const foldBest = [600, 1500, 4000].reduce((a, b) => (Math.abs(b - foldNow) < Math.abs(a - foldNow) ? b : a));
+    document.querySelectorAll("#bar-fold button").forEach((b) => { b.setAttribute("aria-checked", String(Number(b.dataset.fold) === foldBest)); b.disabled = !fluidOn; });
+    document.querySelectorAll("#bar-mode button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.bmode === c.mode)));
+    document.querySelectorAll("#bar-screens button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.screens === (c.screens || "main"))));
+    document.querySelectorAll("[data-module]").forEach((el) => { el.checked = (c.modules || []).includes(el.dataset.module); });
+    const pins = $("bar-pins");
+    pins.innerHTML = "";
+    if (!(c.pinned || []).length) {
+      pins.innerHTML = '<div class="row"><span class="name" style="max-width:none">No pinned apps<small>Pin an app from the bar and it stays there even when it is closed</small></span></div>';
+    }
+    (c.pinned || []).forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.setAttribute("data-notr", ""); // an app name and its path, never interface text
+      name.textContent = p.name;
+      const small = document.createElement("small");
+      small.textContent = p.path;
+      name.appendChild(small);
+      const ctl = document.createElement("div");
+      ctl.className = "ctl";
+      const rm = document.createElement("button");
+      rm.className = "pill";
+      rm.type = "button";
+      rm.textContent = "Remove";
+      rm.onclick = () => barSet({ pinned: (bar.c.pinned || []).filter((_, k) => k !== i) });
+      ctl.appendChild(rm);
+      row.append(name, ctl);
+      pins.appendChild(row);
+    });
+  }
+  const wel = { theme: "black", mode: "hidden" };
+  const wSeg = (id, key, attr) => document.querySelectorAll("#" + id + " button").forEach((b) => {
+    b.onclick = () => { wel[key] = b.dataset[attr]; document.querySelectorAll("#" + id + " button").forEach((x) => x.setAttribute("aria-checked", String(x === b))); };
+  });
+  wSeg("w-theme", "theme", "theme"); wSeg("w-mode", "mode", "bmode");
+  $("w-skip").onclick = () => barSet({ welcomed: true });
+  $("w-go").onclick = () => barSet({ welcomed: true, enabled: true, theme: wel.theme, mode: wel.mode });
+  $("bar-on").onchange = () => barSet({ enabled: $("bar-on").checked });
+  const CHECKS = {
+    notifications: [__t("Notification permission"), {
+      allowed: () => __t("Windows lets Orbit read notifications."),
+      denied: () => __t("Windows blocks notifications for Orbit. Open Windows Settings, Privacy, Notifications and allow it."),
+      undecided: () => __t("Not decided yet. Turn on Show Windows notifications above and Windows asks once."),
+      unavailable: () => __t("Windows does not let this app read notifications."),
+    }],
+    media: [__t("Media session"), {
+      found: (d) => __t("Found a player: {title}", { title: d }),
+      idle: () => __t("Windows answers. Nothing is playing now: play a song and check again to see it found."),
+      unreachable: () => __t("Windows media controls did not answer."),
+    }],
+    fullscreen: [__t("Full screen detection"), {
+      front: () => __t("A full screen app is in front now, and Orbit sees it."),
+      none: () => __t("The detector runs. No full screen app is in front now: put a video in full screen and check again."),
+    }],
+    taskbar: [__t("Taskbar restore round trip"), {
+      ok: () => __t("Windows took the taskbar change and the restore."),
+      refused: () => __t("Windows did not take the taskbar change. If the taskbar looks wrong, use Restore the taskbar above."),
+    }],
+    shortcut: [__t("Shortcut registered"), {
+      registered: (d) => __t("{keys} is registered.", { keys: d }),
+      free: (d) => __t("{keys} is free to use. It is registered while the bar is on.", { keys: d }),
+      taken: (d) => __t("Another app already uses {keys}. Close that app and check again.", { keys: d }),
+    }],
+  };
+  $("bar-check").onclick = async () => {
+    const btn = $("bar-check"), box = $("bar-checks");
+    btn.disabled = true;
+    btn.textContent = __t("Checking…");
+    try {
+      const r = await window.orbit.barSelfTest();
+      box.innerHTML = "";
+      (r.checks || []).forEach((c) => {
+        const [label, texts] = CHECKS[c.id] || [c.id, {}];
+        const row = document.createElement("div");
+        row.className = "row";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.append(label);
+        const small = document.createElement("small");
+        small.setAttribute("data-notr", ""); // already translated, and may hold a track title
+        small.textContent = texts[c.code] ? texts[c.code](c.data) : c.code;
+        name.appendChild(small);
+        const ctl = document.createElement("div");
+        ctl.className = "ctl";
+        const st = document.createElement("span");
+        st.className = "state " + (c.ok ? "ok" : "bad");
+        st.textContent = c.ok ? __t("OK") : __t("Not allowed");
+        ctl.appendChild(st);
+        row.append(name, ctl);
+        box.appendChild(row);
+      });
+    } catch (e) {
+      say("The check could not run", false);
+    }
+    btn.disabled = false;
+    btn.textContent = __t("Check my PC");
+  };
+  $("bar-safe").onclick = async () => {
+    await window.orbit.barRestore();
+    say("Orbit Bar is off and the Windows taskbar is back", true);
+    renderBar(await window.orbit.barStatus());
+  };
+  $("bar-ind").onchange = () => barSet({ indicator: $("bar-ind").checked });
+  $("bar-clip").onchange = () => barSet({ clipboardHistory: $("bar-clip").checked });
+  $("bar-notif").onchange = () => barSet({ systemNotifications: $("bar-notif").checked });
+  $("bar-hidetoast").onchange = () => barSet({ hideToasts: $("bar-hidetoast").checked });
+  $("bar-pill-ev").onchange = () => barSet({ pillEvents: $("bar-pill-ev").checked });
+  $("bar-pill-dl").onchange = () => barSet({ pillDownloads: $("bar-pill-dl").checked });
+  $("bar-cal").onchange = () => barSet({ pillCalendar: $("bar-cal").value.trim() });
+  $("bar-hidetb").onchange = () => barSet({ hideTaskbar: $("bar-hidetb").checked });
+  $("bar-winkey").onchange = () => barSet({ winKey: $("bar-winkey").checked });
+  $("bar-volkeys").onchange = () => barSet({ volumeKeys: $("bar-volkeys").checked });
+  document.querySelectorAll("#bar-theme button").forEach((b) => { b.onclick = () => barSet({ theme: b.dataset.theme }); });
+  document.querySelectorAll("#bar-motion button").forEach((b) => { b.onclick = () => barSet({ motion: b.dataset.motion }); });
+  document.querySelectorAll("#bar-island button").forEach((b) => { b.onclick = () => barSet({ island: b.dataset.island }); });
+  $("bar-hover").onchange = () => barSet({ openOnHover: $("bar-hover").checked });
+  document.querySelectorAll("#bar-fold button").forEach((b) => { b.onclick = () => barSet({ foldMs: Number(b.dataset.fold) }); });
+  document.querySelectorAll("#bar-mode button").forEach((b) => { b.onclick = () => barSet({ mode: b.dataset.bmode, enabled: true }); });
+  document.querySelectorAll("#bar-screens button").forEach((b) => { b.onclick = () => barSet({ screens: b.dataset.screens }); });
+  document.querySelectorAll("[data-module]").forEach((el) => {
+    el.onchange = () => barSet({ modules: BAR_MODULES.map((m) => m[0]).filter((m) => document.querySelector('[data-module="' + m + '"]').checked) });
+  });
+  window.orbit.onBarConfig(renderBar);
+  window.orbit.barStatus().then(renderBar);
+
+  load();
+</script>
+</body>
+</html>

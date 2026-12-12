@@ -1,0 +1,32 @@
+//! Windows layer: clipboard, key sending, UI Automation and selection capture.
+//! Replaces Orbit's persistent PowerShell key helper with direct calls.
+pub mod autostart;
+pub mod capture;
+pub mod clipboard;
+pub mod dialog;
+pub mod fileid;
+pub mod input;
+pub mod instance;
+pub mod kbhook;
+pub mod keys;
+pub mod media;
+pub mod net;
+pub mod notify;
+pub mod ocr;
+pub mod paths;
+pub mod pdfpage;
+pub mod popup;
+pub mod screen;
+pub mod secrets;
+pub mod shell;
+pub mod shots;
+pub mod startapps;
+pub mod sysbar;
+pub mod sysstats;
+pub mod theme;
+pub mod thumbs;
+pub mod time;
+pub mod topbar;
+pub mod uia;
+pub mod video;
+pub mod wins;

@@ -1,0 +1,15 @@
+[package]
+name = "orbit-agent"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+orbit-core = { path = "../orbit-core" }
+orbit-providers = { path = "../orbit-providers" }
+async-trait = "0.1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio-util = "0.7"
