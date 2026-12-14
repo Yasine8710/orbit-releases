@@ -1366,6 +1366,33 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("--probe") {
         return probe(args.get(2).map(String::as_str).unwrap_or("Bonjour"));
     }
+    let crash_log = store::Store::new().dir.join("crash.log");
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let at = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_default();
+        let msg = info
+            .payload()
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("");
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let _ = std::fs::create_dir_all(crash_log.parent().unwrap_or(&crash_log));
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&crash_log)
+        {
+            use std::io::Write;
+            let _ = f.write_all(orbit_core::crash::crash_line(secs, &at, msg).as_bytes());
+        }
+        default_hook(info);
+    }));
     if !orbit_win::instance::claim() {
         return; // a second launch opens Settings in the running instance once Settings exists
     }

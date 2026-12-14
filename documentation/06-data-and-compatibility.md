@@ -41,4 +41,4 @@ Either way, the Rust build writes its own format: per-user DPAPI with fixed entr
 
 ## 6.5 Data the Rust build adds
 
-None. No new files, no telemetry, no crash upload. A local panic log may be written under the data folder; it follows the same rule as Orbit's logs: never user text, never keys.
+One file: `crash.log`. No telemetry, no crash upload. A panic writes one line (time, code location, message) to `crash.log` in the data folder; it follows the same rule as Orbit's logs: never user text, never keys.
