@@ -1020,7 +1020,8 @@ impl App {
         };
         let steps = orbit_core::tutorial::build_steps(&keys, self.ui_lang);
         let (area, s) = screen::primary();
-        let (w, h) = (area.w / s, area.h / s); // DIP
+        let s = s * screen::text_scale(); // the page's CSS pixels grow with Windows text size
+        let (w, h) = (area.w / s, area.h / s); // CSS px
                                                // Where the tray icon is, so the tour can point at it; a corner guess when it is not on this display.
         let tray = self
             .tray

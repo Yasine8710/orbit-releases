@@ -2,7 +2,7 @@
 use crate::overlay::Win;
 use crate::Ev;
 use serde_json::Value;
-use tao::dpi::{LogicalSize, PhysicalPosition};
+use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::WindowExtWindows;
 use tao::window::{Window, WindowBuilder, WindowId};
@@ -58,6 +58,11 @@ impl SettingsWin {
         // Centre on the monitor under the pointer.
         let (cx, cy) = orbit_win::screen::cursor();
         let m = orbit_win::screen::monitor_at(cx, cy);
+        // Grow with Windows text size like the page does, but never past the screen.
+        window.set_inner_size(PhysicalSize::new(
+            (W * m.scale).min(m.work.w * 0.95).round() as u32,
+            (H * m.scale).min(m.work.h * 0.95).round() as u32,
+        ));
         let size = window.outer_size();
         window.set_outer_position(PhysicalPosition::new(
             (m.work.x + (m.work.w - size.width as f64) / 2.0) as i32,
