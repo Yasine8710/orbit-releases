@@ -1,5 +1,5 @@
 """Windows baseline for the Linux version (#24): pictures of every window and the numbers Linux must match.
-usage: py -3 scripts/parity/baseline_win.py <path to orbit.exe> <output folder> [numbers|pictures|no-selection]
+usage: py -3 scripts/parity/baseline_win.py <path to orbit.exe> <output folder> [numbers|pictures|no-selection|extra]
 Runs Orbit with a scratch data folder and a local mock OpenAI-compatible server; the user's settings and keys are not read.
 Any other Orbit must be closed first (single instance, and it owns the shortcuts). Drives the app with real key presses.
 Logs timings and sizes only, never text."""
@@ -207,6 +207,30 @@ def no_selection(exe, out):
             finally: stop(p)
 
 
+def region_and_text_scale(exe, out):
+    """The Screenshot region picker, and the main windows at 150% Windows text size (restored afterwards)."""
+    p, env, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en"))
+    try:
+        focus_target(); key("ctrl", "alt", "space"); wait(lambda: windows(p.pid)); time.sleep(0.6)
+        key_raw(0x39); time.sleep(1.2)  # 9 = Screenshot
+        ImageGrab.grab(all_screens=True).save(out / "light-en" / "region-picker.png"); key_raw(0x1B); time.sleep(0.5)
+    finally: stop(p)
+    import winreg
+    k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility", 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
+    try: old = winreg.QueryValueEx(k, "TextScaleFactor")[0]
+    except OSError: old = None
+    try:
+        winreg.SetValueEx(k, "TextScaleFactor", 0, winreg.REG_DWORD, 150)  # read by a freshly started WebView2
+        for style in ("ring", "list"):
+            p, env, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en", style))
+            try: shoot(exe, p, env, out / "light-en-text150", style)
+            finally: stop(p)
+    finally:
+        if old is None: winreg.DeleteValue(k, "TextScaleFactor")
+        else: winreg.SetValueEx(k, "TextScaleFactor", 0, winreg.REG_DWORD, old)
+        winreg.CloseKey(k)
+
+
 def numbers(exe, out):
     p, _, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en"))
     try: time.sleep(10); idle = private_mb(p.pid)  # launch() already waited 3 s: 13 s untouched
@@ -262,6 +286,7 @@ def main():
                 for lang in ("en", "ar"):
                     pictures(exe, out, theme, lang)
         if only in ("", "no-selection"): no_selection(exe, out)
+        if only in ("", "extra"): region_and_text_scale(exe, out)
     finally:
         tgt.kill(); srv.shutdown()
 

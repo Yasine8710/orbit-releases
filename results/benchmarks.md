@@ -41,5 +41,7 @@ at start, which adds renderer processes (8 against 6); the cause of the rest was
 measured with this script, so the comparison holds either way.
 
 Reference pictures: `results/linux-parity/windows/<theme>-<language>/` for light and dark, English and Arabic: ring, stack, card,
-no-selection ring, paste box, chat, the six Settings tabs, and the first-run tour (light, English). Each picture is the window
+no-selection ring, paste box, chat, the six Settings tabs; in light English also the first-run tour and the Screenshot region picker;
+`light-en-text150/` repeats ring, stack, card, chat and Settings at 150% Windows text size. The voice chip and the agent's plan and
+visuals need a real Gemini key and microphone: their Windows pictures are taken with #33 and #38. Each picture is the window
 rectangle over a fixed striped backdrop, so the glass looks the same in every run.
