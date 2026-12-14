@@ -133,6 +133,7 @@ impl App {
 
     fn agent_place(&mut self) {
         let (area, s) = screen::primary();
+        let s = s * screen::text_scale(); // the chip's page grows with Windows text size
         let (w, h) = ((W * s).round(), (H * s).round());
         if let Some(c) = self.agent.chip.as_ref() {
             c.set_bounds(
