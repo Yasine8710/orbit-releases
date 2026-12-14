@@ -63,6 +63,7 @@ impl ChatWin {
             })
             .with_navigation_handler(crate::overlay::allow_navigation) // a window never leaves its own page
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_permission_handler(crate::overlay::deny_permission)
             .with_devtools(cfg!(debug_assertions))
             .with_html(HTML)
             .build(&window)
