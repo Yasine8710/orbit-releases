@@ -12,7 +12,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 | F-02 | Global ring shortcut | `Ctrl+Alt+Space` default. Rebindable. Registered on start, released on quit | done |
 | F-03 | Selection capture | Windows UI Automation first, simulated `Ctrl+C` fallback. Clipboard restored byte for byte. Warm capture around 30 ms | done |
 | F-04 | Ring menu | 8 actions then Screenshot and Screen text (10 entries). Opens at the pointer and follows it. Non-activating. Keys 1-9, arrows, Enter, Esc | done |
-| F-05 | Stack menu | Vertical list beside the pointer, chosen in Settings, General | wip |
+| F-05 | Stack menu | Vertical list beside the pointer, chosen in Settings, General | done |
 | F-06 | Action ordering | Actions ordered by what was selected: word, sentence, paragraph, code, URL (selection-kind rules) | done |
 | F-07 | Result card | Streams for every provider. Fixed size, Show full answer and Show less, Follow up and Copy buttons with shortcuts printed on them | done |
 | F-08 | Popup follow and auto-close | Follows the pointer until text exceeds the box. Auto-close after N seconds (default 10, 0 = never, max 120) | done |
@@ -166,7 +166,7 @@ Screen text on a real display (F-61: the OCR call was proven in Phase 0 and the 
 (F-70 to F-75: loop, guards and parsing are covered by 26 tests; the real mouse and keyboard were not let loose), and the
 updater against a real release (F-86).
 
-- F-05 wip: the Stack page loads like the ring but has not been exercised.
+- F-05: live-checked in Stack with the mouse wheel change (#8) and at 150 and 200% Windows text size (#9).
 - F-87: navigation and new windows are refused. Every permission request is denied, except the microphone on the hidden recorder
   page, which is granted without a prompt (live-checked: recording works in the app; with the same handler a test page gets the microphone and is refused the camera).
 - F-83: five languages with Arabic right to left, tables generated from Orbit's `i18n.ts`.
