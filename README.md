@@ -1,137 +1,203 @@
-<div align="center">
+<p align="center">
+  <a href="../../releases/latest"><img src="media/readme/hero.svg" width="100%" alt="Orbit: an AI helper that lives at your cursor. Select text, press Ctrl+Alt+Space, pick an action from the ring."></a>
+</p>
 
-<img src="media/icon.png" width="96" alt="Orbit app icon">
+<p align="center">
+  <a href="../../releases/latest"><img src="media/readme/download-button.svg" width="380" alt="Download Orbit for Windows"></a>
+</p>
 
-# Orbit
+<p align="center">
+  Download <b>Orbit-RS-Setup</b> from the latest release, open it, done.<br>
+  <sub>No account. No tracking. Bring your own AI, or run one offline.</sub>
+</p>
 
-**An AI helper that lives at your cursor.**<br>
-Select text in any Windows app, press one shortcut, and pick what to do with it. The answer appears right next to your pointer. Free, no account, no tracking.
+<p align="center">
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit/total?label=downloads&color=3B7BFF&style=flat-square" alt="Total downloads, all versions"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Yasine8710/orbit?label=version&color=1F44D6&style=flat-square" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0C1430?style=flat-square" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/price-free-0C1430?style=flat-square" alt="Free">
+  <img src="https://img.shields.io/badge/license-MIT-0C1430?style=flat-square" alt="MIT license">
+</p>
 
-<a href="https://orbit-sandy-two-36.vercel.app"><img src="media/website-button.svg" width="380" alt="Open the Orbit website"></a>
+<p align="center">
+  <a href="#-what-is-orbit">What is it</a> ·
+  <a href="media/orbit-explainer.mp4">2-min video</a> ·
+  <a href="#-what-it-can-do">Features</a> ·
+  <a href="#-your-ai-your-choice">AI providers</a> ·
+  <a href="#-shortcuts">Shortcuts</a> ·
+  <a href="#-install">Install</a> ·
+  <a href="#-privacy">Privacy</a> ·
+  <a href="#-questions">FAQ</a> ·
+  <a href="https://orbit-sandy-two-36.vercel.app">Website</a>
+</p>
 
-<img src="https://img.shields.io/badge/Windows-10%20%2F%2011-blue" alt="Windows 10 and 11">
-<img src="https://img.shields.io/badge/price-free-brightgreen" alt="Free">
-<img src="https://img.shields.io/badge/account-none-lightgrey" alt="No account">
-<a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit/total?label=downloads&color=2457D6" alt="Total downloads, all versions"></a>
+<p align="center">
+  <a href="media/orbit-explainer.mp4"><img src="media/orbit-demo.gif" width="760" alt="Orbit in action: select text, open the ring, get the answer, fix in place, chat, voice, screen text"></a>
+</p>
 
-<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-2457D6?style=for-the-badge" alt="Download Orbit for Windows"></a>
+<p align="center"><a href="media/orbit-explainer.mp4"><b>▶ Watch the 2-minute tour</b></a>: every feature, narrated.</p>
 
-[Demo](#see-it-in-action) · [Screenshots](#screenshots) · [Download](#download) · [Get started](#get-started-in-2-minutes) · [Shortcuts](#shortcuts) · [Features](#what-you-can-do-with-it) · [Privacy](#privacy) · [Help](#help-and-feedback)
+---
 
-<a href="media/orbit-explainer.mp4"><img src="media/orbit-demo.gif" width="720" alt="Orbit in action: select text, open the ring, get the answer, fix in place, chat, voice, screen text"></a>
+## 💡 What is Orbit?
 
-</div>
+You're reading an email in French. A stack trace you don't get. A sentence you wrote that sounds off. Normally you copy it, open a browser tab, paste it into a chatbot, wait, copy the answer, switch back.
 
-Select text in a browser, a PDF, a chat or an editor, press **Ctrl+Alt+Space**, and a ring of actions opens at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small box beside it, where you can copy it, paste it over your selection, or ask a follow-up.
+**Orbit skips all of that.** Select the text where it already is, press **Ctrl+Alt+Space**, and a ring of actions opens right at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small card beside it. Copy it, put it in place of your selection, or ask a follow-up. You never leave the app you were in.
 
-Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI), run a local Ollama model, or connect any OpenAI-compatible server (LM Studio, llama.cpp, vLLM, OpenRouter).
+<p align="center">
+  <img src="media/readme/steps.svg" width="100%" alt="Three steps: select text, press Ctrl+Alt+Space, pick an action.">
+</p>
 
-**Now built in Rust.** Orbit 1.0 is a full rewrite: one small native exe with its windows drawn by the WebView2 already in Windows, no bundled Chromium or Node. The installer went from 122 MB to 4.6 MB, with the same features, shortcuts and settings.
+> [!TIP]
+> **Now built in Rust.** Orbit 1.0 is a full rewrite: one small native exe whose windows are drawn by the WebView2 already in Windows. No bundled Chromium, no Node. The installer went from **122 MB to 4.6 MB**, with the same features, shortcuts and settings.
 
-## See it in action
-
-<div align="center">
-
-<a href="media/orbit-explainer.mp4"><img src="media/orbit-explainer-poster.jpg" width="720" alt="Orbit explainer video poster"></a>
-
-**[Watch the 2-minute tour](media/orbit-explainer.mp4)**: every feature, narrated.
-
-</div>
-
-## Screenshots
+## ✨ What it can do
 
 <table>
-<tr><td width="50%" valign="top"><img src="media/screenshots/step-ring.webp" width="420" alt="Ctrl+Alt+Space opens the ring at the pointer"><br><sub>Ctrl+Alt+Space opens the ring at your pointer</sub></td><td width="50%" valign="top"><img src="media/screenshots/step-answer.webp" width="420" alt="The answer streams in beside the pointer"><br><sub>The answer streams in beside the pointer</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/fix-before.webp" width="420" alt="Fix suggests the corrected sentence"><br><sub>Fix suggests the corrected sentence, Ctrl+Alt+V puts it in place</sub></td><td width="50%" valign="top"><img src="media/screenshots/followup.webp" width="420" alt="Follow up on the answer"><br><sub>Ctrl+Alt+F: a follow-up on the answer</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/translate-arabic.webp" width="420" alt="Translate into 111 languages, right to left included"><br><sub>111 languages, right to left included</sub></td><td width="50%" valign="top"><img src="media/screenshots/chat.webp" width="420" alt="The chat window"><br><sub>The chat window (Alt+Q)</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/voice-chip.webp" width="420" alt="Voice commands: Listening while the shortcut is held"><br><sub>Voice commands, only while you hold the keys</sub></td><td width="50%" valign="top"><img src="media/screenshots/ocr-drag.webp" width="420" alt="Screen text: drag over any text on screen"><br><sub>Screen text: drag over any text on screen</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/screen-text-ring.webp" width="420" alt="The ring with all 10 entries"><br><sub>The ring with all 10 entries</sub></td><td width="50%" valign="top"><img src="media/screenshots/computer-control-plan.webp" width="420" alt="Computer control, experimental: the plan to approve"><br><sub>Computer control (experimental): approve the plan with Enter</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/settings-ai.webp" width="420" alt="AI provider settings"><br><sub>Your AI, your key: Anthropic, Gemini, OpenAI, Ollama, or any OpenAI-compatible server such as OpenRouter</sub></td><td width="50%" valign="top"><img src="media/screenshots/settings-general.webp" width="420" alt="General settings"><br><sub>General settings</sub></td></tr>
+  <tr>
+    <td width="50%" valign="top"><img src="media/screenshots/step-ring.webp" alt="The ring of actions opens at the pointer"></td>
+    <td width="50%" valign="top"><img src="media/screenshots/step-answer.webp" alt="The answer streams in beside the pointer"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>A ring at your pointer</b><br>Eight built-in actions: Translate, Explain, Examples, Synonyms, Rewrite, Summarize, Fix, Simplify. The best ones come first, depending on whether you picked a word, a sentence, code or a link. Pick with <code>1</code>–<code>9</code>, the arrows, or the mouse wheel.</td>
+    <td valign="top"><b>Answers right where you look</b><br>The reply streams into a card next to your pointer. Copy it with <code>Ctrl+Alt+C</code>, or ask a follow-up with <code>Ctrl+Alt+F</code>.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="media/screenshots/fix-before.webp" alt="Fix suggests the corrected sentence"></td>
+    <td width="50%" valign="top"><img src="media/screenshots/translate-arabic.webp" alt="Translate into 111 languages, right to left included"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Fix it in place</b><br>Fix a typo-filled sentence, then press <code>Ctrl+Alt+V</code> to swap it in for your selection. Orbit only replaces text when you press it.</td>
+    <td valign="top"><b>111 languages</b><br>Translate anything, right to left included. <code>Ctrl+Alt+T</code> translates into your language and reads it aloud.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="media/screenshots/chat.webp" alt="The chat window"></td>
+    <td width="50%" valign="top"><img src="media/screenshots/ocr-drag.webp" alt="Screen text: drag over any text on screen"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>A chat when you need more</b><br><code>Alt+Q</code> opens a full chat with the provider you already set. It keeps nothing on disk.</td>
+    <td valign="top"><b>Text you can't select</b><br><i>Screen text</i> reads any area you drag over, with the OCR built into Windows, then opens the ring on it. <i>Screenshot</i> copies the area to the clipboard.</td>
+  </tr>
 </table>
 
-## Download
+**Also inside:**
 
-Get the latest installer from the [**Releases** page](../../releases/latest). Download `Orbit-RS-Setup-<version>.exe` and run it (`/S` installs silently).
+- 🛠️ **Your own actions.** Rename, edit or delete any default, and add up to 4 of your own in plain words, like *"Reply politely and keep it under 50 words"*. Each action can use its own provider and model.
+- 🎙️ **Voice (optional).** Hold `Ctrl+Alt+M` and say what you need. Answers can be read aloud with Gemini, OpenAI or the offline Windows voices.
+- 🖱️ **Computer control (experimental, off by default).** Hold `Ctrl+Alt+A`, say *"open Notepad and type hello"*, approve the plan, and Orbit drives your mouse and keyboard. `Esc` stops it at any time.
+- 🎯 **Two menu looks.** **Ring** around your pointer, or **Stack**, a list beside it.
+- 🌗 **Light and dark themes** that follow Windows. Menus in English, French, Spanish, German and Arabic.
+- 🕓 **History (optional, off by default).** Keeps recent results on your PC for 7 days, then deletes them.
 
-- **Needs:** Windows 10 or 11, 64-bit.
-- **SmartScreen:** the installer is not code-signed yet, so Windows may warn you. Choose *More info*, then *Run anyway*.
-- **Updating:** Orbit tells you when a newer version is out and downloads it in the background, then asks whether to restart now or later. Later installs when you quit Orbit. Turn off *Check for updates* in Settings to stop all update traffic.
-- **Coming from Orbit 0.0.18?** That older build does not offer this update. Uninstall it in *Apps & features*, then install the new one; both use the same shortcuts.
-- **Uninstalling:** use *Apps & features* in Windows. Your settings are kept in case you reinstall.
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
+<table>
+<tr><td width="50%" valign="top"><img src="media/screenshots/followup.webp" alt="Follow up on the answer"><br><sub><code>Ctrl+Alt+F</code>: a follow-up on the answer</sub></td><td width="50%" valign="top"><img src="media/screenshots/voice-chip.webp" alt="Voice commands: Listening while the shortcut is held"><br><sub>Voice commands, only while you hold the keys</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="media/screenshots/screen-text-ring.webp" alt="The ring with all 10 entries"><br><sub>The ring with all 10 entries</sub></td><td width="50%" valign="top"><img src="media/screenshots/computer-control-plan.webp" alt="Computer control, experimental: the plan to approve"><br><sub>Computer control (experimental): approve the plan with Enter</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="media/screenshots/settings-ai.webp" alt="AI provider settings"><br><sub>AI provider settings</sub></td><td width="50%" valign="top"><img src="media/screenshots/settings-general.webp" alt="General settings"><br><sub>General settings</sub></td></tr>
+</table>
+</details>
 
-## Get started in 2 minutes
+## 🧠 Your AI, your choice
 
-1. **Run Orbit.** It lives in the system tray (bottom right of the taskbar). The first launch shows a short guided tour; replay it any time from the tray menu or Settings, About.
-2. **Add an AI key.** Open Settings from the tray icon, go to **AI provider**, pick a provider and paste your API key. Press **Test connection** to check it.
-   - Supported: Anthropic, Google Gemini, OpenAI.
-   - Prefer to stay offline? Choose **Ollama** and a local model, no key needed.
-   - Using LM Studio, llama.cpp, vLLM or OpenRouter? Choose **Custom**, enter the server address (for example `http://localhost:1234/v1`, or `https://openrouter.ai/api/v1` with your OpenRouter key), press **Load models** and pick one.
-3. **Select some text** in any app.
-4. **Press `Ctrl+Alt+Space`.** A menu of actions opens at your pointer.
-5. **Pick an action** with the number keys, or the arrow keys and Enter. `Esc` closes the menu.
-6. **Read the answer** in the box beside your pointer. Ask a follow-up, copy it, or replace your selection with it.
+Orbit is free. It talks to the AI you pick, with your own key, or to a model on your own PC.
 
-## Shortcuts
+| Provider | What you need | Leaves your PC? |
+|---|---|---|
+| **Anthropic**, **Google Gemini**, **OpenAI** | Your API key | Yes, to that provider only |
+| **Ollama** | A local model, no key | No |
+| **Custom** (LM Studio, llama.cpp, vLLM, OpenRouter, any OpenAI-compatible server) | The server address, key optional | Only to the address you entered |
 
-| Shortcut | What it does |
-|----------|--------------|
-| `Ctrl+Alt+Space` | Open the action menu for the selected text |
-| `1` to `9`, arrows, `Enter` | Pick an action in the menu |
-| Mouse wheel, then click | Choose an action in the menu, then run it |
-| `Ctrl+Alt+F` | Follow up on the answer |
-| `Ctrl+Alt+C` | Copy the answer |
-| `Ctrl+Alt+V` | Replace your selected text with the answer (only when you press it) |
-| `Ctrl+Alt+D` or `Esc` | Close the answer box |
-| `Ctrl+Alt+R` | Read the selected text aloud (press again or `Esc` to stop) |
-| `Ctrl+Alt+T` | Translate the selection into your language, then read it aloud |
-| `Alt+Q` | Open the chat window |
-| Hold `Ctrl+Alt+M` | Voice commands (optional, off by default) |
-| Hold `Ctrl+Alt+A` | Computer control (optional, experimental, off by default) |
+Settings → **AI provider** → pick one → **Test connection**. For Custom, enter the address (for example `http://localhost:1234/v1`, or `https://openrouter.ai/api/v1` with your OpenRouter key), press **Load models** and pick one.
+
+## ⚡ Shortcuts
+
+| What | Keys |
+|---|---|
+| Open the ring for the selected text | **Ctrl + Alt + Space** |
+| Pick an action | **1** to **9**, arrows + **Enter**, or mouse wheel + click |
+| Follow up on the answer | **Ctrl + Alt + F** |
+| Copy the answer | **Ctrl + Alt + C** |
+| Replace your selection with the answer | **Ctrl + Alt + V** |
+| Close the answer | **Ctrl + Alt + D** or **Esc** |
+| Read the selection aloud (again or **Esc** to stop) | **Ctrl + Alt + R** |
+| Translate into your language, then read it aloud | **Ctrl + Alt + T** |
+| Open the chat | **Alt + Q** |
+| Voice commands (optional, off by default) | hold **Ctrl + Alt + M** |
+| Computer control (experimental, off by default) | hold **Ctrl + Alt + A** |
 
 Every shortcut can be changed in Settings.
 
-## What you can do with it
+## 📥 Install
 
-**Actions.** Eight come built in: **Translate, Explain, Examples, Synonyms, Rewrite, Summarize, Fix** and **Simplify**. The menu puts the most useful ones first, depending on whether you selected a word, a sentence, a paragraph, code or a link.
+1. **[Download the latest installer](../../releases/latest)**: `Orbit-RS-Setup-<version>.exe`, under 5 MB.
+2. Open it. Add `/S` to install silently.
+3. Orbit lives in the system tray, bottom right next to the clock. The first launch shows a short tour; replay it any time from the tray menu or Settings, About.
+4. Open Settings from the tray icon, add your AI (see [above](#-your-ai-your-choice)), select some text and press **Ctrl+Alt+Space**.
 
-**Make them yours.** In Settings, Actions you can rename, edit or delete any default action (deleted ones can be restored), and add up to 4 of your own. Write what you want done in plain words, for example *"Reply politely and keep it under 50 words"*. Each action can use its own provider and model.
+> [!NOTE]
+> **Windows says "Windows protected your PC"?** The installer isn't code-signed yet. Click **More info**, then **Run anyway**.
 
-**Chat window.** Press `Alt+Q` for a full chat with the provider and key you already set. It streams the reply and keeps nothing on disk.
+**Works on:** Windows 10 and 11, 64-bit.
 
-**Screen tools.** *Screenshot* copies a rectangle you drag to the clipboard. *Screen text* reads the text in it with the OCR built into Windows, then opens the menu on that text.
+**Updating:** Orbit tells you when a new version is out, downloads it in the background, then asks whether to restart now or later. Later installs when you quit Orbit. Turn off *Check for updates* in Settings to stop all update traffic.
 
-**Voice (optional).** Hold `Ctrl+Alt+M` and say what you need. Orbit can also read answers aloud with Google Gemini, OpenAI, or the offline voices built into Windows.
+**Coming from Orbit 0.0.18?** That build doesn't offer this update. Uninstall it in *Apps & features*, then install the new one. Same shortcuts.
 
-**Computer control (experimental, off by default).** Hold `Ctrl+Alt+A` and say a task such as "open Notepad and type hello". Orbit shows a plan, you approve it once, and then it moves your real mouse and types on your real keyboard. `Esc` stops it at any time. Password fields are refused. Every step sends a screenshot of your screen to Google Gemini, so use it only when you are comfortable with that.
+**Uninstall:** *Apps & features* → Orbit → Uninstall. Your settings are kept in case you come back.
 
-**Two looks for the menu.** **Ring**, a circle of actions around your pointer, or **Stack**, a vertical list beside it.
+## 🔒 Privacy
 
-**Languages.** Translate into any of 111 languages. Orbit's own menus are available in English, French, Spanish, German and Arabic.
+- **Nothing is sent until you pick an action.** The text goes only to the provider you chose. With Ollama it never leaves your PC; with Custom, only to the address you entered.
+- **Your API key is encrypted** on your PC with Windows data protection, and sent only to the provider you picked.
+- **No account, no tracking.** Orbit's logs never contain your text.
+- **Clipboard:** Orbit briefly copies your selection to read it, then restores your clipboard. A clipboard manager may record that copy.
+- **Screen tools** look at the screen only when you pick them. The picture is never sent anywhere.
+- **Voice** is off until you turn it on. The mic is open only while you hold the shortcut; that audio goes to Google Gemini to become text and is never recorded or stored. Cloud read-aloud voices send the spoken text to Google or OpenAI.
+- **Computer control** sends a screenshot of your screen to Google Gemini at every step, so use it only when you're comfortable with that. Password fields are refused.
+- **Update check:** once a day Orbit asks this repository for the latest release number. It sends nothing about you, and you can turn it off in Settings, General.
 
-**Look.** Light and dark themes that follow Windows, or choose one yourself.
+## ❓ Questions
 
-**History (optional).** Off by default. If you turn it on, Orbit keeps recent results on your PC for 7 days, then deletes them.
+<details>
+<summary><b>Is it really free?</b></summary>
+<br>
+Yes, and MIT-licensed. Anthropic, Gemini and OpenAI may charge for API use on your own key. Ollama and other local models cost nothing.
+</details>
 
-## Privacy
+<details>
+<summary><b>Can it work fully offline?</b></summary>
+<br>
+Yes. Choose <b>Ollama</b>, or <b>Custom</b> with a local server such as LM Studio or llama.cpp. Screen text uses the OCR built into Windows, and the Windows voices read aloud offline.
+</details>
 
-- Nothing is sent until you pick an action.
-- The selected text goes only to the provider you chose. With Ollama it never leaves your PC. With Custom it goes only to the server address you entered.
-- Your API key is stored encrypted on your PC (Windows data protection) and is only sent to the provider you picked.
-- Orbit briefly copies your selection to read it, then restores your clipboard. A clipboard manager may record that copy.
-- No account and no tracking. Orbit logs never contain your text.
-- Screenshot and Screen text only look at the screen when you pick them. The picture is never sent anywhere.
-- Voice commands are off until you turn them on. The microphone is open only while you hold the shortcut, and that audio is sent to Google Gemini to be turned into text, never recorded or stored.
-- Cloud read-aloud voices send the spoken text to Google or OpenAI.
-- **Update check:** once a day Orbit asks this repository for the latest release number. It sends no data about you, and you can turn it off in Settings, General.
+<details>
+<summary><b>Will it change my text without asking?</b></summary>
+<br>
+No. Orbit only replaces your selection when you press <b>Ctrl + Alt + V</b>. The answer card has no Replace button on purpose.
+</details>
 
-## Good to know
+<details>
+<summary><b>It does nothing in one app. Why?</b></summary>
+<br>
+Orbit can't read text inside windows running as administrator. Everywhere else, select some text first, then press <b>Ctrl + Alt + Space</b>.
+</details>
 
-- Orbit can't read text inside windows running as administrator.
-- The installer is unsigned, so SmartScreen shows a warning the first time.
-- You need your own API key for Anthropic, Gemini or OpenAI, and those providers may charge for use. Ollama is free.
-- Some error messages and screen-reader labels stay in English.
+<details>
+<summary><b>Which version do I have?</b></summary>
+<br>
+Settings → About. Mention it when you open an <a href="../../issues">issue</a>.
+</details>
 
-## Build from source
+<details>
+<summary><b>Is everything translated?</b></summary>
+<br>
+Menus are in English, French, Spanish, German and Arabic. Some error messages and screen-reader labels stay in English.
+</details>
+
+## 🛠️ Build from source
 
 This repository holds Orbit's Rust source. You need Windows 10 or 11 and a Rust toolchain (MSVC).
 
@@ -142,8 +208,16 @@ cargo build --release -p orbit-app
 cargo build --release -p orbit-setup
 ```
 
-The installer lands in `src/target/release/Orbit-RS-Setup.exe`. Engineering docs are in [documentation/](documentation/README.md), rules for contributors in [CLAUDE.md](CLAUDE.md). MIT license.
+The installer lands in `src/target/release/Orbit-RS-Setup.exe`. Engineering docs are in [documentation/](documentation/README.md), rules for contributors in [CLAUDE.md](CLAUDE.md).
 
-## Help and feedback
+## 💬 Help and feedback
 
-This repository holds Orbit's source, its installers and the media you see above. If something doesn't work, open an [issue](../../issues) and say which Orbit version you have (Settings, About).
+Something not working, or an idea for a new action? Open an [issue](../../issues) and say which Orbit version you have (Settings, About). A ⭐ helps other people find Orbit.
+
+---
+
+<p align="center">
+  <a href="https://orbit-sandy-two-36.vercel.app"><img src="media/readme/footer.svg" width="640" alt="Orbit: your text, your AI, right at your cursor."></a>
+</p>
+
+<p align="center"><sub>MIT license · made for Windows · <a href="https://orbit-sandy-two-36.vercel.app">orbit website</a></sub></p>
