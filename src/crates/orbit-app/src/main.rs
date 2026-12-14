@@ -1564,7 +1564,12 @@ fn main() {
             first_error = true;
         }
     }
-    let _ = app.bind_key("chat", &cfg.chat_shortcut, Target::Chat);
+    if !app
+        .bind_key("chat", &cfg.chat_shortcut, Target::Chat)
+        .is_empty()
+    {
+        first_error = true;
+    }
     if cfg.voice_commands
         && !app
             .bind_key("voice", &cfg.voice_shortcut, Target::Voice)
@@ -1573,8 +1578,13 @@ fn main() {
         eprintln!("Shortcut unavailable: {}", cfg.voice_shortcut);
         first_error = true;
     }
-    if cfg.voice_commands && cfg.agent_control {
-        let _ = app.bind_key("agent", &cfg.agent_shortcut, Target::Agent);
+    if cfg.voice_commands
+        && cfg.agent_control
+        && !app
+            .bind_key("agent", &cfg.agent_shortcut, Target::Agent)
+            .is_empty()
+    {
+        first_error = true;
     }
     app.shortcut_error = first_error;
     let _ = app.proxy.send_event(Ev::VoiceEnable(cfg.voice_commands));
