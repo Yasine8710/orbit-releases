@@ -17,6 +17,7 @@ pub enum ProviderId {
     Gemini,
     Openai,
     Ollama,
+    Custom,
 }
 
 pub struct ProviderInfo {
@@ -26,7 +27,7 @@ pub struct ProviderInfo {
     pub keyless: bool,
 }
 
-pub const PROVIDERS: [ProviderInfo; 4] = [
+pub const PROVIDERS: [ProviderInfo; 5] = [
     ProviderInfo {
         id: "anthropic",
         label: "Anthropic",
@@ -50,6 +51,12 @@ pub const PROVIDERS: [ProviderInfo; 4] = [
         label: "Ollama (local)",
         default_model: "llama3.2",
         keyless: true,
+    },
+    ProviderInfo {
+        id: "custom",
+        label: "Custom",
+        default_model: "",
+        keyless: false,
     },
 ];
 
@@ -98,6 +105,8 @@ pub struct Settings {
     pub shortcut: String,
     pub provider: ProviderId,
     pub model: String,
+    /// Base address of an OpenAI-compatible server for the Custom provider, for example `http://localhost:1234/v1`.
+    pub custom_url: String,
     pub auto_start: bool,
     pub speak_shortcut: String,
     pub translate_shortcut: String,
@@ -131,6 +140,7 @@ impl Default for Settings {
             shortcut: "Control+Alt+Space".into(),
             provider: ProviderId::Gemini,
             model: String::new(),
+            custom_url: String::new(),
             auto_start: false,
             speak_shortcut: "Control+Alt+R".into(),
             translate_shortcut: "Control+Alt+T".into(),
@@ -169,6 +179,7 @@ struct Re {
     fkey: Regex,
     language: Regex,
     model: Regex,
+    custom_url: Regex,
     action_id: Regex,
 }
 
@@ -178,7 +189,8 @@ fn re() -> &'static Re {
         key: Regex::new(r"^(?:[A-Z0-9]|F(?:[1-9]|1\d|2[0-4])|Space|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|[`\-=\[\];',./\\])$").unwrap(),
         fkey: Regex::new(r"^F(?:[1-9]|1\d|2[0-4])$").unwrap(),
         language: Regex::new(r"^[\p{L}\p{M} \-()]{2,40}$").unwrap(),
-        model: Regex::new(r"^[A-Za-z0-9._:\-]{1,80}$").unwrap(),
+        model: Regex::new(r"^[A-Za-z0-9._:/@+~\-]{1,200}$").unwrap(),
+        custom_url: Regex::new(r"^https?://(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?)(?::\d{1,5})?(?:/[A-Za-z0-9._~%\-/]*)?$").unwrap(),
         action_id: Regex::new(r"^[a-z0-9][a-z0-9-]{0,31}$").unwrap(),
     })
 }
@@ -407,6 +419,27 @@ pub fn validate_builtin_overrides(input: Option<&Value>) -> Result<BuiltinOverri
     Ok(out)
 }
 
+/// A model id as providers write them (`llama3.2`, `qwen2.5:7b`, `meta-llama/Llama-3.1-8B-Instruct`, OpenRouter aliases such as `~anthropic/claude-sonnet-latest`).
+pub fn valid_model(m: &str) -> bool {
+    re().model.is_match(m)
+}
+
+/// An OpenAI-compatible server address: http or https, a host, an optional port and path, no query. Returned without
+/// a trailing slash or a pasted `/chat/completions`, so `{base}/chat/completions` and `{base}/models` are always right.
+/// Empty stays empty (Custom not set up yet).
+pub fn normalize_custom_url(s: &str) -> Result<String, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(String::new());
+    }
+    if s.len() > 300 || !re().custom_url.is_match(s) {
+        return Err("Server address must look like http://localhost:1234/v1.".into());
+    }
+    let s = s.trim_end_matches('/');
+    let s = s.strip_suffix("/chat/completions").unwrap_or(s);
+    Ok(s.trim_end_matches('/').to_string())
+}
+
 pub fn validate_key(key: &Value) -> Result<String, String> {
     let Some(k) = key.as_str() else {
         return Err("Key must be text.".into());
@@ -447,9 +480,11 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     }
     let provider: ProviderId = serde_json::from_value(Value::String(provider_s.into()))
         .map_err(|_| "Unknown provider.".to_string())?;
-    if !model.is_empty() && !re().model.is_match(&model) {
+    if !model.is_empty() && !valid_model(&model) {
         return Err("Model name has invalid characters.".into());
     }
+    let custom_url =
+        normalize_custom_url(o.get("customUrl").and_then(Value::as_str).unwrap_or(""))?;
     let chords = popup_chords();
     let in_popup = |n: &str| chords.iter().any(|c| c == n);
     let shortcut_norm = normalize_accelerator(&shortcut);
@@ -589,6 +624,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         shortcut,
         provider,
         model,
+        custom_url,
         auto_start: flag("autoStart", false),
         speak_shortcut: speak,
         translate_shortcut: translate,
@@ -869,5 +905,71 @@ mod tests {
             "gemini-flash-lite-latest"
         );
         assert_eq!(default_model(ProviderId::Ollama), "llama3.2");
+    }
+
+    #[test]
+    fn custom_provider_is_known_and_has_no_default_model() {
+        assert!(provider_known("custom"));
+        assert_eq!(default_model(ProviderId::Custom), "");
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        v["provider"] = json!("custom");
+        v["customUrl"] = json!("http://localhost:1234/v1/");
+        let s = validate_settings(&v).unwrap();
+        assert_eq!(s.provider, ProviderId::Custom);
+        assert_eq!(s.custom_url, "http://localhost:1234/v1");
+    }
+
+    #[test]
+    fn custom_url_is_normalized_or_refused() {
+        for (raw, want) in [
+            ("", ""),
+            ("  http://localhost:1234/v1  ", "http://localhost:1234/v1"),
+            ("http://192.168.1.5:8080/v1/", "http://192.168.1.5:8080/v1"),
+            (
+                "https://ai.example.com/v1/chat/completions",
+                "https://ai.example.com/v1",
+            ),
+            ("http://[::1]:11434/v1", "http://[::1]:11434/v1"),
+            ("http://127.0.0.1:8000", "http://127.0.0.1:8000"),
+            (
+                "https://openrouter.ai/api/v1",
+                "https://openrouter.ai/api/v1",
+            ),
+        ] {
+            assert_eq!(normalize_custom_url(raw).unwrap(), want, "{raw}");
+        }
+        for bad in [
+            "localhost:1234",
+            "ftp://x/v1",
+            "http://a b/v1",
+            "http://",
+            "http://x/v1?key=1",
+            "javascript:alert(1)",
+        ] {
+            assert!(normalize_custom_url(bad).is_err(), "{bad}");
+        }
+        assert!(normalize_custom_url(&format!("http://x/{}", "a".repeat(300))).is_err());
+    }
+
+    #[test]
+    fn model_names_allow_slashes_and_long_ids() {
+        for ok in [
+            "llama3.2",
+            "qwen2.5:7b-instruct-q4_K_M",
+            "meta-llama/Llama-3.1-8B-Instruct",
+            "org/model@rev+1",
+            "openai/gpt-4o-mini",
+            "~anthropic/claude-sonnet-latest",
+        ] {
+            assert!(valid_model(ok), "{ok}");
+        }
+        assert!(valid_model(&"a".repeat(200)));
+        let too_long = "a".repeat(201);
+        for bad in ["", "a b", "x\"y", too_long.as_str()] {
+            assert!(!valid_model(bad), "{bad}");
+        }
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        v["model"] = json!("meta-llama/Llama-3.1-8B-Instruct");
+        assert!(validate_settings(&v).is_ok());
     }
 }

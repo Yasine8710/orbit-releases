@@ -1,7 +1,10 @@
 //! Channels the Settings page calls. Ported from `settings-window.ts` (`initSettings`).
 use crate::{App, Ev, Target};
 use orbit_core::actions::{default_prompt, BUILTIN};
-use orbit_core::settings::{validate_key, validate_settings, ProviderId, Settings, PROVIDERS};
+use orbit_core::settings::{
+    normalize_custom_url, valid_model, validate_key, validate_settings, ProviderId, Settings,
+    PROVIDERS,
+};
 use serde_json::{json, Value};
 
 const LANGUAGES: &str = include_str!("../../../ui/languages.json");
@@ -186,12 +189,7 @@ impl App {
                         .settings_resolve(id, json!({"ok": false, "error": "Unknown provider."}));
                 };
                 let model = a[1].as_str().unwrap_or("").trim().to_string();
-                if !model.is_empty()
-                    && !model
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
-                    || model.len() > 80
-                {
+                if !model.is_empty() && !valid_model(&model) {
                     return self.settings_resolve(
                         id,
                         json!({"ok": false, "error": "Model name has invalid characters."}),
@@ -200,6 +198,28 @@ impl App {
                 let shared = self.shared.clone();
                 self.rt.spawn(async move {
                     let r = crate::pipeline::test_connection(&shared, p, &model).await;
+                    let _ = shared.proxy.send_event(Ev::Resolve(id.unwrap_or(0), r));
+                });
+                return;
+            }
+            "settings-models" => {
+                let url = match normalize_custom_url(a[0].as_str().unwrap_or("")) {
+                    Ok(u) if !u.is_empty() => u,
+                    Ok(_) => {
+                        return self.settings_resolve(
+                            id,
+                            json!({"ok": false, "error": "Enter the server address first."}),
+                        )
+                    }
+                    Err(e) => return self.settings_resolve(id, json!({"ok": false, "error": e})),
+                };
+                let key = self.shared.store.key("custom");
+                let shared = self.shared.clone();
+                self.rt.spawn(async move {
+                    let r = match orbit_providers::openai::list_models(&url, key.as_deref()).await {
+                        Ok(models) => json!({"ok": true, "models": models}),
+                        Err(e) => json!({"ok": false, "error": e.message}),
+                    };
                     let _ = shared.proxy.send_event(Ev::Resolve(id.unwrap_or(0), r));
                 });
                 return;

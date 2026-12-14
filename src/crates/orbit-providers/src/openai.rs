@@ -11,11 +11,15 @@ use std::time::Duration;
 
 pub const URL: &str = "https://api.openai.com/v1/chat/completions";
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// Local models can take a while, especially on first load (same limit as Ollama).
+const COMPAT_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub struct OpenAi {
     pub api_key: Option<String>,
     pub model: String,
     pub url: String,
+    /// Any OpenAI-compatible server (Custom provider): key optional, `max_tokens`, long timeout.
+    compat: bool,
     client: reqwest::Client,
 }
 
@@ -29,32 +33,52 @@ impl OpenAi {
             api_key,
             model: model.into(),
             url: url.into(),
+            compat: false,
             client: reqwest::Client::new(),
+        }
+    }
+
+    /// A server that speaks OpenAI's chat completions (LM Studio, llama.cpp, vLLM, Ollama's `/v1`, OpenRouter), at
+    /// `base` such as `http://localhost:1234/v1`.
+    pub fn compatible(base: &str, api_key: Option<String>, model: &str) -> Self {
+        let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+        OpenAi {
+            compat: true,
+            ..Self::with_url(api_key, model, &url)
         }
     }
 
     async fn run(
         &self,
-        key: &str,
+        key: Option<&str>,
         req: &CompletionRequest,
         on_delta: Option<OnDelta<'_>>,
     ) -> Result<String, ProviderError> {
+        // Older compatible servers only know `max_tokens`; OpenAI's newer models want `max_completion_tokens`.
+        let limit_field = if self.compat {
+            "max_tokens"
+        } else {
+            "max_completion_tokens"
+        };
         let mut body = json!({
             "model": self.model,
-            "max_completion_tokens": crate::max_tokens(req),
             "messages": messages(req),
         });
+        body[limit_field] = json!(crate::max_tokens(req));
         if on_delta.is_some() {
             body["stream"] = json!(true);
         }
-        let res = self
-            .client
-            .post(&self.url)
-            .bearer_auth(key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|_| net_error())?;
+        let mut call = self.client.post(&self.url).json(&body);
+        if let Some(k) = key {
+            call = call.bearer_auth(k);
+        }
+        let res = call.send().await.map_err(|_| {
+            if self.compat {
+                unreachable_server()
+            } else {
+                net_error()
+            }
+        })?;
         if !res.status().is_success() {
             return Err(http_error(res.status().as_u16()));
         }
@@ -127,10 +151,61 @@ pub fn delta(data: &str) -> Result<String, ProviderError> {
         .to_string())
 }
 
+fn unreachable_server() -> ProviderError {
+    ProviderError::new(
+        ErrorKind::Network,
+        "Could not reach the server at that address.",
+    )
+}
+
+fn no_model_list() -> ProviderError {
+    ProviderError::new(
+        ErrorKind::Provider,
+        "That server did not return a model list.",
+    )
+}
+
+/// The model ids a compatible server offers (`GET {base}/models`), sorted and unique, at most 1000 (OpenRouter alone
+/// lists several hundred).
+pub async fn list_models(base: &str, api_key: Option<&str>) -> Result<Vec<String>, ProviderError> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|_| net_error())?;
+    let mut call = client.get(format!("{}/models", base.trim_end_matches('/')));
+    if let Some(k) = api_key.filter(|k| !k.is_empty()) {
+        call = call.bearer_auth(k);
+    }
+    let res = call.send().await.map_err(|_| unreachable_server())?;
+    if !res.status().is_success() {
+        return Err(http_error(res.status().as_u16()));
+    }
+    let v: Value = res.json().await.map_err(|_| no_model_list())?;
+    let mut ids: Vec<String> = v["data"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| m["id"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    ids.dedup();
+    ids.truncate(1000);
+    if ids.is_empty() {
+        return Err(no_model_list());
+    }
+    Ok(ids)
+}
+
 #[async_trait]
 impl Provider for OpenAi {
     fn id(&self) -> &str {
-        "openai"
+        if self.compat {
+            "custom"
+        } else {
+            "openai"
+        }
     }
 
     async fn complete(
@@ -139,13 +214,15 @@ impl Provider for OpenAi {
         cancel: &CancellationToken,
         on_delta: Option<OnDelta<'_>>,
     ) -> Result<String, ProviderError> {
-        let Some(key) = self.api_key.as_deref().filter(|k| !k.is_empty()) else {
+        let key = self.api_key.as_deref().filter(|k| !k.is_empty());
+        if key.is_none() && !self.compat {
             return Err(no_key());
-        };
+        }
         check_input(req)?;
+        let limit = if self.compat { COMPAT_TIMEOUT } else { TIMEOUT };
         guarded(
             cancel,
-            crate::timeout_for(req, TIMEOUT),
+            crate::timeout_for(req, limit),
             "The request timed out.",
             self.run(key, req, on_delta),
         )
@@ -158,6 +235,7 @@ mod tests {
     use super::*;
     use crate::complete;
     use crate::testutil::serve;
+    use crate::testutil::serve_capture;
 
     fn req() -> CompletionRequest {
         CompletionRequest {
@@ -239,5 +317,118 @@ mod tests {
                 "{status}"
             );
         }
+    }
+
+    const SSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\ndata: [DONE]\n\n";
+
+    #[tokio::test]
+    async fn compatible_needs_no_key_and_sends_max_tokens() {
+        let (base, seen) = serve_capture("200 OK", SSE.as_bytes().to_vec()).await;
+        let o = OpenAi::compatible(&format!("{base}/v1/"), None, "org/model");
+        let mut cb = |_: &str| {};
+        let out = complete(&o, &req(), &CancellationToken::new(), Some(&mut cb))
+            .await
+            .unwrap();
+        assert_eq!(out, "Hello");
+        assert_eq!(o.id(), "custom");
+        let r = seen.lock().unwrap()[0].clone();
+        assert!(r.starts_with("POST /v1/chat/completions "), "{r}");
+        assert!(!r.to_ascii_lowercase().contains("authorization:"), "{r}");
+        assert!(r.contains("\"max_tokens\":"), "{r}");
+        assert!(!r.contains("max_completion_tokens"), "{r}");
+        assert!(r.contains("\"model\":\"org/model\""), "{r}");
+    }
+
+    #[tokio::test]
+    async fn compatible_skips_keep_alive_comments() {
+        // OpenRouter sends `: OPENROUTER PROCESSING` comment lines while a model warms up.
+        let ev = format!(": OPENROUTER PROCESSING\n\n: OPENROUTER PROCESSING\n\n{SSE}");
+        let (base, _) = serve_capture("200 OK", ev.into_bytes()).await;
+        let o = OpenAi::compatible(
+            &format!("{base}/api/v1"),
+            Some("sk-or-test".into()),
+            "~anthropic/claude-sonnet-latest",
+        );
+        let mut cb = |_: &str| {};
+        let out = complete(&o, &req(), &CancellationToken::new(), Some(&mut cb))
+            .await
+            .unwrap();
+        assert_eq!(out, "Hello");
+    }
+
+    #[tokio::test]
+    async fn compatible_sends_the_key_when_one_is_set() {
+        let (base, seen) = serve_capture(
+            "200 OK",
+            br#"{"choices":[{"message":{"content":"ok"}}]}"#.to_vec(),
+        )
+        .await;
+        let o = OpenAi::compatible(&format!("{base}/v1"), Some("sk-local-123".into()), "m");
+        o.complete(&req(), &CancellationToken::new(), None)
+            .await
+            .unwrap();
+        assert!(seen.lock().unwrap()[0]
+            .to_ascii_lowercase()
+            .contains("authorization: bearer sk-local-123"));
+    }
+
+    #[tokio::test]
+    async fn openai_itself_still_needs_a_key() {
+        let o = OpenAi::new(None, "m");
+        let e = o
+            .complete(&req(), &CancellationToken::new(), None)
+            .await
+            .unwrap_err();
+        assert_eq!(e.kind, ErrorKind::NoKey);
+    }
+
+    #[tokio::test]
+    async fn unreachable_server_says_so() {
+        let o = OpenAi::compatible("http://127.0.0.1:1/v1", None, "m");
+        let e = o
+            .complete(&req(), &CancellationToken::new(), None)
+            .await
+            .unwrap_err();
+        assert_eq!(e.kind, ErrorKind::Network);
+        assert_eq!(e.message, "Could not reach the server at that address.");
+    }
+
+    #[tokio::test]
+    async fn list_models_reads_sorted_unique_ids() {
+        let (base, seen) = serve_capture(
+            "200 OK",
+            br#"{"object":"list","data":[{"id":"b"},{"id":"a/x"},{"id":"b"}]}"#.to_vec(),
+        )
+        .await;
+        let m = list_models(&format!("{base}/v1"), Some("k-123456"))
+            .await
+            .unwrap();
+        assert_eq!(m, vec!["a/x".to_string(), "b".to_string()]);
+        let r = seen.lock().unwrap()[0].clone();
+        assert!(r.starts_with("GET /v1/models "), "{r}");
+        assert!(r
+            .to_ascii_lowercase()
+            .contains("authorization: bearer k-123456"));
+    }
+
+    #[tokio::test]
+    async fn list_models_errors_are_readable() {
+        let (base, _) = serve_capture("401 Unauthorized", vec![]).await;
+        assert_eq!(
+            list_models(&base, None).await.unwrap_err().kind,
+            ErrorKind::Auth
+        );
+        let (base, _) = serve_capture("200 OK", br#"{"x":1}"#.to_vec()).await;
+        assert_eq!(
+            list_models(&base, None).await.unwrap_err().message,
+            "That server did not return a model list."
+        );
+        assert_eq!(
+            list_models("http://127.0.0.1:1", None)
+                .await
+                .unwrap_err()
+                .kind,
+            ErrorKind::Network
+        );
     }
 }

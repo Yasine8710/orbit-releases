@@ -47,6 +47,7 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | Startup, memory and disk numbers | Expected to improve |
 | Secrets file format | If Orbit's ciphertext cannot be read natively, keys are re-entered once (see [06](06-data-and-compatibility.md)) |
 | App identity string | May differ during side-by-side testing so both apps can run |
+| Custom provider: any OpenAI-compatible server by address and port, optional key, model chosen from the server's own list | Asked for by users on 2026-12-14: Orbit 0.0.18 only reached Ollama on 127.0.0.1:11434, which leaves out LM Studio, llama.cpp, vLLM, OpenRouter and servers on another port or machine. The Provider segment moved to its own line and shows Gemini and Ollama by their short names so five providers fit in every language |
 
 Anything else that differs is a bug.
 

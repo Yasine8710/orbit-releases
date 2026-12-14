@@ -194,7 +194,7 @@ mod tests {
     fn every_language_loads_with_the_same_size_tables() {
         for l in [UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar] {
             let t = table(l);
-            assert_eq!(t.exact.len(), 291, "{:?}", l);
+            assert_eq!(t.exact.len(), 306, "{:?}", l);
             assert_eq!(t.patterns.len(), 29, "{:?}", l);
         }
     }

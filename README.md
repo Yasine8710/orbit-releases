@@ -24,7 +24,7 @@ Select text in any Windows app, press one shortcut, and pick what to do with it.
 
 Select text in a browser, a PDF, a chat or an editor, press **Ctrl+Alt+Space**, and a ring of actions opens at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small box beside it, where you can copy it, paste it over your selection, or ask a follow-up.
 
-Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) or run a local Ollama model.
+Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI), run a local Ollama model, or connect any OpenAI-compatible server (LM Studio, llama.cpp, vLLM, OpenRouter).
 
 **Now built in Rust.** Orbit 1.0 is a full rewrite: one small native exe with its windows drawn by the WebView2 already in Windows, no bundled Chromium or Node. The installer went from 122 MB to 4.6 MB, with the same features, shortcuts and settings.
 
@@ -46,7 +46,7 @@ Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) 
 <tr><td width="50%" valign="top"><img src="media/screenshots/translate-arabic.webp" width="420" alt="Translate into 111 languages, right to left included"><br><sub>111 languages, right to left included</sub></td><td width="50%" valign="top"><img src="media/screenshots/chat.webp" width="420" alt="The chat window"><br><sub>The chat window (Alt+Q)</sub></td></tr>
 <tr><td width="50%" valign="top"><img src="media/screenshots/voice-chip.webp" width="420" alt="Voice commands: Listening while the shortcut is held"><br><sub>Voice commands, only while you hold the keys</sub></td><td width="50%" valign="top"><img src="media/screenshots/ocr-drag.webp" width="420" alt="Screen text: drag over any text on screen"><br><sub>Screen text: drag over any text on screen</sub></td></tr>
 <tr><td width="50%" valign="top"><img src="media/screenshots/screen-text-ring.webp" width="420" alt="The ring with all 10 entries"><br><sub>The ring with all 10 entries</sub></td><td width="50%" valign="top"><img src="media/screenshots/computer-control-plan.webp" width="420" alt="Computer control, experimental: the plan to approve"><br><sub>Computer control (experimental): approve the plan with Enter</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="media/screenshots/settings-ai.webp" width="420" alt="AI provider settings"><br><sub>Your AI, your key: Anthropic, Gemini, OpenAI or Ollama</sub></td><td width="50%" valign="top"><img src="media/screenshots/settings-general.webp" width="420" alt="General settings"><br><sub>General settings</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="media/screenshots/settings-ai.webp" width="420" alt="AI provider settings"><br><sub>Your AI, your key: Anthropic, Gemini, OpenAI, Ollama, or any OpenAI-compatible server such as OpenRouter</sub></td><td width="50%" valign="top"><img src="media/screenshots/settings-general.webp" width="420" alt="General settings"><br><sub>General settings</sub></td></tr>
 </table>
 
 ## Download
@@ -65,6 +65,7 @@ Get the latest installer from the [**Releases** page](../../releases/latest). Do
 2. **Add an AI key.** Open Settings from the tray icon, go to **AI provider**, pick a provider and paste your API key. Press **Test connection** to check it.
    - Supported: Anthropic, Google Gemini, OpenAI.
    - Prefer to stay offline? Choose **Ollama** and a local model, no key needed.
+   - Using LM Studio, llama.cpp, vLLM or OpenRouter? Choose **Custom**, enter the server address (for example `http://localhost:1234/v1`, or `https://openrouter.ai/api/v1` with your OpenRouter key), press **Load models** and pick one.
 3. **Select some text** in any app.
 4. **Press `Ctrl+Alt+Space`.** A menu of actions opens at your pointer.
 5. **Pick an action** with the number keys, or the arrow keys and Enter. `Esc` closes the menu.
@@ -113,7 +114,7 @@ Every shortcut can be changed in Settings.
 ## Privacy
 
 - Nothing is sent until you pick an action.
-- The selected text goes only to the provider you chose. With Ollama it never leaves your PC.
+- The selected text goes only to the provider you chose. With Ollama it never leaves your PC. With Custom it goes only to the server address you entered.
 - Your API key is stored encrypted on your PC (Windows data protection) and is only sent to the provider you picked.
 - Orbit briefly copies your selection to read it, then restores your clipboard. A clipboard manager may record that copy.
 - No account and no tracking. Orbit logs never contain your text.

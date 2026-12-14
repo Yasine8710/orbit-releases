@@ -157,6 +157,17 @@ fn build_provider(
         ProviderId::Openai => Box::new(OpenAi::new(store.key("openai"), &model)),
         ProviderId::Anthropic => Box::new(Anthropic::new(store.key("anthropic"), &model)),
         ProviderId::Ollama => Box::new(Ollama::new(&model)), // local, no key
+        ProviderId::Custom => {
+            let base = store.load_settings().custom_url;
+            if base.is_empty() || model.is_empty() {
+                // NoKey makes the error card offer its Settings button.
+                return Err(ProviderError::new(
+                    ErrorKind::NoKey,
+                    "Set the server address and pick a model in Settings, AI provider.",
+                ));
+            }
+            Box::new(OpenAi::compatible(&base, store.key("custom"), &model))
+        }
     })
 }
 pub(crate) fn show_failure(shared: &Shared, e: &ProviderError, id: &str, provider: &str) {

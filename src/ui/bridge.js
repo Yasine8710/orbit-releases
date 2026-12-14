@@ -37,6 +37,7 @@
     setKey: (p, k) => call("settings-key-set", p, k),
     clearKey: (p) => call("settings-key-clear", p),
     testConnection: (p, m) => call("settings-test", p, m),
+    listModels: (u) => call("settings-models", u),
     speakTest: (v, r) => call("settings-speak-test", v, r),
     updateStatus: () => call("settings-update-status"),
     updateCheck: () => call("settings-update-check"),

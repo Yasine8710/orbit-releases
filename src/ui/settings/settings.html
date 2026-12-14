@@ -80,6 +80,7 @@
   .row .name { font-weight: 500; flex: 1 1 0; min-width: 0; }
   .about .row .name { flex: none; }
   .row .name small { display: block; margin-top: 1px; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+  .row .name small[hidden] { display: none; }
   .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
   .note { margin: 8px 6px 0; font-size: 12px; color: var(--ink-2); }
 
@@ -93,6 +94,10 @@
   @media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%23c3c9d8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
   select option { background: var(--bg); color: var(--ink); }
   select[hidden] { display: none; }
+  /* Five providers no longer fit beside the label (French, Spanish and German longest): the segment gets its own line. */
+  #provrow .seg button { white-space: nowrap; }
+  #provrow { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 16px; }
+  #msel { width: 230px; } /* takes the model field's place once a server's list is loaded */
 
   /* Target-language picker: same size as the other fields; the list opens inside the window, not as a native popup. */
   .combo { position: relative; width: 230px; }
@@ -294,13 +299,17 @@
       <h1>AI provider</h1>
       <p class="lede">Bring your own key. It stays on this PC.</p>
       <div class="group">
-        <div class="row">
+        <div class="row" id="provrow">
           <span class="name" id="l-provider">Provider</span>
           <div class="ctl"><div class="seg" id="provider" role="radiogroup" aria-labelledby="l-provider"><div id="segthumb"></div></div></div>
         </div>
+        <div class="row" id="urlrow" hidden>
+          <label class="name" for="curl">Server address<small>Any OpenAI-compatible server: LM Studio, llama.cpp, vLLM, Ollama</small></label>
+          <div class="ctl"><input id="curl" maxlength="300" autocomplete="off" spellcheck="false" placeholder="http://localhost:1234/v1" /><button id="loadmodels" class="pill" type="button">Load models</button></div>
+        </div>
         <div class="row">
-          <label class="name" for="model">Model<small>Empty uses the default</small></label>
-          <div class="ctl"><input id="model" maxlength="80" autocomplete="off" /></div>
+          <label class="name" for="model">Model<small id="modelhint">Empty uses the default</small></label>
+          <div class="ctl"><select id="msel" data-notr hidden aria-label="Models on this server"></select><input id="model" maxlength="200" autocomplete="off" spellcheck="false" /></div>
         </div>
         <div class="row" id="keyrow">
           <label class="name" for="key">API key <span id="keystate" class="state"></span></label>
@@ -313,6 +322,8 @@
       </div>
       <p class="note" id="keynote">The key is encrypted by Windows and sent only to <span id="provname"></span>. When you run an action, the selected text goes to the same provider.</p>
       <p class="note" id="localnote" hidden>Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run "ollama pull llama3.2", then press Test.</p>
+      <p class="note" id="customnote" hidden>The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.</p>
+      <p class="note" id="remotenote" hidden>This address is not on this PC: the selected text goes over the network to that machine. Use only a server you trust.</p>
     </section>
 
     <section id="p-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
@@ -564,6 +575,9 @@
   selectTab(tabs[0], false);
 
   // Provider: segmented control built from the provider list.
+  // Five providers on one line: the segment shows short names, the full ones stay in aria-label and everywhere else.
+  const SEG_LABEL = { gemini: "Gemini", ollama: "Ollama" };
+
   function buildSeg() {
     const seg = $("provider");
     seg.querySelectorAll("button").forEach((b) => b.remove());
@@ -572,7 +586,8 @@
       b.type = "button";
       b.setAttribute("role", "radio");
       b.dataset.id = p.id;
-      b.textContent = p.label;
+      b.textContent = SEG_LABEL[p.id] || p.label;
+      b.setAttribute("aria-label", p.label);
       b.onclick = () => setProvider(p.id, true);
       b.onkeydown = (e) => {
         const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -602,18 +617,33 @@
     if (persist) save();
   }
 
+  // While an address is half typed, saves keep the last good one so other settings still save; Rust checks it again.
+  let savedUrl = "";
+  const URL_OK = /^https?:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?)(:\d{1,5})?(\/[A-Za-z0-9._~%\-\/]*)?$/;
+  const urlToSave = () => { const u = $("curl").value.trim(); return !u || URL_OK.test(u) ? u : savedUrl; };
+
+  function isLocalUrl(u) {
+    try { const h = new URL(u.trim()).hostname; return h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch { return false; }
+  }
+
   function refreshKeyState() {
     const info = providers.find((x) => x.id === provider) || {};
+    const custom = provider === "custom";
     $("provname").textContent = info.label || "";
     $("keystate").textContent = hasKey[provider] ? "Saved" : "Not set";
     $("keystate").className = "state" + (hasKey[provider] ? " ok" : "");
-    $("model").placeholder = info.defaultModel || "";
+    $("model").placeholder = custom ? "Load models, or type a name" : (info.defaultModel || "");
     const local = !!info.keyless;
     $("keyrow").hidden = local;
-    $("keynote").hidden = local;
+    $("keynote").hidden = local || custom;
     $("localnote").hidden = !local;
+    $("urlrow").hidden = !custom;
+    $("modelhint").hidden = custom; // Custom has no default model
+    $("customnote").hidden = !custom;
+    $("remotenote").hidden = !custom || !$("curl").value.trim() || isLocalUrl($("curl").value);
+    if (!custom) { $("msel").hidden = true; $("model").hidden = false; }
     $("clearkey").hidden = local;
-    $("test").disabled = !local && !hasKey[provider];
+    $("test").disabled = !local && !custom && !hasKey[provider];
     $("clearkey").disabled = !hasKey[provider];
   }
 
@@ -704,6 +734,7 @@
     fillUiLanguages(d.uiLanguages, d.settings.uiLanguage);
     for (const k of Object.keys(sc)) { sc[k].last = d.settings[k]; renderKeys(k); }
     $("model").value = d.settings.model;
+    $("curl").value = savedUrl = d.settings.customUrl || "";
     $("autostart").checked = d.settings.autoStart;
     $("history").checked = d.settings.history;
     $("theme").value = d.settings.theme;
@@ -904,6 +935,7 @@
       chatShortcut: cand("chatShortcut"),
       provider,
       model: $("model").value,
+      customUrl: urlToSave(),
       autoStart: $("autostart").checked,
       history: $("history").checked,
       theme: $("theme").value,
@@ -924,6 +956,7 @@
       builtinOverrides: collectBuiltins(),
     });
     if (r.ok) {
+      savedUrl = urlToSave();
       for (const k of Object.keys(sc)) sc[k].last = cand(k);
       say("Saved", true);
     } else {
@@ -936,6 +969,25 @@
   $("language").onchange = later;
   $("uilang").onchange = later;
   $("model").oninput = later;
+  $("curl").oninput = () => { $("msel").hidden = true; $("model").hidden = false; refreshKeyState(); later(); }; // a new address: the old list belongs to another server
+  $("msel").onchange = () => { $("model").value = $("msel").value; save(); };
+  $("curl").onblur = () => { if (urlToSave() !== $("curl").value.trim()) say("Server address must look like http://localhost:1234/v1.", false); };
+  $("loadmodels").onclick = async () => {
+    $("loadmodels").disabled = true;
+    say("Loading models…", true);
+    const r = await window.orbit.listModels($("curl").value);
+    $("loadmodels").disabled = false;
+    if (!r.ok) { say(r.error, false); return; }
+    const sel = $("msel");
+    sel.textContent = "";
+    for (const m of r.models) sel.add(new Option(m, m));
+    if (!r.models.includes($("model").value)) $("model").value = r.models[0];
+    sel.value = $("model").value;
+    sel.hidden = false;
+    $("model").hidden = true;
+    await save();
+    say("Models loaded", true);
+  };
   $("autostart").onchange = save;
   $("history").onchange = save;
   $("theme").onchange = save;
@@ -1104,6 +1156,7 @@
   };
 
   $("test").onclick = async () => {
+    if (provider === "custom") await save();
     $("test").disabled = true;
     say("Testing…", true);
     const r = await window.orbit.testConnection(provider, $("model").value);
