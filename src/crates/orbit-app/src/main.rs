@@ -1560,7 +1560,6 @@ fn main() {
         ("translate", &cfg.translate_shortcut, Target::Translate),
     ] {
         if !app.bind_key(role, accel, target).is_empty() {
-            eprintln!("Shortcut unavailable: {accel}");
             first_error = true;
         }
     }
@@ -1575,7 +1574,6 @@ fn main() {
             .bind_key("voice", &cfg.voice_shortcut, Target::Voice)
             .is_empty()
     {
-        eprintln!("Shortcut unavailable: {}", cfg.voice_shortcut);
         first_error = true;
     }
     if cfg.voice_commands
