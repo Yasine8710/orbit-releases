@@ -12,7 +12,14 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit/total?label=downloads&color=3B7BFF&style=flat-square" alt="Total downloads, all versions"></a>
+  <a href="../../releases"><img width="257" src="https://img.shields.io/github/downloads/Yasine8710/orbit/total?label=downloads&color=2a62d0&style=for-the-badge" alt="Total downloads, all versions"></a>
+  &nbsp;
+  <a href="../../stargazers"><img width="205" src="https://img.shields.io/github/stars/Yasine8710/orbit?label=stars&color=f5b301&style=for-the-badge&logo=github&logoColor=white" alt="GitHub stars"></a>
+  <br>
+  <sub>Join everyone who already uses Orbit. A ⭐ helps other people find it.</sub>
+</p>
+
+<p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Yasine8710/orbit?label=version&color=1F44D6&style=flat-square" alt="Latest version"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0C1430?style=flat-square" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/price-free-0C1430?style=flat-square" alt="Free">
