@@ -36,6 +36,8 @@ use wry::{WebContext, WebViewExtWindows};
 
 pub enum Ev {
     Tick,
+    Wheel(i32),
+    RingClick,
     Hotkey(u32),
     Ipc(Win, String),
     Loaded(Win),
@@ -149,6 +151,7 @@ struct RingState {
     from_screen: bool,
     nav_ids: Vec<u32>,
     hide_at: Option<Instant>,
+    wheel: orbit_core::wheel::WheelSteps,
 }
 
 struct CardState {
@@ -464,6 +467,14 @@ impl App {
             r.show();
         }
         self.bind_nav_keys();
+        self.rs.wheel = Default::default();
+        let proxy = self.proxy.clone();
+        orbit_win::wheel::start(move |e| {
+            let _ = proxy.send_event(match e {
+                orbit_win::wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
+                orbit_win::wheel::MouseEv::Click => Ev::RingClick,
+            });
+        });
         self.claim_escape(EscOwner::Menu);
         self.rs.hide_at = Some(Instant::now() + AUTO_HIDE);
         let (tx, rx) = watch::channel(None);
@@ -535,6 +546,7 @@ impl App {
         self.rs.open_id += 1; // a capture still in flight must not reorder a closed ring
         self.rs.hide_at = None;
         self.unbind_nav_keys();
+        orbit_win::wheel::stop();
         self.release_escape(EscOwner::Menu);
         if let Some(r) = self.ring.as_mut() {
             r.hide();
@@ -629,6 +641,21 @@ impl App {
                 self.rs.touched = true;
                 self.pick(i);
             }
+        }
+    }
+
+    /// Wheel up moves back, wheel down moves on, one action per notch. After the first step a click runs the action.
+    fn wheel(&mut self, delta: i32) {
+        if !self.ring_open() {
+            return;
+        }
+        let steps = self.rs.wheel.add(delta);
+        let nav = if steps > 0 { Nav::Up } else { Nav::Down };
+        for _ in 0..steps.unsigned_abs() {
+            self.nav(nav);
+        }
+        if steps != 0 {
+            orbit_win::wheel::capture_clicks();
         }
     }
 
@@ -1808,6 +1835,8 @@ fn main() {
             }
             Ev::Ipc(Win::Ring, _) => {} // the ring takes no input and has no channels
             Ev::Captured(id, text) => app.on_captured(id, text),
+            Ev::Wheel(d) => app.wheel(d),
+            Ev::RingClick => app.nav(Nav::Enter),
             Ev::ShowPopup(p, cancel) => app.show_popup(target, p, cancel),
             Ev::Partial(t) => {
                 if app.cs.kind == "loading" {

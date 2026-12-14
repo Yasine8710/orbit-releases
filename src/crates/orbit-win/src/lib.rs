@@ -16,3 +16,4 @@ pub mod shots;
 pub mod theme;
 pub mod time;
 pub mod uia;
+pub mod wheel;

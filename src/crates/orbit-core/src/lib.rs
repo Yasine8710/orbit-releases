@@ -16,3 +16,4 @@ pub mod speech_text;
 pub mod tutorial;
 pub mod update;
 pub mod voice;
+pub mod wheel;
