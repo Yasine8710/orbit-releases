@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="../../releases/latest"><img src="media/readme/hero.svg" width="100%" alt="Orbit: an AI helper that lives at your cursor. Select text, press Ctrl+Alt+Space, pick an action from the ring."></a>
+  <a href="../../releases/latest"><img src="media/readme/banner.png" width="100%" alt="Orbit: an AI helper that lives at your cursor. Text is selected in an article and Orbit's ring of actions is open at the pointer, with Translate chosen."></a>
 </p>
 
 <p align="center">
@@ -44,10 +44,6 @@
 You're reading an email in French. A stack trace you don't get. A sentence you wrote that sounds off. Normally you copy it, open a browser tab, paste it into a chatbot, wait, copy the answer, switch back.
 
 **Orbit skips all of that.** Select the text where it already is, press **Ctrl+Alt+Space**, and a ring of actions opens right at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small card beside it. Copy it, put it in place of your selection, or ask a follow-up. You never leave the app you were in.
-
-<p align="center">
-  <img src="media/readme/steps.svg" width="100%" alt="Three steps: select text, press Ctrl+Alt+Space, pick an action.">
-</p>
 
 > [!TIP]
 > **Now built in Rust.** Orbit 1.0 is a full rewrite: one small native exe whose windows are drawn by the WebView2 already in Windows. No bundled Chromium, no Node. The installer went from **122 MB to 4.6 MB**, with the same features, shortcuts and settings.
