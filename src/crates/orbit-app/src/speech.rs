@@ -2,6 +2,7 @@
 //! Audio is fetched here (the key never reaches a page) and handed to the chip page as bytes; Windows voices speak from the page.
 use crate::overlay::{Overlay, Win};
 use crate::pipeline::Shared;
+use crate::sys::screen;
 use crate::{App, EscOwner, Ev};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use orbit_core::settings::TtsProvider;
@@ -11,7 +12,6 @@ use orbit_providers::tts::{
     OPENAI_URL,
 };
 use orbit_providers::{CancellationToken, ErrorKind};
-use orbit_win::screen;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

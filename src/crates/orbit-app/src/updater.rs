@@ -231,7 +231,7 @@ impl App {
                 &[("version", &version)],
             );
             let detail = format!("{}\n\n{}: {}   {}: {}", t("Restart Orbit to finish updating. If you choose Later, the update installs when you quit Orbit."), t("Restart now"), "Yes", t("Later"), "No");
-            if orbit_win::dialog::ask_yes_no(&t("Orbit update"), &message, &detail) {
+            if crate::sys::dialog::ask_yes_no(&t("Orbit update"), &message, &detail) {
                 let _ = shared.proxy.send_event(Ev::ApplyUpdate);
             } else {
                 shared.store.remember_later(&version, now_ms());
@@ -244,7 +244,7 @@ impl App {
         if self.upd.state == UpdateState::Ready {
             self.apply_update();
         } else if let Some(r) = &self.upd.available {
-            orbit_win::shell::open_url(&r.download);
+            crate::sys::shell::open_url(&r.download);
         }
     }
 

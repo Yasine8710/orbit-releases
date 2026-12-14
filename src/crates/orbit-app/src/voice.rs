@@ -5,19 +5,20 @@
 //! keys held; audio and transcripts are never logged or stored.
 use crate::overlay::Win;
 use crate::pipeline::Popup;
+use crate::platform::{BuildIn, RECORDER_ORIGIN};
+use crate::sys::keys;
 use crate::{App, EscOwner, Ev};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use orbit_core::settings::Settings;
 use orbit_core::voice::{check_wav, held_spec, long_enough, wav_ms, MAX_RECORD_MS, MIN_AUDIO_MS};
 use orbit_providers::stt::transcribe_gemini;
 use orbit_providers::{CancellationToken, ErrorKind, ProviderError};
-use orbit_win::keys;
 use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
 use tao::window::{Window, WindowBuilder};
-use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
+use wry::{WebContext, WebView, WebViewBuilder};
 
 const REC_BRIDGE: &str = include_str!("../../../ui/rec-bridge.js");
 const REC_HTML: &str = include_str!("../../../ui/voice/recorder.html");
@@ -86,18 +87,22 @@ impl RecorderWin {
             .build(target)
             .expect("recorder window");
         let ipc = proxy.clone();
-        let view = WebViewBuilder::new_with_web_context(ctx)
-            // The page is served over https://orbit.localhost so it counts as a secure context, which getUserMedia needs.
-            .with_https_scheme(true)
+        let builder = WebViewBuilder::new_with_web_context(ctx);
+        // The page must be a secure context, which getUserMedia needs: https://orbit.localhost on WebView2 (see RECORDER_ORIGIN).
+        #[cfg(windows)]
+        let builder = {
+            use wry::WebViewBuilderExtWindows;
+            builder.with_https_scheme(true)
+        };
+        let view = builder
             .with_custom_protocol("orbit".into(), |_id, _req| {
                 wry::http::Response::builder()
                     .header("Content-Type", "text/html; charset=utf-8")
                     .body(Cow::Borrowed(REC_HTML.as_bytes()))
                     .unwrap()
             })
-            .with_url("https://orbit.localhost/recorder.html")
+            .with_url(format!("{RECORDER_ORIGIN}recorder.html"))
             .with_initialization_script(REC_BRIDGE)
-            .with_additional_browser_args(crate::overlay::BROWSER_ARGS)
             .with_ipc_handler(move |req| {
                 let _ = ipc.send_event(Ev::Ipc(Win::Recorder, req.into_body()));
             })
@@ -106,14 +111,14 @@ impl RecorderWin {
                     let _ = proxy.send_event(Ev::Loaded(Win::Recorder));
                 }
             })
-            .with_navigation_handler(|u| u.starts_with("https://orbit.localhost/"))
+            .with_navigation_handler(|u| u.starts_with(RECORDER_ORIGIN))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             // F-87: this hidden page is the only one that may use the microphone, and nothing else.
             .with_permission_handler(|k| match k {
                 wry::PermissionKind::Microphone => wry::PermissionResponse::Allow,
                 _ => wry::PermissionResponse::Deny,
             })
-            .build(&window)
+            .build_in(&window)
             .expect("recorder webview");
         RecorderWin {
             _window: window,

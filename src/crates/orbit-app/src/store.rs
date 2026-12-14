@@ -1,9 +1,9 @@
 //! Settings and key files. Orbit-RS writes to `%APPDATA%\orbit-rs`; until sign-off it reads Orbit's `%APPDATA%\orbit` as a fallback.
+use crate::sys::secrets::Secrets;
 use orbit_core::history::{
     delete_entry, parse_history, prune_old, push_entry, HistoryEntry, HISTORY_DAYS, MAX_ENTRIES,
 };
 use orbit_core::settings::{migrate_settings, Settings};
-use orbit_win::secrets::Secrets;
 use serde_json::Value;
 use std::path::PathBuf;
 

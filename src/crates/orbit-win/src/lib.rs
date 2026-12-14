@@ -1,5 +1,6 @@
 //! Windows layer: clipboard, key sending, UI Automation and selection capture.
-//! Replaces Orbit's persistent PowerShell key helper with direct calls.
+//! Replaces Orbit's persistent PowerShell key helper with direct calls. Empty on other systems (Linux: `orbit-linux`).
+#![cfg(windows)]
 pub mod autostart;
 pub mod capture;
 pub mod clipboard;

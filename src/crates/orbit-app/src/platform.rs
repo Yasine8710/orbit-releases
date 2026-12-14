@@ -1,0 +1,71 @@
+//! The few window calls that differ between Windows (WebView2, Win32) and Linux (WebKitGTK, GTK). Everything else is shared.
+use tao::window::Window;
+use wry::{WebView, WebViewBuilder};
+
+/// Where the hidden recorder page is served from. It must be a secure context for `getUserMedia`: WebView2 needs the https
+/// form of the custom scheme; WebKitGTK serves `orbit://` and wry registers the scheme as secure.
+#[cfg(windows)]
+pub const RECORDER_ORIGIN: &str = "https://orbit.localhost/";
+#[cfg(target_os = "linux")]
+pub const RECORDER_ORIGIN: &str = "orbit://localhost/";
+
+pub trait BuildIn {
+    /// Builds the web view into the window: WebView2 with Orbit's browser switches, or WebKitGTK in tao's GTK box.
+    fn build_in(self, window: &Window) -> wry::Result<WebView>;
+}
+
+impl BuildIn for WebViewBuilder<'_> {
+    #[cfg(windows)]
+    fn build_in(self, window: &Window) -> wry::Result<WebView> {
+        use wry::WebViewBuilderExtWindows;
+        self.with_additional_browser_args(crate::overlay::BROWSER_ARGS)
+            .build(window)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn build_in(self, window: &Window) -> wry::Result<WebView> {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        // build() works on X11 only; the GTK box works on X11 and Wayland.
+        let vbox = window.default_vbox().ok_or(wry::Error::MessageSender)?;
+        self.build_gtk(vbox)
+    }
+}
+
+/// Makes `prefers-color-scheme` follow the theme setting in a page.
+pub fn set_view_theme(view: &WebView, window: &Window, theme: wry::Theme) {
+    #[cfg(windows)]
+    {
+        use wry::WebViewExtWindows;
+        let _ = window;
+        let _ = view.set_theme(theme);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // WebKitGTK follows GTK's dark preference, which tao sets per window.
+        let _ = view;
+        window.set_theme(match theme {
+            wry::Theme::Dark => Some(tao::window::Theme::Dark),
+            wry::Theme::Light => Some(tao::window::Theme::Light),
+            _ => None,
+        });
+    }
+}
+
+/// Title bar and frame colors of a normal window (Settings, Chat). Mica exists on Windows 11 only.
+pub fn style_window(window: &Window, dark: bool, mica: bool) {
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::WindowExtWindows;
+        crate::sys::theme::style_window(window.hwnd(), dark, mica);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = mica;
+        window.set_theme(Some(if dark {
+            tao::window::Theme::Dark
+        } else {
+            tao::window::Theme::Light
+        }));
+    }
+}

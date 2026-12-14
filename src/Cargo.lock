@@ -1070,13 +1070,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "hotkey"
-version = "0.0.0"
-dependencies = [
- "windows",
-]
-
-[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1906,9 +1899,11 @@ dependencies = [
  "base64 0.22.1",
  "futures-util",
  "global-hotkey",
+ "gtk",
  "image",
  "orbit-agent",
  "orbit-core",
+ "orbit-linux",
  "orbit-providers",
  "orbit-win",
  "reqwest",
@@ -1926,10 +1921,19 @@ name = "orbit-core"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "image",
  "regex",
  "serde",
  "serde_json",
  "unicode-normalization",
+]
+
+[[package]]
+name = "orbit-linux"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "orbit-core",
 ]
 
 [[package]]
@@ -1960,7 +1964,7 @@ version = "0.0.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
- "image",
+ "orbit-core",
  "serde_json",
  "windows",
 ]
@@ -2681,16 +2685,6 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
-
-[[package]]
-name = "stream"
-version = "0.0.0"
-dependencies = [
- "futures-util",
- "reqwest",
- "serde_json",
- "tokio",
-]
 
 [[package]]
 name = "string_cache"
@@ -3415,15 +3409,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "webview-gate"
-version = "0.0.0"
-dependencies = [
- "tao",
- "windows",
- "wry",
-]
-
-[[package]]
 name = "webview2-com"
 version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3455,16 +3440,6 @@ dependencies = [
  "thiserror 2.0.21",
  "windows",
  "windows-core",
-]
-
-[[package]]
-name = "win-probe"
-version = "0.0.0"
-dependencies = [
- "aes-gcm",
- "base64 0.22.1",
- "serde_json",
- "windows",
 ]
 
 [[package]]

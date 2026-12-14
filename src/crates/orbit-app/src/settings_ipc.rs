@@ -111,8 +111,8 @@ impl App {
         self.apply_theme(next);
         let _ = self.proxy.send_event(Ev::VoiceEnable(next.voice_commands));
         // Only an installed build may register itself to start with Windows; a dev build would point at its target folder.
-        if orbit_win::autostart::is_installed_build() {
-            orbit_win::autostart::set(next.auto_start);
+        if crate::sys::autostart::is_installed_build() {
+            crate::sys::autostart::set(next.auto_start);
         }
         String::new()
     }

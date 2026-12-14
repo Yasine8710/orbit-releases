@@ -4,11 +4,11 @@
 //! Ported from `region-select.ts` and the screen-tool part of `main.ts`.
 use crate::overlay::{Overlay, Win};
 use crate::pipeline::{Popup, Shared};
+use crate::sys::ocr::{recognize_text, OcrResult};
+use crate::sys::shots::{capture_all, Shot};
+use crate::sys::{clipboard, paths};
 use crate::{App, EscOwner, Ev};
 use orbit_core::region::{drag_rect, parse_drag, screenshot_name, to_image_rect, Rect, Size};
-use orbit_win::ocr::{recognize_text, OcrResult};
-use orbit_win::shots::{capture_all, Shot};
-use orbit_win::{clipboard, paths};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -234,7 +234,7 @@ fn save_png(shot: &Shot) -> bool {
     let (Some(dir), Some(png)) = (paths::pictures().map(|p| p.join("Orbit")), shot.to_png()) else {
         return false;
     };
-    let now = orbit_win::time::local_now();
+    let now = crate::sys::time::local_now();
     std::fs::create_dir_all(&dir).is_ok()
         && std::fs::write(
             dir.join(screenshot_name(now.0, now.1, now.2, now.3, now.4, now.5)),
