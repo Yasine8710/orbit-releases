@@ -31,6 +31,29 @@ src/
 
 Dependencies point downward: `orbit-app` uses everything; `orbit-ui` uses `orbit-core`; `orbit-providers` and `orbit-agent` use `orbit-core`; `orbit-win` and `orbit-audio` use `orbit-core`; `orbit-core` uses nothing but `serde` and the standard library.
 
+## 3.2.1 Linux
+
+`orbit-linux` is the Linux twin of `orbit-win`: the same public functions and types, so `orbit-app` changes only its import.
+
+```rust
+#[cfg(windows)]
+use orbit_win as sys;
+#[cfg(target_os = "linux")]
+use orbit_linux as sys;
+```
+
+No trait sits between them. `tao`, `wry`, `tray-icon` and `global-hotkey` already have Linux backends (GTK, WebKitGTK, AppIndicator, X11); the UI files are shared unchanged. `orbit-core`, `orbit-providers` and `orbit-agent` build and test on Linux as they are (173 tests pass on Ubuntu 24.04).
+
+| orbit-win | orbit-linux |
+|---|---|
+| UI Automation capture, `SendInput` Ctrl+C | X11 PRIMARY selection, XTest Ctrl+C; Wayland primary selection or AT-SPI |
+| Low-level mouse hook (ring wheel) | XInput2 while the ring is open; on Wayland the ring takes input itself |
+| DPAPI | Secret Service |
+| `Windows.Media.Ocr` | Tesseract, else the vision model |
+| Named mutex and event (single instance) | Unix socket in `$XDG_RUNTIME_DIR`, also used by `orbit --ask` |
+| Registry Run key | `~/.config/autostart/orbit.desktop` |
+| `WS_EX_NOACTIVATE` overlays | GTK `accept_focus(false)`, `focus_on_map(false)`, utility hint, keep above |
+
 ## 3.3 Threads
 
 | Thread | Owns | Notes |

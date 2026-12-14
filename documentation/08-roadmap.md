@@ -12,6 +12,19 @@ One phase at a time. A phase starts when the owner says go and the previous phas
 | 5 Computer control | Agent loop, plan approval, SendInput, password-field refusal, vision requests, chips and brackets | M | Rows F-70 to F-75 `verified`; Esc stops within one step; safety tests green |
 | 6 Release | Installer, updater, update dialog and tray states, migration from Orbit, budgets measured, full parity checklist, one-week daily use by the owner | M | All rows `verified`, budgets reported, owner signs off, then a release `v0.1.0` |
 
+## Linux
+
+Tracked in epic #43 (label `linux`, milestone Linux 1.0). Same rule: one phase at a time, each issue on its own branch and PR. Plan: `knowledge/plans/2026-12-14-linux-port.md`.
+
+| Phase | Issues | Exit criteria |
+|---|---|---|
+| L0 Setup | #23 #24 #25 | Linux build and tests green in WSL and CI; Windows reference pictures and numbers recorded; this documentation |
+| L1 Runs on Linux | #26 to #29 | Workspace builds on Linux; tray, single instance, overlays that never take focus; side-by-side pictures match; keys in the Secret Service |
+| L2 Every feature on X11 | #30 to #34 | Every row of 2.8 `done` on X11 |
+| L3 Wayland | #35 to #37 | Shortcut, ring at the cursor, selection and screenshots on GNOME and KDE Wayland |
+| L4 Agent | #38 | Same three scripted tasks as Windows, on X11 and Wayland |
+| L5 Parity check and release | #39 to #42 | Accessibility checks, numbers within 10% of Windows, AppImage and .deb, release |
+
 ## 8.1 Backlog rules
 
 - Features beyond parity go to `knowledge/backlog.md`. None are built before Phase 6 sign-off.
