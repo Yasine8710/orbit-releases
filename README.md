@@ -77,6 +77,7 @@ Get the latest installer from the [**Releases** page](../../releases/latest). Do
 |----------|--------------|
 | `Ctrl+Alt+Space` | Open the action menu for the selected text |
 | `1` to `9`, arrows, `Enter` | Pick an action in the menu |
+| Mouse wheel, then click | Choose an action in the menu, then run it |
 | `Ctrl+Alt+F` | Follow up on the answer |
 | `Ctrl+Alt+C` | Copy the answer |
 | `Ctrl+Alt+V` | Replace your selected text with the answer (only when you press it) |

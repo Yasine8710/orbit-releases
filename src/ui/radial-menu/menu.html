@@ -89,9 +89,10 @@
   @media (prefers-color-scheme: dark) { #bead::before { opacity: 0.45; } }
   #bead::before { content: ""; position: absolute; left: 11px; top: 6px; width: 17px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); filter: blur(1.5px); transform: rotate(-24deg); }
 
-  #hint { left: 50%; top: 298px; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 999px; font: 500 12px/1 var(--font); color: var(--ink-2); white-space: nowrap; }
+  #hint { left: 50%; top: 298px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; font: 500 12px/1 var(--font); color: var(--ink-2); white-space: nowrap; }
   #hint > * { position: relative; z-index: 1; }
-  #hint kbd { padding: 3px 6px; }
+  #hint kbd { padding: 3px 5px; }
+  #hint .wheel { flex: none; } /* the mouse wheel also chooses */
   #hint .sep { width: 3px; }
 
   .open #dial { animation: bloom 280ms var(--ease-out) both; }
@@ -118,7 +119,7 @@
     <div id="arm"><div id="bead" class="glass"></div></div>
     <div id="center" aria-hidden="true"><span id="clabel"></span><kbd id="ckey"></kbd></div>
   </div>
-  <div id="hint" class="glass" aria-hidden="true"><kbd>&larr;</kbd><kbd>&rarr;</kbd> choose <span class="sep"></span><kbd>Enter</kbd> run <span class="sep"></span><kbd>Esc</kbd> close</div>
+  <div id="hint" class="glass" aria-hidden="true"><kbd>&larr;</kbd><kbd>&rarr;</kbd><svg class="wheel" viewBox="0 0 10 14" width="9" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="0.7" y="0.7" width="8.6" height="12.6" rx="4.3"/><path d="M5 3.4v2.6"/></svg> choose <span class="sep"></span><kbd>Enter</kbd> run <span class="sep"></span><kbd>Esc</kbd> close</div>
 </div>
 <script>
   const stage = document.getElementById("stage");
