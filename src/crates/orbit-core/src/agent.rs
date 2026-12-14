@@ -1,0 +1,524 @@
+//! Pure parts of the experimental computer-use agent. Ported from `agent/core.ts`.
+use regex::Regex;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::sync::OnceLock;
+
+pub const MAX_STEPS: usize = 25;
+/// The same action this many times in a row means the model is stuck.
+pub const MAX_REPEATS: usize = 3;
+pub const MAX_TYPE_CHARS: usize = 500;
+pub const MAX_PLAN_STEPS: usize = 12;
+/// The model answers in a 0-1000 grid over the picture, whatever its pixel size.
+pub const COORD_SCALE: f64 = 1000.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum AgentAction {
+    Click {
+        x: f64,
+        y: f64,
+        right: bool,
+        double: bool,
+    },
+    Type {
+        text: String,
+    },
+    Key {
+        combo: String,
+    },
+    Scroll {
+        amount: i32,
+    },
+    Done {
+        summary: String,
+    },
+    Fail {
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    pub action: AgentAction,
+    /// One plain sentence shown before the step runs.
+    pub say: String,
+    /// The model thinks this cannot be undone (send, submit, delete, pay).
+    pub risky: bool,
+}
+
+/// A spoken request becomes an agent task only when it opens with one of these words; everything else stays an ordinary voice question.
+const TRIGGERS: [&str; 4] = ["computer", "agent", "orbit do", "take control"];
+
+/// The task after the trigger word, or None when the transcript is no agent request.
+pub fn agent_task(transcript: &str) -> Option<String> {
+    let t = transcript.trim();
+    let lower: String = t.to_lowercase();
+    let lower = lower.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+    for w in TRIGGERS {
+        if !lower.starts_with(w) {
+            continue;
+        }
+        let rest = &lower[w.len()..];
+        if rest
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        {
+            continue; // "computers are..." is not the trigger
+        }
+        // Cut the same amount off the end of the original text, so the task keeps its own casing.
+        let tail_chars = rest.chars().count();
+        let skip = t.chars().count() - tail_chars;
+        let task: String = t.chars().skip(skip).collect();
+        let task = task
+            .trim_start_matches(|c: char| c.is_whitespace() || ",.:;!-".contains(c))
+            .trim()
+            .to_string();
+        return if task.is_empty() { None } else { Some(task) };
+    }
+    None
+}
+
+const KEY_NAMES: [&str; 14] = [
+    "enter",
+    "tab",
+    "escape",
+    "backspace",
+    "delete",
+    "space",
+    "up",
+    "down",
+    "left",
+    "right",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+];
+const MODS: [&str; 4] = ["ctrl", "alt", "shift", "win"];
+
+/// A key combo like "ctrl+t" or "enter", checked; None if it is not one the helper can press. Alt+F4 and every
+/// Windows-key combo except "win" and "win+d" are refused.
+pub fn normalize_combo(raw: &str) -> Option<String> {
+    static FKEY: OnceLock<Regex> = OnceLock::new();
+    let fkey = FKEY.get_or_init(|| Regex::new(r"^f([1-9]|1[0-2])$").unwrap());
+    let whole = raw.to_lowercase();
+    let whole = whole.trim();
+    if whole == "win" || whole == "win+d" {
+        return Some(whole.to_string()); // Start menu and show desktop: how a task reaches an app that is not on screen
+    }
+    let parts: Vec<String> = raw
+        .to_lowercase()
+        .split('+')
+        .map(|p| p.trim().to_string())
+        .collect();
+    if parts.is_empty() || parts.iter().any(|p| p.is_empty()) {
+        return None;
+    }
+    let key = parts.last()?.clone();
+    let mods = &parts[..parts.len() - 1];
+    let uniq: HashSet<&String> = mods.iter().collect();
+    if uniq.len() != mods.len()
+        || !mods.iter().all(|m| MODS.contains(&m.as_str()))
+        || mods.iter().any(|m| m == "win")
+    {
+        return None;
+    }
+    let single = key.chars().count() == 1
+        && key
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    if !(KEY_NAMES.contains(&key.as_str()) || single || fkey.is_match(&key)) {
+        return None;
+    }
+    if mods.iter().any(|m| m == "alt") && key == "f4" {
+        return None; // closing windows is never the agent's call
+    }
+    Some(parts.join("+"))
+}
+
+fn num(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|n| n.is_finite())
+}
+
+/// The model's answer is untrusted text: pulls out one JSON object and checks every field. None when anything is off.
+pub fn parse_step(raw: &str) -> Option<Step> {
+    let start = raw.find('{')?;
+    let end = raw.rfind('}')?;
+    if end < start {
+        return None;
+    }
+    let o: Value = serde_json::from_str(&raw[start..=end]).ok()?;
+    let obj = o.as_object()?;
+    let say: String = obj
+        .get("say")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().chars().take(200).collect())
+        .unwrap_or_default();
+    let risky = obj.get("risky") == Some(&Value::Bool(true));
+    let a = obj.get("action").and_then(Value::as_str).unwrap_or("");
+    let action = match a {
+        "click" | "double_click" | "right_click" => {
+            let (x, y) = (num(obj.get("x")?)?, num(obj.get("y")?)?);
+            ((0.0..=COORD_SCALE).contains(&x) && (0.0..=COORD_SCALE).contains(&y)).then_some(
+                AgentAction::Click {
+                    x,
+                    y,
+                    right: a == "right_click",
+                    double: a == "double_click",
+                },
+            )
+        }
+        "type" => obj
+            .get("text")
+            .and_then(Value::as_str)
+            .filter(|t| !t.is_empty() && t.encode_utf16().count() <= MAX_TYPE_CHARS)
+            .map(|t| AgentAction::Type { text: t.into() }),
+        "key" => obj
+            .get("combo")
+            .and_then(Value::as_str)
+            .and_then(normalize_combo)
+            .map(|combo| AgentAction::Key { combo }),
+        "scroll" => num(obj.get("amount")?)
+            .filter(|n| *n != 0.0 && n.abs() <= 20.0)
+            .map(|n| AgentAction::Scroll {
+                amount: n.round() as i32,
+            }),
+        "done" => Some(AgentAction::Done {
+            summary: if say.is_empty() {
+                "Done.".into()
+            } else {
+                say.clone()
+            },
+        }),
+        "fail" => Some(AgentAction::Fail {
+            reason: if say.is_empty() {
+                "The task could not be completed.".into()
+            } else {
+                say.clone()
+            },
+        }),
+        _ => None,
+    }?;
+    if say.is_empty() && !matches!(action, AgentAction::Done { .. } | AgentAction::Fail { .. }) {
+        return None; // every step shown for approval needs a sentence
+    }
+    Some(Step { action, say, risky })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// A point on the 0-1000 grid to physical screen pixels of the captured display. `bounds` is that display in physical pixels.
+pub fn grid_to_screen(x: f64, y: f64, bounds: Rect) -> (i32, i32) {
+    let round = |v: f64| (v + 0.5).floor();
+    (
+        (bounds.x + round(x / COORD_SCALE * (bounds.width - 1.0))) as i32,
+        (bounds.y + round(y / COORD_SCALE * (bounds.height - 1.0))) as i32,
+    )
+}
+
+/// Size to shrink a capture to before sending: longest side capped, aspect ratio kept. The model never sees more than this.
+pub fn shot_size(width: u32, height: u32, max_side: u32) -> (u32, u32) {
+    let k = (max_side as f64 / width.max(height) as f64).min(1.0);
+    (
+        ((width as f64 * k).round() as u32).max(1),
+        ((height as f64 * k).round() as u32).max(1),
+    )
+}
+
+/// Compact text for the confirm chip.
+pub fn describe(s: &Step) -> String {
+    let cut = |t: &str| {
+        if t.chars().count() > 60 {
+            format!("{}…", t.chars().take(60).collect::<String>())
+        } else {
+            t.to_string()
+        }
+    };
+    let what = match &s.action {
+        AgentAction::Click { right, double, .. } => (if *double {
+            "Double-click here"
+        } else if *right {
+            "Right-click here"
+        } else {
+            "Click here"
+        })
+        .to_string(),
+        AgentAction::Type { text } => format!("Type \"{}\"", cut(text)),
+        AgentAction::Key { combo } => format!("Press {combo}"),
+        AgentAction::Scroll { amount } => {
+            format!("Scroll {}", if *amount > 0 { "down" } else { "up" })
+        }
+        AgentAction::Done { summary } => summary.clone(),
+        AgentAction::Fail { reason } => reason.clone(),
+    };
+    format!(
+        "{}{}{}",
+        if s.risky { "Cannot be undone. " } else { "" },
+        if s.say.is_empty() {
+            String::new()
+        } else {
+            format!("{} — ", s.say)
+        },
+        what
+    )
+}
+
+/// Whether the last `n` actions are identical, i.e. the loop is going nowhere.
+pub fn stuck(history: &[AgentAction], n: usize) -> bool {
+    history.len() >= n
+        && history[history.len() - n..]
+            .iter()
+            .all(|a| *a == history[history.len() - 1])
+}
+
+/// Which app is in front. `unreadable`: Orbit may not look into it (elevated or protected).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Foreground {
+    pub process: String,
+    pub unreadable: bool,
+}
+
+/// Decides whether a step may touch the screen now. `password` means the click target or focused field is a password box.
+pub fn guard(fg: Option<&Foreground>, password: bool, action: &AgentAction) -> Result<(), String> {
+    let Some(fg) = fg else {
+        return Err("Could not tell which app is in front.".into());
+    };
+    if fg.unreadable {
+        return Err(
+            "That app runs as administrator or is protected; Orbit cannot control it.".into(),
+        );
+    }
+    if password && matches!(action, AgentAction::Click { .. } | AgentAction::Type { .. }) {
+        return Err("That is a password field. Orbit never touches those.".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn triggers_open_a_task() {
+        assert_eq!(
+            agent_task("computer, open Notepad").as_deref(),
+            Some("open Notepad")
+        );
+        assert_eq!(
+            agent_task("Computer open Notepad and type Hello").as_deref(),
+            Some("open Notepad and type Hello")
+        );
+        assert_eq!(
+            agent_task("  Agent: do the thing").as_deref(),
+            Some("do the thing")
+        );
+        assert_eq!(agent_task("orbit do my task").as_deref(), Some("my task"));
+        assert_eq!(
+            agent_task("take control - close the tab").as_deref(),
+            Some("close the tab")
+        );
+    }
+
+    #[test]
+    fn other_speech_is_not_a_task() {
+        assert_eq!(agent_task("computers are great"), None);
+        assert_eq!(agent_task("what is an agent"), None);
+        assert_eq!(agent_task("computer"), None);
+        assert_eq!(agent_task("computer, "), None);
+        assert_eq!(agent_task(""), None);
+    }
+
+    #[test]
+    fn combos_are_checked() {
+        assert_eq!(normalize_combo("Ctrl+T").as_deref(), Some("ctrl+t"));
+        assert_eq!(normalize_combo("enter").as_deref(), Some("enter"));
+        assert_eq!(normalize_combo("win").as_deref(), Some("win"));
+        assert_eq!(normalize_combo("WIN+D").as_deref(), Some("win+d"));
+        assert_eq!(
+            normalize_combo("ctrl+shift+f5").as_deref(),
+            Some("ctrl+shift+f5")
+        );
+        for bad in [
+            "alt+f4",
+            "win+r",
+            "ctrl+win+x",
+            "ctrl+ctrl+a",
+            "ctrl+",
+            "",
+            "ctrl+f13",
+            "ctrl+ab",
+            "super+a",
+        ] {
+            assert_eq!(normalize_combo(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn steps_are_parsed_and_checked() {
+        let s =
+            parse_step(r#"Here you go: {"action":"click","x":500,"y":250,"say":"Open the menu"}"#)
+                .unwrap();
+        assert_eq!(
+            s.action,
+            AgentAction::Click {
+                x: 500.0,
+                y: 250.0,
+                right: false,
+                double: false
+            }
+        );
+        assert_eq!(s.say, "Open the menu");
+        assert!(!s.risky);
+        let r =
+            parse_step(r#"{"action":"right_click","x":1,"y":2,"say":"x","risky":true}"#).unwrap();
+        assert!(r.risky);
+        assert!(matches!(r.action, AgentAction::Click { right: true, .. }));
+        assert_eq!(
+            parse_step(r#"{"action":"type","text":"hello","say":"Typing"}"#)
+                .unwrap()
+                .action,
+            AgentAction::Type {
+                text: "hello".into()
+            }
+        );
+        assert_eq!(
+            parse_step(r#"{"action":"scroll","amount":-3,"say":"Up"}"#)
+                .unwrap()
+                .action,
+            AgentAction::Scroll { amount: -3 }
+        );
+        assert_eq!(
+            parse_step(r#"{"action":"done"}"#).unwrap().action,
+            AgentAction::Done {
+                summary: "Done.".into()
+            }
+        );
+        assert_eq!(
+            parse_step(r#"{"action":"fail","say":"No luck"}"#)
+                .unwrap()
+                .action,
+            AgentAction::Fail {
+                reason: "No luck".into()
+            }
+        );
+    }
+
+    #[test]
+    fn bad_steps_are_refused() {
+        for bad in [
+            "no json here",
+            r#"{"action":"click","x":2000,"y":5,"say":"a"}"#,
+            r#"{"action":"click","x":"5","y":5,"say":"a"}"#,
+            r#"{"action":"click","x":5,"y":5}"#, // no sentence
+            r#"{"action":"type","text":"","say":"a"}"#,
+            r#"{"action":"key","combo":"alt+f4","say":"a"}"#,
+            r#"{"action":"scroll","amount":0,"say":"a"}"#,
+            r#"{"action":"scroll","amount":99,"say":"a"}"#,
+            r#"{"action":"fly","say":"a"}"#,
+            "{broken json}",
+        ] {
+            assert!(parse_step(bad).is_none(), "{bad}");
+        }
+        let long = format!(
+            r#"{{"action":"type","text":"{}","say":"a"}}"#,
+            "a".repeat(501)
+        );
+        assert!(parse_step(&long).is_none());
+    }
+
+    #[test]
+    fn grid_maps_to_the_display() {
+        let b = Rect {
+            x: 100.0,
+            y: 50.0,
+            width: 1001.0,
+            height: 501.0,
+        };
+        assert_eq!(grid_to_screen(0.0, 0.0, b), (100, 50));
+        assert_eq!(grid_to_screen(1000.0, 1000.0, b), (1100, 550));
+        assert_eq!(grid_to_screen(500.0, 500.0, b), (600, 300));
+    }
+
+    #[test]
+    fn captures_shrink_to_the_longest_side() {
+        assert_eq!(shot_size(2560, 1440, 1280), (1280, 720));
+        assert_eq!(shot_size(800, 600, 1280), (800, 600));
+        assert_eq!(shot_size(1, 5000, 1280), (1, 1280));
+    }
+
+    #[test]
+    fn descriptions_say_what_will_happen() {
+        let s = Step {
+            action: AgentAction::Type { text: "hi".into() },
+            say: "Typing a greeting".into(),
+            risky: true,
+        };
+        assert_eq!(
+            describe(&s),
+            "Cannot be undone. Typing a greeting — Type \"hi\""
+        );
+        let k = Step {
+            action: AgentAction::Key {
+                combo: "ctrl+t".into(),
+            },
+            say: String::new(),
+            risky: false,
+        };
+        assert_eq!(describe(&k), "Press ctrl+t");
+    }
+
+    #[test]
+    fn repeats_are_detected() {
+        let a = AgentAction::Key {
+            combo: "tab".into(),
+        };
+        let b = AgentAction::Key {
+            combo: "enter".into(),
+        };
+        assert!(!stuck(&[a.clone(), a.clone()], 3));
+        assert!(stuck(&[b.clone(), a.clone(), a.clone(), a.clone()], 3));
+        assert!(!stuck(&[a.clone(), a.clone(), b, a], 3));
+    }
+
+    #[test]
+    fn the_guard_refuses_password_fields_and_protected_apps() {
+        let ok = Foreground {
+            process: "notepad".into(),
+            unreadable: false,
+        };
+        let click = AgentAction::Click {
+            x: 1.0,
+            y: 1.0,
+            right: false,
+            double: false,
+        };
+        assert!(guard(Some(&ok), false, &click).is_ok());
+        assert!(guard(None, false, &click).is_err());
+        assert!(guard(
+            Some(&Foreground {
+                process: "x".into(),
+                unreadable: true
+            }),
+            false,
+            &click
+        )
+        .is_err());
+        assert!(guard(Some(&ok), true, &click).is_err());
+        assert!(guard(Some(&ok), true, &AgentAction::Type { text: "x".into() }).is_err());
+        assert!(guard(
+            Some(&ok),
+            true,
+            &AgentAction::Key {
+                combo: "enter".into()
+            }
+        )
+        .is_ok());
+    }
+}

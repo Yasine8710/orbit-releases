@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --bead-tint: rgba(47, 107, 220, 0.2);
+    --glass-a: rgba(255, 255, 255, 0.82);
+    --glass-b: rgba(236, 241, 253, 0.78);
+    --hi: rgba(255, 255, 255, 0.95);
+    --hi-soft: rgba(255, 255, 255, 0.7);
+    --line: rgba(255, 255, 255, 0.4);
+    --edge: rgba(14, 24, 56, 0.16);
+    --well: rgba(20, 34, 80, 0.07);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.42, 0.5, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --glass-a: rgba(48, 48, 48, 0.88);
+      --glass-b: rgba(22, 22, 22, 0.86);
+      --hi: rgba(255, 255, 255, 0.3);
+      --hi-soft: rgba(255, 255, 255, 0.12);
+      --line: rgba(255, 255, 255, 0.1);
+      --edge: rgba(0, 0, 0, 0.55);
+      --well: rgba(0, 0, 0, 0.28);
+      --sh: 0, 0, 0;
+      --bead-tint: rgba(255, 255, 255, 0.14);
+    }
+    .item.on { color: #fff; }
+  }
+  html, body { margin: 0; width: 320px; height: 364px; background: transparent; overflow: hidden; user-select: none; font: 600 15px/1.2 var(--font); color: var(--ink); }
+
+  .glass {
+    position: absolute;
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    box-shadow:
+      inset 0 1.5px 0 var(--hi),
+      inset 0 0 0 1px var(--line),
+      inset 0 16px 24px -16px var(--hi-soft),
+      inset 0 -12px 20px -14px rgba(var(--sh), 0.12),
+      0 0 0 0.5px var(--edge),
+      0 2px 5px rgba(var(--sh), 0.12),
+      0 20px 40px -12px rgba(var(--sh), 0.4);
+  }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(90% 55% at 30% 0%, var(--hi-soft), transparent 62%); }
+
+  #stage { position: relative; width: 320px; height: 364px; }
+  #dial { left: 36px; top: 36px; width: 248px; height: 248px; border-radius: 50%; }
+  #well {
+    position: absolute; left: 72px; top: 72px; width: 104px; height: 104px; border-radius: 50%;
+    background: var(--well);
+    box-shadow: inset 0 3px 8px rgba(var(--sh), 0.16), inset 0 -1px 0 var(--hi-soft), 0 0 0 0.5px var(--edge);
+  }
+  #center { position: absolute; left: 72px; top: 72px; width: 104px; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; z-index: 3; }
+  #clabel { max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+  #clabel.swap { animation: swap 200ms var(--ease-out) both; }
+  kbd { font: 600 11px/1 var(--font); padding: 3px 7px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); }
+
+  .item { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; z-index: 2; color: var(--ink-2); transition: color 180ms var(--ease-out), transform 360ms var(--spring); }
+  .item svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .item.on { color: var(--accent); transform: scale(1.16); }
+
+  #arm { position: absolute; left: 124px; top: 124px; width: 0; height: 0; z-index: 1; transition: transform 460ms var(--spring); }
+  #bead { transition: transform 460ms var(--spring); }
+  #bead {
+    left: -27px; top: -117px; width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.5) 42%, var(--bead-tint) 100%);
+    box-shadow:
+      inset 0 1.5px 0 #fff,
+      inset 0 -7px 11px -4px rgba(255, 255, 255, 0.7),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+      0 0 0 0.5px var(--edge),
+      0 6px 14px -3px rgba(var(--sh), 0.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    #bead { background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.14) 44%, rgba(255, 255, 255, 0.2) 100%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -7px 11px -4px rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 0 0 0.5px var(--edge), 0 6px 14px -3px rgba(0, 0, 0, 0.55); }
+  }
+  #bead::after { display: none; }
+  @media (prefers-color-scheme: dark) { #bead::before { opacity: 0.45; } }
+  #bead::before { content: ""; position: absolute; left: 11px; top: 6px; width: 17px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); filter: blur(1.5px); transform: rotate(-24deg); }
+
+  #hint { left: 50%; top: 298px; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 999px; font: 500 12px/1 var(--font); color: var(--ink-2); white-space: nowrap; }
+  #hint > * { position: relative; z-index: 1; }
+  #hint kbd { padding: 3px 6px; }
+  #hint .sep { width: 3px; }
+
+  .open #dial { animation: bloom 280ms var(--ease-out) both; }
+  .open .item { animation: pop 340ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 26ms + 70ms); }
+  .open #bead { animation: drop 380ms var(--spring) 160ms backwards; }
+  .open #center { animation: rise 260ms var(--ease-out) 120ms backwards; }
+  .open #hint { animation: rise 280ms var(--ease-out) 180ms backwards; }
+
+  @keyframes bloom { from { opacity: 0; transform: scale(0.5); filter: blur(12px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+  @keyframes drop { from { opacity: 0; transform: scale(0.3); } }
+  @keyframes rise { from { opacity: 0; translate: 0 6px; } }
+  @keyframes swap { from { opacity: 0; translate: 0 4px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .open #dial, .open .item, .open #bead, .open #center, .open #hint, #clabel.swap { animation: none; }
+    .item, #arm, #bead { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="dial" class="glass" role="menu" aria-label="Orbit actions">
+    <div id="well"></div>
+    <div id="arm"><div id="bead" class="glass"></div></div>
+    <div id="center" aria-hidden="true"><span id="clabel"></span><kbd id="ckey"></kbd></div>
+  </div>
+  <div id="hint" class="glass" aria-hidden="true"><kbd>&larr;</kbd><kbd>&rarr;</kbd> choose <span class="sep"></span><kbd>Enter</kbd> run <span class="sep"></span><kbd>Esc</kbd> close</div>
+</div>
+<script>
+  const stage = document.getElementById("stage");
+  const dial = document.getElementById("dial");
+  const arm = document.getElementById("arm");
+  const bead = document.getElementById("bead");
+  const clabel = document.getElementById("clabel");
+  const ckey = document.getElementById("ckey");
+  const C = 124, R = 90;
+  let angle = 0, shown = -1, items = [], built = "";
+
+  const ICONS = {
+    translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
+    explain: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
+    examples: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    synonyms: '<circle cx="9" cy="12" r="5.4"/><circle cx="15" cy="12" r="5.4"/>',
+    rewrite: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20z"/><path d="M14.5 6.3l3.2 3.2"/>',
+    fix: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    simplify: '<path d="M4 9h16M4 15h10"/>',
+    summarize: '<path d="M4 6.5h16M4 12h11M4 17.5h6"/>',
+    screenshot: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.2"/>',
+    ocr: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 10.5h8M8 14h5"/>',
+  };
+
+  function build(actions) {
+    items = actions.map((a, i) => {
+      const t = (i / actions.length) * 2 * Math.PI - Math.PI / 2;
+      const el = document.createElement("div");
+      el.className = "item";
+      el.style.setProperty("--i", i);
+      el.style.left = C + R * Math.cos(t) + "px";
+      el.style.top = C + R * Math.sin(t) + "px";
+      el.dataset.id = a.id;
+      el.setAttribute("role", "menuitem");
+      el.setAttribute("aria-label", i < 9 ? a.label + " (key " + (i + 1) + ")" : a.label);
+      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+      dial.appendChild(el);
+      return el;
+    });
+    shown = -1;
+  }
+
+  // The ring can be reordered after it opens: same slots, new icons and key hints.
+  function relabel(actions) {
+    items.forEach((el, i) => {
+      const a = actions[i];
+      if (el.dataset.id === a.id) return;
+      el.dataset.id = a.id;
+      el.setAttribute("aria-label", a.label + " (key " + (i + 1) + ")");
+      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+    });
+    shown = -1; // force the centre label to refresh
+  }
+
+  function select(actions, index) {
+    // The droplet takes the short way round: keep a running angle instead of snapping back from last to first.
+    const target = (index * 360) / actions.length;
+    const delta = ((((target - angle) % 360) + 540) % 360) - 180;
+    angle += delta;
+    arm.style.transform = "rotate(" + angle + "deg)";
+    bead.style.transform = "rotate(" + -angle + "deg)";
+    items.forEach((el, i) => {
+      el.classList.toggle("on", i === index);
+      if (i === index) el.setAttribute("aria-current", "true");
+      else el.removeAttribute("aria-current");
+    });
+    if (shown !== index) {
+      clabel.textContent = actions[index].label;
+      ckey.textContent = index < 9 ? String(index + 1) : "";
+      ckey.hidden = index >= 9;
+      clabel.classList.remove("swap");
+      void clabel.offsetWidth;
+      clabel.classList.add("swap");
+      shown = index;
+    }
+  }
+
+  window.orbit.onState(({ actions, index, reveal }) => {
+    const sig = JSON.stringify(actions.map((x) => x.id + ":" + x.label).sort());
+    if (sig !== built) { // a custom action was added, renamed or removed: rebuild
+      items.forEach((el) => el.remove());
+      build(actions);
+      built = sig;
+    } else relabel(actions); // same set, new order
+    if (reveal) {
+      angle = (index * 360) / actions.length;
+      arm.style.transition = bead.style.transition = "none";
+      arm.style.transform = "rotate(" + angle + "deg)";
+      bead.style.transform = "rotate(" + -angle + "deg)";
+      void arm.offsetWidth;
+      arm.style.transition = bead.style.transition = "";
+      shown = -1;
+      stage.classList.remove("open");
+      void stage.offsetWidth;
+      stage.classList.add("open");
+    }
+    select(actions, index);
+  });
+</script>
+</body>
+</html>

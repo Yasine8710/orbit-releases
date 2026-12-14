@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --danger: #c42b20;
+    --glass-a: rgba(255, 255, 255, 0.9);
+    --glass-b: rgba(238, 243, 254, 0.84);
+    --hi: rgba(255, 255, 255, 0.98);
+    --hi-soft: rgba(255, 255, 255, 0.75);
+    --line: rgba(255, 255, 255, 0.45);
+    --edge: rgba(14, 24, 56, 0.16);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --danger: #ff7b72;
+      --glass-a: rgba(46, 46, 46, 0.94);
+      --glass-b: rgba(22, 22, 22, 0.92);
+      --hi: rgba(255, 255, 255, 0.3);
+      --hi-soft: rgba(255, 255, 255, 0.1);
+      --line: rgba(255, 255, 255, 0.1);
+      --edge: rgba(0, 0, 0, 0.55);
+      --sh: 0, 0, 0;
+    }
+  }
+  html, body { margin: 0; width: 264px; height: 72px; background: transparent; overflow: hidden; user-select: none; font: 500 13px/1 var(--font); color: var(--ink); }
+  #chip {
+    position: relative; box-sizing: border-box; margin: 16px 16px 24px; height: 32px; padding: 0 12px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 999px;
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    box-shadow: inset 0 1.5px 0 var(--hi), inset 0 0 0 1px var(--line), 0 0 0 0.5px var(--edge), 0 2px 4px rgba(var(--sh), 0.12), 0 12px 24px -8px rgba(var(--sh), 0.4);
+    animation: enter 300ms var(--ease-out) both;
+  }
+  #chip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(80% 60% at 28% 0%, var(--hi-soft), transparent 70%); }
+  #chip > * { position: relative; z-index: 1; }
+  .wave { display: flex; align-items: center; gap: 2.5px; height: 14px; color: var(--accent); }
+  .wave i { width: 2.5px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: center; animation: beat 900ms ease-in-out infinite; }
+  .rec { display: none; flex: none; width: 9px; height: 9px; margin-right: -2px; border-radius: 50%; background: var(--danger); animation: pulse 1.1s ease-in-out infinite; }
+  #chip.live .rec { display: block; }
+  #chip.live .wave i { animation: none; transform: scaleY(0.18); transition: transform 70ms linear; }
+  .wave i:nth-child(2) { animation-delay: -0.2s; } .wave i:nth-child(3) { animation-delay: -0.45s; } .wave i:nth-child(4) { animation-delay: -0.1s; } .wave i:nth-child(5) { animation-delay: -0.6s; }
+  #msg { flex: 1 1 auto; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stop { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+  kbd { font: 600 10.5px/1 var(--font); padding: 3px 6px; border-radius: 6px; background: rgba(var(--sh), 0.08); color: var(--ink); }
+  #chip.err { color: var(--danger); }
+  #chip.err .wave i { animation: none; transform: scaleY(0.25); color: var(--danger); }
+  #chip.err .stop { display: none; }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px) scale(0.94); filter: blur(5px); } to { opacity: 1; transform: none; filter: blur(0); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes beat { 0%, 100% { transform: scaleY(0.28); } 50% { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { #chip { animation: none; } .wave i { animation: none; transform: scaleY(0.7); } .rec { animation: none; } #chip.live .wave i { transition: none; } }
+</style>
+</head>
+<body>
+<div id="chip" role="status" aria-live="polite"><span class="rec" aria-hidden="true"></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="msg">Reading aloud</span><span class="stop"><kbd>Esc</kbd> <span id="hint">stop</span></span></div>
+<script>
+  const chip = document.getElementById("chip");
+  const msg = document.getElementById("msg");
+  const hint = document.getElementById("hint");
+  const bars = chip.querySelectorAll(".wave i");
+  const SHAPE = [0.55, 0.8, 1, 0.85, 0.6]; // the middle bar moves most, so the meter reads as a voice
+  let gen = 0;
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function loadVoices() {
+    let voices = speechSynthesis.getVoices();
+    for (let i = 0; i < 15 && !voices.length; i++) { // the voice list fills in asynchronously
+      await wait(100);
+      voices = speechSynthesis.getVoices();
+    }
+    return voices;
+  }
+
+  // The user's voice wins unless the text is in another script and an installed voice speaks it.
+  function pick(voices, name, lang) {
+    const preferred = voices.find((v) => v.name === name);
+    if (lang) {
+      if (preferred && preferred.lang.toLowerCase().startsWith(lang)) return preferred;
+      const match = voices.find((v) => v.lang.toLowerCase().startsWith(lang));
+      if (match) return match;
+    }
+    return preferred || null;
+  }
+
+  function finish(my, res) {
+    if (my !== gen) return;
+    if (!res.ok) { chip.className = "err"; msg.textContent = res.error; }
+    window.orbit.speechDone(res);
+  }
+
+  // Neural voices: the main process sends mp3 chunks; they play in order through a hidden <audio>.
+  const audio = new Audio();
+  let queue = [], playing = false, lastIn = false, audioRate = 1, audioGen = 0;
+  function stopAudio() {
+    audio.pause();
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.removeAttribute("src");
+    queue = []; playing = false; lastIn = false;
+  }
+  function playNext(my) {
+    if (my !== gen) return;
+    const item = queue.shift();
+    if (!item) { playing = false; if (lastIn) finish(my, { ok: true }); return; }
+    playing = true;
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.src = URL.createObjectURL(new Blob([item], { type: item[0] === 0x52 && item[1] === 0x49 ? "audio/wav" : "audio/mpeg" }));
+    audio.playbackRate = audioRate; // pitch is preserved by default
+    audio.onended = () => playNext(my);
+    audio.onerror = () => finish(my, { ok: false, error: "Could not play audio." });
+    audio.play().catch(() => finish(my, { ok: false, error: "Could not play audio." }));
+  }
+  window.orbit.onSpeechAudio(({ data, last }) => {
+    if (audioGen !== gen) return;
+    queue.push(data);
+    if (last) lastIn = true;
+    if (!playing) playNext(gen);
+  });
+
+  window.orbit.onSpeechStop(() => { gen++; speechSynthesis.cancel(); stopAudio(); });
+
+  window.orbit.onSpeech(async ({ mode, chunks, voice, rate, lang, error, label, level, cancel }) => {
+    if (mode === "level") { // voice commands: the microphone level, many times a second, so it must not restart anything
+      bars.forEach((b, i) => (b.style.transform = "scaleY(" + (0.18 + 0.82 * Math.min(1, level * SHAPE[i])) + ")"));
+      return;
+    }
+    const my = ++gen;
+    speechSynthesis.cancel();
+    stopAudio();
+    chip.className = mode === "listen" ? "live" : "";
+    bars.forEach((b) => (b.style.transform = ""));
+    hint.textContent = mode === "listen" || cancel ? "cancel" : "stop"; // Esc during voice commands cancels the request
+    chip.style.animation = "none"; // restart the entrance
+    void chip.offsetWidth;
+    chip.style.animation = "";
+    msg.textContent = mode === "status" ? label : mode === "listen" ? "Listening" : "Reading aloud";
+    if (mode === "status" || mode === "listen") return;
+    if (mode === "error") return finish(my, { ok: false, error });
+    if (mode === "audio") { audioRate = rate; audioGen = my; return; }
+    const v = pick(await loadVoices(), voice, lang);
+    if (my !== gen) return;
+    let i = 0;
+    const next = () => {
+      if (my !== gen) return;
+      if (i >= chunks.length) return finish(my, { ok: true });
+      const u = new SpeechSynthesisUtterance(chunks[i++]);
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = rate;
+      u.onend = next;
+      u.onerror = (e) => {
+        if (e.error === "canceled" || e.error === "interrupted") return;
+        finish(my, { ok: false, error: e.error === "synthesis-unavailable" ? "No Windows voice available." : "Could not read aloud." });
+      };
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+</script>
+</body>
+</html>

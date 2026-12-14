@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --glass-a: rgba(255, 255, 255, 0.9);
+    --glass-b: rgba(236, 241, 253, 0.86);
+    --edge: rgba(14, 24, 56, 0.16);
+    --sh: 12, 22, 52;
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --glass-a: rgba(48, 48, 48, 0.92);
+      --glass-b: rgba(22, 22, 22, 0.9);
+      --edge: rgba(0, 0, 0, 0.55);
+      --sh: 0, 0, 0;
+    }
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; cursor: crosshair; font: 500 12px/1 var(--font); color: var(--ink); }
+  #dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.28); }
+  /* While dragging the frame itself dims everything around it, so the chosen area stays at full brightness. */
+  #sel { position: fixed; display: none; box-sizing: border-box; border: 2px solid var(--accent); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.28); }
+  .pill {
+    position: fixed; display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    box-shadow: 0 0 0 0.5px var(--edge), 0 2px 5px rgba(var(--sh), 0.12), 0 14px 30px -10px rgba(var(--sh), 0.4);
+  }
+  #hint { left: 50%; top: 24px; transform: translateX(-50%); color: var(--ink-2); }
+  #size { display: none; font-variant-numeric: tabular-nums; }
+  kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); }
+</style>
+</head>
+<body>
+<div id="dim"></div>
+<div id="sel"></div>
+<div id="size" class="pill" aria-hidden="true"></div>
+<div id="hint" class="pill" aria-hidden="true">Drag to select an area <kbd>Esc</kbd> cancel</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const sel = $("sel"), size = $("size"), dim = $("dim"), hint = $("hint");
+  let start = null, cur = null;
+
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+  // The rectangle between the press point and the pointer, kept inside the window.
+  function box() {
+    const x0 = clamp(Math.min(start.x, cur.x), 0, innerWidth), x1 = clamp(Math.max(start.x, cur.x), 0, innerWidth);
+    const y0 = clamp(Math.min(start.y, cur.y), 0, innerHeight), y1 = clamp(Math.max(start.y, cur.y), 0, innerHeight);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  function draw() {
+    const on = !!start;
+    dim.style.display = on ? "none" : "block";
+    hint.style.display = on ? "none" : "flex";
+    sel.style.display = size.style.display = on ? "block" : "none";
+    if (!on) return;
+    const b = box();
+    sel.style.left = b.x + "px";
+    sel.style.top = b.y + "px";
+    sel.style.width = b.w + "px";
+    sel.style.height = b.h + "px";
+    size.textContent = Math.round(b.w * devicePixelRatio) + " × " + Math.round(b.h * devicePixelRatio);
+    size.style.display = "flex";
+    size.style.left = clamp(b.x + b.w - size.offsetWidth, 0, innerWidth - size.offsetWidth) + "px";
+    size.style.top = (b.y + b.h + 8 + size.offsetHeight > innerHeight ? Math.max(b.y + b.h - size.offsetHeight - 8, 0) : b.y + b.h + 8) + "px";
+  }
+
+  addEventListener("pointerdown", (e) => {
+    if (e.button === 2) return window.orbit.regionCancel();
+    if (e.button !== 0) return;
+    start = cur = { x: e.clientX, y: e.clientY };
+    document.body.setPointerCapture(e.pointerId); // keeps the drag alive when the pointer leaves this display
+    draw();
+  });
+  addEventListener("pointermove", (e) => {
+    if (!start) return;
+    cur = { x: e.clientX, y: e.clientY };
+    draw();
+  });
+  addEventListener("pointerup", (e) => {
+    if (!start || e.button !== 0) return;
+    cur = { x: e.clientX, y: e.clientY };
+    const s = start;
+    start = null;
+    draw();
+    window.orbit.regionDone({ x0: s.x, y0: s.y, x1: cur.x, y1: cur.y, vw: innerWidth, vh: innerHeight });
+  });
+  addEventListener("pointercancel", () => { start = null; draw(); });
+  addEventListener("contextmenu", (e) => { e.preventDefault(); window.orbit.regionCancel(); });
+</script>
+</body>
+</html>

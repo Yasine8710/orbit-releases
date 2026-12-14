@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' file:" />
+<title>Orbit recorder</title>
+</head>
+<body>
+<!-- Hidden page, never shown. It opens the microphone only between a start and a stop from the main process. -->
+<script>
+  // voice-wav, as Orbit compiles it from voice-wav.ts: downsample, loudness meter and WAV encoding.
+  const wav = (() => {
+    const WAV_RATE = 16000;
+    function downsample(input, from, to = WAV_RATE) {
+      if (!(from > to)) return input;
+      const ratio = from / to;
+      const out = new Float32Array(Math.floor(input.length / ratio));
+      for (let i = 0; i < out.length; i++) {
+        const a = Math.floor(i * ratio);
+        const b = Math.min(input.length, Math.max(a + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        for (let j = a; j < b; j++) sum += input[j];
+        out[i] = sum / (b - a);
+      }
+      return out;
+    }
+    function levelOf(samples) {
+      if (!samples.length) return 0;
+      let sum = 0;
+      for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+      const rms = Math.sqrt(sum / samples.length);
+      if (rms <= 0) return 0;
+      return Math.min(1, Math.max(0, (20 * Math.log10(rms) + 50) / 42));
+    }
+    function encodeWav(samples, rate = WAV_RATE) {
+      const bytes = samples.length * 2;
+      const out = new Uint8Array(44 + bytes);
+      const v = new DataView(out.buffer);
+      const tag = (o, s) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };
+      tag(0, "RIFF"); v.setUint32(4, 36 + bytes, true); tag(8, "WAVE");
+      tag(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      tag(36, "data"); v.setUint32(40, bytes, true);
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        v.setInt16(44 + i * 2, Math.round(s < 0 ? s * 0x8000 : s * 0x7fff), true);
+      }
+      return out;
+    }
+    return { WAV_RATE, downsample, levelOf, encodeWav };
+  })();
+</script>
+<script>
+  const MAX_MS = 30500; // main ends a recording at 30 s; this only backs it up if main goes quiet
+  let live = null; // the open microphone: { stream, ctx, src, node, chunks, timer }
+  let attempt = 0; // bumped by every start and stop, so a start still waiting for the device can tell it was cancelled
+
+  // Closes everything. The tracks are stopped first: that is what turns the microphone off.
+  function shut() {
+    const l = live;
+    live = null;
+    if (!l) return null;
+    clearTimeout(l.timer);
+    l.node.onaudioprocess = null;
+    l.stream.getTracks().forEach((t) => t.stop());
+    try { l.src.disconnect(); l.node.disconnect(); } catch (e) {}
+    const rate = l.ctx.sampleRate;
+    l.ctx.close().catch(() => {});
+    return { chunks: l.chunks, rate };
+  }
+
+  function end(send, id) {
+    attempt++;
+    const got = shut();
+    if (!send || !got) return;
+    let n = 0;
+    for (const c of got.chunks) n += c.length;
+    const all = new Float32Array(n);
+    let at = 0;
+    for (const c of got.chunks) { all.set(c, at); at += c.length; }
+    window.rec.audio(id, wav.encodeWav(wav.downsample(all, got.rate), Math.min(got.rate, wav.WAV_RATE)));
+  }
+
+  async function begin(id) {
+    shut();
+    const my = ++attempt;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    } catch (e) {
+      if (my === attempt) window.rec.fail(id, e && e.name === "NotFoundError" ? "nomic" : e && (e.name === "NotAllowedError" || e.name === "NotReadableError") ? "blocked" : "error");
+      return;
+    }
+    if (my !== attempt) { stream.getTracks().forEach((t) => t.stop()); return; } // stopped while the device was opening
+    try {
+      const ctx = new AudioContext({ sampleRate: wav.WAV_RATE });
+      const src = ctx.createMediaStreamSource(stream);
+      const node = ctx.createScriptProcessor(1024, 1, 1);
+      const chunks = [];
+      node.onaudioprocess = (e) => {
+        const data = new Float32Array(e.inputBuffer.getChannelData(0)); // a copy: the engine reuses its buffer
+        chunks.push(data);
+        window.rec.level(id, wav.levelOf(data));
+      };
+      src.connect(node);
+      node.connect(ctx.destination); // needed for the callback to run; the output stays silent
+      live = { stream, ctx, src, node, chunks, timer: setTimeout(() => end(true, id), MAX_MS) };
+      await ctx.resume();
+      if (my === attempt) window.rec.ready(id);
+    } catch (e) {
+      stream.getTracks().forEach((t) => t.stop());
+      shut();
+      window.rec.fail(id, "error");
+    }
+  }
+
+  let current = 0;
+  window.rec.onStart((id) => { current = id; begin(id); });
+  window.rec.onStop((send) => end(send, current));
+</script>
+</body>
+</html>

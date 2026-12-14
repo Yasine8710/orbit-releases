@@ -12,7 +12,7 @@ Select text in any Windows app, press one shortcut, and pick what to do with it.
 <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-blue" alt="Windows 10 and 11">
 <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Free">
 <img src="https://img.shields.io/badge/account-none-lightgrey" alt="No account">
-<a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit-releases/total?label=downloads&color=2457D6" alt="Total downloads, all versions"></a>
+<a href="../../releases"><img src="https://img.shields.io/github/downloads/Yasine8710/orbit/total?label=downloads&color=2457D6" alt="Total downloads, all versions"></a>
 
 <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-2457D6?style=for-the-badge" alt="Download Orbit for Windows"></a>
 
@@ -25,6 +25,8 @@ Select text in any Windows app, press one shortcut, and pick what to do with it.
 Select text in a browser, a PDF, a chat or an editor, press **Ctrl+Alt+Space**, and a ring of actions opens at your pointer: translate, explain, rewrite, fix, summarize and more. The answer streams into a small box beside it, where you can copy it, paste it over your selection, or ask a follow-up.
 
 Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) or run a local Ollama model.
+
+**Now built in Rust.** Orbit 1.0 is a full rewrite: one small native exe with its windows drawn by the WebView2 already in Windows, no bundled Chromium or Node. The installer went from 122 MB to 4.6 MB, with the same features, shortcuts and settings.
 
 ## See it in action
 
@@ -49,11 +51,12 @@ Orbit is free, and you bring your own AI key (Anthropic, Google Gemini, OpenAI) 
 
 ## Download
 
-Get the latest installer from the [**Releases** page](../../releases/latest). Download `Orbit-Setup-<version>.exe` and run it.
+Get the latest installer from the [**Releases** page](../../releases/latest). Download `Orbit-RS-Setup-<version>.exe` and run it (`/S` installs silently).
 
 - **Needs:** Windows 10 or 11, 64-bit.
 - **SmartScreen:** the installer is not code-signed yet, so Windows may warn you. Choose *More info*, then *Run anyway*.
 - **Updating:** Orbit tells you when a newer version is out and downloads it in the background, then asks whether to restart now or later. Later installs when you quit Orbit. Turn off *Check for updates* in Settings to stop all update traffic.
+- **Coming from Orbit 0.0.18?** That older build does not offer this update. Uninstall it in *Apps & features*, then install the new one; both use the same shortcuts.
 - **Uninstalling:** use *Apps & features* in Windows. Your settings are kept in case you reinstall.
 
 ## Get started in 2 minutes
@@ -126,6 +129,19 @@ Every shortcut can be changed in Settings.
 - You need your own API key for Anthropic, Gemini or OpenAI, and those providers may charge for use. Ollama is free.
 - Some error messages and screen-reader labels stay in English.
 
+## Build from source
+
+This repository holds Orbit's Rust source. You need Windows 10 or 11 and a Rust toolchain (MSVC).
+
+```
+cd src
+cargo test --workspace
+cargo build --release -p orbit-app
+cargo build --release -p orbit-setup
+```
+
+The installer lands in `src/target/release/Orbit-RS-Setup.exe`. Engineering docs are in [documentation/](documentation/README.md), rules for contributors in [CLAUDE.md](CLAUDE.md). MIT license.
+
 ## Help and feedback
 
-This page only hosts the installers and the media you see above. If something doesn't work, open an [issue](../../issues) and say which Orbit version you have (Settings, About).
+This repository holds Orbit's source, its installers and the media you see above. If something doesn't work, open an [issue](../../issues) and say which Orbit version you have (Settings, About).

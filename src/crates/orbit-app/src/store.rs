@@ -1,0 +1,138 @@
+//! Settings and key files. Orbit-RS writes to `%APPDATA%\orbit-rs`; until sign-off it reads Orbit's `%APPDATA%\orbit` as a fallback.
+use orbit_core::history::{
+    delete_entry, parse_history, prune_old, push_entry, HistoryEntry, HISTORY_DAYS, MAX_ENTRIES,
+};
+use orbit_core::settings::{migrate_settings, Settings};
+use orbit_win::secrets::Secrets;
+use serde_json::Value;
+use std::path::PathBuf;
+
+pub struct Store {
+    pub dir: PathBuf,
+    pub orbit_dir: PathBuf,
+}
+
+fn read_json(p: &std::path::Path) -> Option<Value> {
+    let b = std::fs::read(p).ok()?;
+    serde_json::from_slice(b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b)).ok()
+}
+
+impl Store {
+    pub fn new() -> Store {
+        let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
+        let dir = std::env::var_os("ORBIT_RS_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| roaming.join("orbit-rs"));
+        Store {
+            dir,
+            orbit_dir: roaming.join("orbit"),
+        }
+    }
+
+    pub fn load_settings(&self) -> Settings {
+        let file = read_json(&self.dir.join("settings.json"))
+            .or_else(|| read_json(&self.orbit_dir.join("settings.json")));
+        migrate_settings(&file.unwrap_or(Value::Null))
+    }
+
+    /// Used by the Settings window in Phase 2.
+    #[allow(dead_code)]
+    pub fn save_settings(&self, s: &Settings) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        std::fs::write(
+            self.dir.join("settings.json"),
+            serde_json::to_vec_pretty(s).unwrap(),
+        )
+    }
+
+    pub fn secrets(&self) -> Secrets {
+        Secrets {
+            dir: self.dir.clone(),
+            orbit_dir: self.orbit_dir.is_dir().then(|| self.orbit_dir.clone()),
+        }
+    }
+
+    /// The key for a provider: environment variables (dev only, never stored), then the stored key.
+    pub fn key(&self, provider: &str) -> Option<String> {
+        let env = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
+        env("ORBIT_API_KEY")
+            .or_else(|| env(&format!("{}_API_KEY", provider.to_uppercase())))
+            .or_else(|| self.secrets().get(provider))
+    }
+
+    // ---- history: opt-in, plain JSON, local only; never logged or sent anywhere ----
+
+    fn history_file(&self) -> PathBuf {
+        self.dir.join("history.json")
+    }
+
+    fn history_write(&self, list: &[HistoryEntry]) -> bool {
+        std::fs::create_dir_all(&self.dir).is_ok()
+            && std::fs::write(self.history_file(), serde_json::to_vec(list).unwrap()).is_ok()
+    }
+
+    /// Entries older than 7 days are deleted from disk whenever the log is touched, whether or not history is still on.
+    pub fn history_list(&self) -> Vec<HistoryEntry> {
+        let all = read_json(&self.history_file())
+            .map(|v| parse_history(&v))
+            .unwrap_or_default();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        match prune_old(&all, now, HISTORY_DAYS) {
+            Some(kept) => {
+                self.history_write(&kept);
+                kept
+            }
+            None => all,
+        }
+    }
+
+    pub fn history_add(&self, entry: HistoryEntry) {
+        let _ = self.history_write(&push_entry(&self.history_list(), entry, MAX_ENTRIES));
+        // best-effort; never block the action
+    }
+
+    /// False when no entry has this timestamp or the write failed.
+    pub fn history_remove(&self, at: i64) -> bool {
+        match delete_entry(&self.history_list(), at) {
+            Some(next) => self.history_write(&next),
+            None => false,
+        }
+    }
+
+    pub fn history_clear(&self) {
+        let _ = std::fs::remove_file(self.history_file());
+    }
+
+    // ---- markers: first-run and tutorial. Orbit's own markers count too, so the tour does not replay after migration ----
+
+    pub fn marker_seen(&self, name: &str) -> bool {
+        self.dir.join(name).exists() || self.orbit_dir.join(name).exists()
+    }
+
+    pub fn write_marker(&self, name: &str) {
+        // If this fails the tour or notice simply shows again next launch.
+        if std::fs::create_dir_all(&self.dir).is_ok() {
+            let _ = std::fs::write(self.dir.join(name), "seen");
+        }
+    }
+
+    // ---- update reminder: {version, at} when the user last answered "Later" ----
+
+    pub fn last_reminder(&self) -> Option<(String, i64)> {
+        let v = read_json(&self.dir.join("update-reminded"))?;
+        Some((v["version"].as_str()?.to_string(), v["at"].as_i64()?))
+    }
+
+    pub fn remember_later(&self, version: &str, at: i64) {
+        // Worst case the dialog shows again at the next launch.
+        if std::fs::create_dir_all(&self.dir).is_ok() {
+            let _ = std::fs::write(
+                self.dir.join("update-reminded"),
+                serde_json::json!({"version": version, "at": at}).to_string(),
+            );
+        }
+    }
+}

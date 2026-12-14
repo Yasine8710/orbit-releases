@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.78);
+    --accent: #2a62d0;
+    --on-accent: #fff;
+    --selected: rgba(42, 98, 208, 0.35);
+    --glass-a: rgba(255, 255, 255, 0.92);
+    --glass-b: rgba(236, 241, 253, 0.9);
+    --edge: rgba(14, 24, 56, 0.16);
+    --well: rgba(20, 34, 80, 0.08);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5; --ink-2: rgba(245, 245, 245, 0.7); --accent: #ffffff; --on-accent: #0a0a0a; --selected: rgba(255, 255, 255, 0.28);
+      --glass-a: rgba(48, 48, 48, 0.95); --glass-b: rgba(22, 22, 22, 0.93);
+      --edge: rgba(0, 0, 0, 0.55); --well: rgba(0, 0, 0, 0.28);
+    }
+  }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: rgba(0, 0, 0, 0.5); font: 600 15px/1.35 var(--font); color: var(--ink); user-select: none; }
+  .glass { position: absolute; background: linear-gradient(158deg, var(--glass-a), var(--glass-b)); box-shadow: 0 0 0 0.5px var(--edge), 0 2px 5px rgba(0, 0, 0, 0.15), 0 20px 40px -12px rgba(0, 0, 0, 0.45); }
+  .mock { opacity: 0; transition: opacity 300ms var(--ease); pointer-events: none; }
+  .mock.on { opacity: 1; }
+
+  #sample { padding: 14px 18px; border-radius: 12px; font-weight: 500; font-size: 17px; white-space: nowrap; }
+  #sample span { background: transparent; border-radius: 3px; transition: background 700ms linear; }
+  #sample.sel span { background: var(--selected); }
+
+  #dial { width: 248px; height: 248px; border-radius: 50%; }
+  #well { position: absolute; left: 72px; top: 72px; width: 104px; height: 104px; border-radius: 50%; background: var(--well); box-shadow: inset 0 3px 8px rgba(12, 22, 52, 0.16); }
+  .item { position: absolute; width: 64px; margin: -14px 0 0 -32px; text-align: center; font-size: 12px; color: var(--ink-2); padding: 6px 0; border-radius: 10px; transition: all 220ms var(--ease); }
+  .item.on { color: var(--on-accent); background: var(--accent); transform: scale(1.14); }
+
+  #stack { width: 220px; padding: 8px; border-radius: 14px; }
+  .srow { height: 34px; padding: 0 12px; display: flex; align-items: center; border-radius: 9px; font-size: 13px; color: var(--ink-2); transition: all 220ms var(--ease); }
+  .srow.on { color: var(--on-accent); background: var(--accent); }
+  #flash { width: 48px; height: 48px; background: none; box-shadow: none; }
+  #flash i { position: absolute; width: 14px; height: 14px; border: 0 solid #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
+  #flash.on { animation: snap 1400ms var(--ease) infinite; }
+  @keyframes snap { 0% { transform: scale(2); opacity: 0; } 25%, 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.9); opacity: 0; } }
+  #chip { width: 264px; height: 72px; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 18px; color: var(--accent); }
+  .wave i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: beat 900ms ease-in-out infinite; }
+  .wave i:nth-child(2) { animation-delay: -0.2s; } .wave i:nth-child(3) { animation-delay: -0.45s; } .wave i:nth-child(4) { animation-delay: -0.1s; } .wave i:nth-child(5) { animation-delay: -0.6s; }
+  @keyframes beat { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+
+  #popup { width: 300px; padding: 14px 16px; border-radius: 14px; font-weight: 500; }
+  #popup b { display: block; margin-bottom: 6px; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  #chat { width: 380px; padding: 12px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; font-weight: 500; font-size: 13.5px; }
+  #chat .chead { display: flex; justify-content: flex-end; }
+  #chat .cnew { font-size: 12px; padding: 5px 10px; border-radius: 8px; background: var(--well); color: var(--ink-2); }
+  #chat .msg { max-width: 78%; padding: 9px 12px; border-radius: 12px; line-height: 1.4; }
+  #chat .me { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+  #chat .ai { align-self: flex-start; background: var(--well); transition: opacity 400ms var(--ease); }
+  #chat .cin { height: 34px; border-radius: 9px; background: var(--well); display: flex; align-items: center; padding: 0 12px; color: var(--ink-2); font-weight: 400; }
+
+  #settings { width: 360px; padding: 16px 18px; border-radius: 14px; }
+  #settings label { display: block; font-size: 12px; color: var(--ink-2); margin: 10px 0 4px; }
+  #settings .field { height: 34px; border-radius: 8px; background: var(--well); box-shadow: 0 0 0 1.5px var(--accent); display: flex; align-items: center; padding: 0 10px; font-weight: 500; letter-spacing: 0.1em; }
+
+  #ptr { position: absolute; left: 0; top: 0; width: 28px; height: 28px; z-index: 20; transition: transform 1000ms var(--ease); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); }
+  #ptr svg { width: 28px; height: 28px; }
+  #ptr.click::after { content: ""; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--accent); animation: ping 500ms ease-out; }
+  @keyframes ping { from { transform: scale(0.4); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+
+  #card { z-index: 30; width: 340px; padding: 16px 18px 14px; border-radius: 16px; transition: left 500ms var(--ease), top 500ms var(--ease); }
+  #card h2 { margin: 0 0 6px; font-size: 17px; letter-spacing: -0.01em; }
+  #card p { margin: 0 0 14px; font-weight: 400; color: var(--ink-2); font-size: 14px; }
+  #row { display: flex; align-items: center; justify-content: space-between; }
+  #count { font-size: 12px; color: var(--ink-2); }
+  button { font: 600 14px var(--font); border: 0; border-radius: 9px; cursor: pointer; }
+  #next { background: var(--accent); color: var(--on-accent); padding: 8px 18px; }
+  #next:hover { filter: brightness(1.1); }
+  #skip { position: absolute; z-index: 40; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 9px 26px; background: rgba(14, 14, 14, 0.82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+  #skip:hover { background: rgba(255, 255, 255, 0.28); }
+  button kbd { font: 600 11px/1 var(--font); margin-left: 6px; padding: 3px 6px; border-radius: 5px; background: rgba(128, 128, 128, 0.3); }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { #ptr, #card { transition-duration: 1ms; } .wave i { animation: none; transform: scaleY(0.7); } }
+</style>
+</head>
+<body>
+  <div id="sample" class="glass mock"><span>Orbit works on any text you select.</span></div>
+  <div id="dial" class="glass mock"><div id="well"></div></div>
+  <div id="stack" class="glass mock"></div>
+  <div id="flash" class="glass mock"><i style="left:0;top:0;border-width:3px 0 0 3px"></i><i style="right:0;top:0;border-width:3px 3px 0 0"></i><i style="left:0;bottom:0;border-width:0 0 3px 3px"></i><i style="right:0;bottom:0;border-width:0 3px 3px 0"></i></div>
+  <div id="chip" class="glass mock"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span>Reading aloud...</div>
+  <div id="popup" class="glass mock"><b>Translate</b>The answer appears here, next to your pointer.</div>
+  <div id="chat" class="glass mock"><div class="chead"><span class="cnew">New chat</span></div><div class="msg me">What is a haiku?</div><div class="msg ai">A short poem in three lines of five, seven and five syllables.</div><div class="cin">Message Orbit</div></div>
+  <div id="settings" class="glass mock"><div>Settings</div><label>API key</label><div class="field">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</div></div>
+
+  <div id="ptr"><svg viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="#fff" stroke="#12151c" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+
+  <div id="card" class="glass">
+    <h2 id="title"></h2>
+    <p id="body"></p>
+    <div id="row"><span id="count"></span><button id="next">Next <kbd>Enter</kbd></button></div>
+  </div>
+  <button id="skip">Skip tutorial <kbd>Esc</kbd></button>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ptr = $("ptr"), card = $("card");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const R = 88; // ring item radius from the dial centre
+  let steps = [], i = 0, tray = { x: 0, y: 0 }, token = 0, chipTimer = null;
+
+  const at = (el, x, y) => { el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px"; };
+  const move = (x, y) => { ptr.style.transform = "translate(" + Math.round(x) + "px, " + Math.round(y) + "px)"; };
+  const tap = () => { ptr.classList.remove("click"); void ptr.offsetWidth; ptr.classList.add("click"); };
+  const only = (...ids) => { for (const m of document.querySelectorAll(".mock")) m.classList.toggle("on", ids.includes(m.id)); };
+  const clampTo = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+  // Puts the caption card near (tx, ty), below it when there is room, else above; never over the Skip button.
+  function placeCard(tx, ty, avoid) {
+    const W = innerWidth, H = innerHeight, cw = 340, ch = card.offsetHeight;
+    const x = clampTo(tx - cw / 2, 16, W - cw - 16);
+    let y = ty + avoid + 20;
+    if (y + ch > H - 100) y = ty - avoid - 20 - ch;
+    at(card, x, clampTo(y, 16, H - ch - 100));
+  }
+
+  const ringAt = (cx, cy) => at($("dial"), cx - 124, cy - 124);
+  const itemEls = () => [...document.querySelectorAll(".item")];
+  const actionIds = () => steps.filter((x) => x.scene === "action").map((x) => x.actionId);
+  function itemPos(cx, cy, n, k) { const a = -Math.PI / 2 + (k * 2 * Math.PI) / n; return { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }; }
+
+  function buildRing(actions) {
+    const dial = $("dial");
+    dial.querySelectorAll(".item").forEach((e) => e.remove());
+    actions.forEach((a, k) => {
+      const e = document.createElement("div");
+      e.className = "item"; e.textContent = a.label; e.dataset.id = a.id;
+      const p = itemPos(124, 124, actions.length, k);
+      e.style.left = p.x + "px"; e.style.top = p.y + "px";
+      dial.appendChild(e);
+    });
+  }
+
+  async function run(n) {
+    const my = ++token;
+    const live = () => my === token;
+    const s = steps[n];
+    const W = innerWidth, H = innerHeight;
+    const cx = W / 2, cy = H / 2 - 30;
+    clearInterval(chipTimer);
+    $("title").textContent = s.title;
+    $("body").textContent = s.body;
+    $("count").textContent = (n + 1) + " / " + steps.length;
+    $("next").firstChild.textContent = n === steps.length - 1 ? "Done " : "Next ";
+    $("sample").classList.remove("sel");
+
+    if (s.scene === "select") {
+      only("sample");
+      const sm = $("sample"); at(sm, cx - 190, cy - 20);
+      placeCard(cx, cy, 40);
+      move(cx - 190, cy + 10); await sleep(500); if (!live()) return;
+      tap(); move(cx + 150, cy + 10); sm.classList.add("sel");
+    } else if (s.scene === "ring") {
+      only("dial"); ringAt(cx, cy);
+      itemEls().forEach((e) => e.classList.remove("on"));
+      move(cx, cy); tap();
+      placeCard(cx, cy, 150);
+    } else if (s.scene === "action") {
+      only("dial"); ringAt(cx, cy);
+      const ids = actionIds();
+      const p = itemPos(cx, cy, ids.length, ids.indexOf(s.actionId));
+      itemEls().forEach((e) => e.classList.toggle("on", e.dataset.id === s.actionId));
+      move(p.x, p.y + 6); await sleep(900); if (!live()) return; tap();
+      placeCard(cx, cy, 150);
+    } else if (s.scene === "keys") {
+      only("dial"); ringAt(cx, cy);
+      const ids = actionIds();
+      move(cx, cy);
+      placeCard(cx, cy, 150);
+      for (let k = 0; live(); k = (k + 1) % ids.length) {
+        itemEls().forEach((e) => e.classList.toggle("on", e.dataset.id === ids[k]));
+        await sleep(650);
+      }
+    } else if (s.scene === "stack") {
+      only("stack");
+      const ids = actionIds(), st = $("stack");
+      st.innerHTML = "";
+      ids.forEach((id) => { const r = document.createElement("div"); r.className = "srow"; r.textContent = steps.find((x) => x.actionId === id).title; st.appendChild(r); });
+      const sy = cy - st.offsetHeight / 2;
+      at(st, cx - 260, sy);
+      move(cx - 282, sy + 24);
+      placeCard(cx + 170, cy, 0); // beside the list, never over it
+      for (let k = 0; live(); k = (k + 1) % ids.length) {
+        [...st.children].forEach((e, j) => e.classList.toggle("on", j === k));
+        await sleep(650);
+      }
+    } else if (s.scene === "pointer") {
+      only("flash");
+      at($("flash"), cx - 24 + 14, cy - 24 + 4);
+      move(cx, cy - 6);
+      placeCard(cx, cy, 70);
+      $("flash").classList.remove("on"); void $("flash").offsetWidth; $("flash").classList.add("on");
+    } else if (s.scene === "popup") {
+      only("popup"); at($("popup"), cx + 12, cy + 12);
+      move(cx, cy); tap();
+      placeCard(cx + 100, cy + 100, 70);
+    } else if (s.scene === "chat") {
+      only("chat");
+      const c = $("chat"), ai = c.querySelector(".ai");
+      at(c, cx - 190, cy - 150);
+      move(cx - 120, cy + 30); tap(); // into the message box
+      placeCard(cx, cy + 60, 0);
+      ai.style.opacity = "0"; // the reply arrives after the question, like the real window
+      await sleep(900); if (!live()) return;
+      ai.style.opacity = "1";
+    } else if (s.scene === "speak") {
+      only("chip");
+      const t0 = { x: cx - 160, y: cy - 220 }, t1 = { x: cx + 160, y: cy - 150 };
+      move(t0.x, t0.y); at($("chip"), t0.x + 12, t0.y + 12);
+      // The chip trails the pointer exactly like the real one does.
+      chipTimer = setInterval(() => {
+        const m = new DOMMatrix(getComputedStyle(ptr).transform);
+        at($("chip"), clampTo(m.m41 + 12, 0, W - 264), clampTo(m.m42 + 12, 0, H - 72));
+      }, 16);
+      placeCard(cx, cy + 20, 0);
+      while (live()) {
+        move(t1.x, t1.y); await sleep(1600); if (!live()) return;
+        move(t0.x, t0.y); await sleep(1600);
+      }
+    } else if (s.scene === "tray") {
+      only();
+      // The window can be shorter than the screen (taskbar); never park the pointer outside it.
+      tray = { x: clampTo(tray.x, 0, W - 28), y: clampTo(tray.y, 0, H - 40) };
+      move(tray.x, tray.y); await sleep(1000); if (!live()) return; tap();
+      placeCard(tray.x - 170, tray.y - 260, 0);
+    } else if (s.scene === "settings") {
+      only("settings"); at($("settings"), cx - 180, cy - 60);
+      move(cx + 40, cy + 20); await sleep(1000); if (!live()) return; tap();
+      placeCard(cx, cy, 120);
+    }
+  }
+
+  function advance() { if (i >= steps.length - 1) return orbit.tutorialDone(); run(++i); }
+  $("next").addEventListener("click", advance);
+  orbit.onTutorialNext(advance);
+  $("skip").addEventListener("click", () => orbit.tutorialDone());
+
+  orbit.onTutorial((p) => {
+    steps = p.steps; tray = p.tray; i = 0;
+    buildRing(actionIds().map((id) => ({ id, label: steps.find((x) => x.actionId === id).title })));
+    move(innerWidth / 2, innerHeight / 2);
+    run(0);
+  });
+</script>
+</body>
+</html>
