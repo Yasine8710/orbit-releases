@@ -107,6 +107,12 @@ impl RecorderWin {
                 }
             })
             .with_navigation_handler(|u| u.starts_with("https://orbit.localhost/"))
+            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            // F-87: this hidden page is the only one that may use the microphone, and nothing else.
+            .with_permission_handler(|k| match k {
+                wry::PermissionKind::Microphone => wry::PermissionResponse::Allow,
+                _ => wry::PermissionResponse::Deny,
+            })
             .build(&window)
             .expect("recorder webview");
         RecorderWin {

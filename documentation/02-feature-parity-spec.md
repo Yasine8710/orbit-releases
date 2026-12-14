@@ -95,7 +95,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 | F-84 | Themes | System, Light (pearl glass, blue accent), Dark (strict black and white) | done |
 | F-85 | Start with Windows | Opt-in | done |
 | F-86 | Update check | Startup and daily, background download, restart now or later dialog at most once a day, tray tooltip, restart from tray and About. Off means no request | done |
-| F-87 | Navigation and permission lock | No window can navigate away or ask for permissions (hardening) | wip |
+| F-87 | Navigation and permission lock | No window can navigate away or ask for permissions (hardening) | done |
 | F-88 | Logs | Never contain user text or keys | done |
 
 ## 2.2 Windows
@@ -167,8 +167,8 @@ Screen text on a real display (F-61: the OCR call was proven in Phase 0 and the 
 updater against a real release (F-86).
 
 - F-05 wip: the Stack page loads like the ring but has not been exercised.
-- F-87 wip: navigation and new windows are refused. The microphone request is granted without a prompt in the one shared WebView2
-  environment (only the hidden recorder page asks); other permissions keep WebView2's defaults.
+- F-87: navigation and new windows are refused. Every permission request is denied, except the microphone on the hidden recorder
+  page, which is granted without a prompt (live-checked: recording works in the app; with the same handler a test page gets the microphone and is refused the camera).
 - F-83: five languages with Arabic right to left, tables generated from Orbit's `i18n.ts`.
 - Differences from Orbit that remain: the privacy notice and the update question are plain Windows message boxes (Yes means restart
   now, No means later) instead of Orbit's styled dialogs; the installer is Orbit-RS's own (`Orbit-RS-Setup-<version>.exe`).

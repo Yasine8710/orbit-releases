@@ -29,9 +29,9 @@ pub enum Win {
 const BRIDGE: &str = include_str!("../../../ui/bridge.js");
 
 /// Chromium switches for the one shared WebView2 environment (a second environment would be a whole second browser process tree).
-/// Sound may play without a click (the read-aloud chip starts on a shortcut). The microphone request is granted without a prompt:
-/// only the hidden recorder page ever asks, every page is Orbit's own bundled one, and navigation away from it is refused.
-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream --disable-background-timer-throttling --disable-renderer-backgrounding";
+/// Sound may play without a click (the read-aloud chip starts on a shortcut). No `--use-fake-ui-for-media-stream`: it grants the
+/// microphone and the camera to every page before any permission handler runs.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding";
 
 static UI_PRELUDE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
@@ -60,6 +60,11 @@ pub fn bridge_script() -> String {
 /// Windows only ever show their own bundled page: any navigation elsewhere is refused (Orbit's hardening).
 pub fn allow_navigation(url: String) -> bool {
     url.starts_with("about:") || url.starts_with("data:")
+}
+
+/// F-87: no window gets a permission (camera, location, notifications...). Only the recorder has its own rule, for the microphone.
+pub fn deny_permission(_: wry::PermissionKind) -> wry::PermissionResponse {
+    wry::PermissionResponse::Deny
 }
 
 pub struct Overlay {
@@ -110,6 +115,7 @@ impl Overlay {
             })
             .with_navigation_handler(crate::overlay::allow_navigation) // a window never leaves its own page
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+            .with_permission_handler(crate::overlay::deny_permission)
             .with_devtools(cfg!(debug_assertions))
             .with_html(html)
             .build(&window)
