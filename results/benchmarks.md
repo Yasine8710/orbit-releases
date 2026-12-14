@@ -18,3 +18,30 @@ Findings worth keeping:
   the idle memory came out at 158 MB, worse than Orbit. One shared environment brought it to 48 MB. Do not add a second environment.
 - The earlier target of "at least 5 times smaller installed and 3 times lower memory" is met for size and not for memory (2 times).
   The WebView2 renderers are the floor: each window is a renderer process.
+
+## Windows baseline for the Linux version (#24)
+
+Measured 2026-12-14 on the owner's PC (Windows 11 build 26300, AMD Ryzen 7 7735HS, 32 GB, 1920x1080 at 100%, WebView2 158.0.4370.61)
+with a release build of main (1.0.1). Script: `scripts/parity/baseline_win.py`; raw values in `results/linux-parity/windows/numbers.json`.
+Orbit runs with a scratch data folder and a local mock OpenAI-compatible server (the network is not measured); key presses are real.
+Linux (#40) is measured the same way and must land within 10% of each number.
+
+| Metric | How | Windows |
+|---|---|---|
+| Installer | `Orbit-RS-Setup-1.0.1.exe` | 4.65 MiB (4,875,776 bytes) |
+| Installed app | install folder | 9.1 MiB (9,511,424 bytes), plus the shared WebView2 runtime |
+| Idle memory | private working set of Orbit and its WebView2 children, 13 s after launch, untouched | 92.3 MB in 8 processes |
+| Memory after first use | same, after 10 rings and 5 answers | 145.0 MB in 8 processes |
+| Cold start | launch until the shortcut first opens the ring (shortcut pressed every 100 ms) | 622 ms |
+| Shortcut to ring | key press until the ring window is shown, median of 10 | 1.4 ms (window shown; the paint is not timed) |
+| Action to request | action key until the request reaches the server, median of 5 (includes selection capture) | 98.6 ms |
+
+The idle figure is higher than the 48 MB of Orbit-RS 0.1.0 above. 1.0.1 builds the windows the first shortcut press needs, hidden,
+at start, which adds renderer processes (8 against 6); the cause of the rest was not investigated here. Both Linux and Windows are
+measured with this script, so the comparison holds either way.
+
+Reference pictures: `results/linux-parity/windows/<theme>-<language>/` for light and dark, English and Arabic: ring, stack, card,
+no-selection ring, paste box, chat, the six Settings tabs; in light English also the first-run tour and the Screenshot region picker;
+`light-en-text150/` repeats ring, stack, card, chat and Settings at 150% Windows text size. The voice chip and the agent's plan and
+visuals need a real Gemini key and microphone: their Windows pictures are taken with #33 and #38. Each picture is the window
+rectangle over a fixed striped backdrop, so the glass looks the same in every run.
