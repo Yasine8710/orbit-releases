@@ -25,3 +25,12 @@
 | R-16 | Orbit-RS releases in `orbit` (formerly `orbit-releases`) could be offered to Electron Orbit users | Mitigated: tags are `rs-v<version>`, which the Electron updater rejects, assets are `Orbit-RS-Setup-<version>.exe`; the updater here ignores `v<version>` tags. Electron 0.0.18 users get no update prompt and move by hand |
 | R-17 | Voice, speaker, computer control and the updater were built but not exercised live | Open: listed in 02 section 2.7; needs the owner's microphone, speakers and a supervised agent run |
 | R-18 | Editing source with PowerShell 5.1 `Set-Content` corrupted non-ASCII text and added byte-order marks | Hit and fixed; edit files with a tool that writes UTF-8 |
+
+## Linux
+
+| ID | Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|---|
+| R-19 | Wayland blocks global shortcuts, the global cursor position, reading other apps' selections and sending keys | Certain | High | X11 first; then portals (GlobalShortcuts, Screenshot, RemoteDesktop), AT-SPI, a GNOME Shell extension and a KWin script; `orbit --ask` for a system shortcut. What is left goes in the README (#35 to #37) |
+| R-20 | WebKitGTK renders, focuses or performs differently from WebView2 (transparency, fonts, microphone, speech, memory) | Medium | High | Side-by-side pictures against #24, the microphone permission handled in code, numbers within 10% (#40) |
+| R-21 | GNOME hides tray icons without the AppIndicator extension (on in Ubuntu, off in Fedora) | High | Medium | README steps; Settings also opens from a second launch and `orbit --ask` |
+| R-22 | Linux changes break Windows | Medium | High | `cfg` switch only, Windows tests and live check on every Linux PR |

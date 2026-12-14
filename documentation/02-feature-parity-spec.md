@@ -172,3 +172,65 @@ updater against a real release (F-86).
 - F-83: five languages with Arabic right to left, tables generated from Orbit's `i18n.ts`.
 - Differences from Orbit that remain: the privacy notice and the update question are plain Windows message boxes (Yes means restart
   now, No means later) instead of Orbit's styled dialogs; the installer is Orbit-RS's own (`Orbit-RS-Setup-<version>.exe`).
+
+## 2.8 Linux status
+
+Linux target (G-8): every row the same as on Windows, on X11 and on Wayland. The Windows status above is not changed by Linux work.
+Status values as above. A Wayland cell that cannot reach `done` because the desktop gives no channel says `limited` and is listed in the README.
+
+| ID | Feature | X11 | Wayland | Issues |
+|---|---|---|---|---|
+| F-01 | Tray app, single instance | todo | todo | #27 |
+| F-02 | Global ring shortcut | todo | todo | #30, #35 |
+| F-03 | Selection capture | todo | todo | #31, #37 |
+| F-04 | Ring menu | todo | todo | #30, #36 |
+| F-05 | Stack menu | todo | todo | #30, #36 |
+| F-06 | Action ordering | todo | todo | #30 |
+| F-07 | Result card | todo | todo | #34 |
+| F-08 | Popup follow and auto-close | todo | todo | #34 |
+| F-09 | Follow-up | todo | todo | #34 |
+| F-10 | Copy | todo | todo | #31, #37 |
+| F-11 | Replace in place | todo | todo | #31, #37 |
+| F-12 | Close | todo | todo | #34 |
+| F-13 | Paste box | todo | todo | #31 |
+| F-14 | Pointer highlight | todo | todo | #30 |
+| F-20 | Built-in actions | todo | todo | #34 |
+| F-21 | Edit built-ins | todo | todo | #34 |
+| F-22 | Custom actions | todo | todo | #34 |
+| F-23 | Per-action provider and model | todo | todo | #34 |
+| F-24 | Rewrite tone | todo | todo | #34 |
+| F-25 | Translate target | todo | todo | #34 |
+| F-30 | Anthropic | todo | todo | #34 |
+| F-31 | Google Gemini | todo | todo | #34 |
+| F-32 | OpenAI | todo | todo | #34 |
+| F-33 | Ollama | todo | todo | #34 |
+| F-34 | Test connection | todo | todo | #34 |
+| F-35 | Key storage | todo | todo | #29 |
+| F-36 | Dev key fallback | todo | todo | #34 |
+| F-40 | Chat window | todo | todo | #34 |
+| F-41 | Chat behavior | todo | todo | #34 |
+| F-42 | Chat persistence | todo | todo | #34 |
+| F-50 | Read aloud | todo | todo | #33 |
+| F-51 | Translate and read | todo | todo | #33 |
+| F-52 | TTS engines | todo | todo | #33 |
+| F-53 | Voice commands | todo | todo | #33 |
+| F-54 | Mic chip and recorder | todo | todo | #33 |
+| F-55 | Read voice answers aloud | todo | todo | #33 |
+| F-56 | Voice-first Esc | todo | todo | #33 |
+| F-60 | Screenshot | todo | todo | #32, #37 |
+| F-61 | Screen text | todo | todo | #32, #37 |
+| F-70 | Trigger | todo | todo | #38 |
+| F-71 | Plan and approval | todo | todo | #38 |
+| F-72 | Execution loop | todo | todo | #38 |
+| F-73 | Safety | todo | todo | #38 |
+| F-74 | Gemini vision | todo | todo | #38 |
+| F-75 | Visuals | todo | todo | #38 |
+| F-80 | Settings window | todo | todo | #34 |
+| F-81 | History | todo | todo | #34 |
+| F-82 | First-run tutorial | todo | todo | #34 |
+| F-83 | Interface languages | todo | todo | #34 |
+| F-84 | Themes | todo | todo | #28 |
+| F-85 | Start with Windows | todo | todo | #29 |
+| F-86 | Update check | todo | todo | #29 |
+| F-87 | Navigation and permission lock | todo | todo | #33 |
+| F-88 | Logs | todo | todo | #29 |

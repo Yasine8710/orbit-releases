@@ -15,11 +15,12 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | G-5 | Faster capture: hotkey to captured text no slower than Orbit's roughly 30 ms warm path |
 | G-6 | Safe upgrade: an Orbit user keeps settings, actions and history (see [06](06-data-and-compatibility.md)) |
 | G-7 | Same privacy posture: no telemetry, no account, keys encrypted, nothing sent before the user picks an action |
+| G-8 | Linux (added 2026-12-14, epic #43): the same features, layout, look, accessibility and performance as on Windows, on X11 and Wayland desktops |
 
 ## 1.3 Non-goals
 
 - New features. The rewrite adds none until parity sign-off. New ideas go to a backlog list in `knowledge/`.
-- macOS or Linux. Windows 10 and 11 x64 only, as Orbit.
+- macOS. Windows 10 and 11 x64, and Linux x64 (G-8).
 - A plugin system, a server component or any hosted backend.
 - Rewriting the website. It stays in the Orbit repo (Astro, Vercel).
 - Moving the release repo again: the public `Yasine8710/orbit` (formerly `orbit-releases`) holds this source, the owner's README and the installers of both builds. The Electron source stays private in `Yasine8710/orbit-electron`.
@@ -49,6 +50,13 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | App identity string | May differ during side-by-side testing so both apps can run |
 | Custom provider: any OpenAI-compatible server by address and port, optional key, model chosen from the server's own list | Asked for by users on 2026-12-14: Orbit 0.0.18 only reached Ollama on 127.0.0.1:11434, which leaves out LM Studio, llama.cpp, vLLM, OpenRouter and servers on another port or machine. The Provider segment moved to its own line and shows Gemini and Ollama by their short names so five providers fit in every language |
 | Ring: the mouse wheel chooses actions (one per notch), and after a wheel step a click runs the selected one | Asked for on 2026-12-14 (issue #6 on the public repo): Orbit 0.0.18 chose only with the keyboard. The ring stays click-through, so a low-level mouse hook runs only while the ring is open; until the wheel is used, clicks still reach the app underneath. The hint shows a small mouse icon next to the arrows |
+
+| Linux: Segoe UI is replaced by Selawik, Microsoft's open font with the same letter widths | Segoe UI cannot be shipped and is missing on Linux; Selawik keeps every layout in place |
+| Linux: "Start with Windows" reads "Start at login" | Same setting and toggle, worded for the system it runs on |
+| Linux: Screen text uses Tesseract when installed, else the selected vision model | Linux has no built-in OCR; the user is told once how to install Tesseract |
+| Linux: the update notice opens the download page instead of installing | Packages (AppImage, .deb) are replaced by the user or the package manager |
+| Linux: no Mica; the same solid background Windows 10 gets | Mica is a Windows 11 effect |
+| Linux on Wayland: a permission prompt the first time for the shortcut, screenshots and sending keys, and a one-time helper (GNOME extension or KWin script) for the cursor position | Wayland only allows these through the desktop's own channels. Any case that still cannot match Windows is listed in the README with what the user gets instead |
 
 Anything else that differs is a bug.
 
