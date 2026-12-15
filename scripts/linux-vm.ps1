@@ -24,6 +24,10 @@ $disk = Join-Path $Folder "$Name\$Name.vdi"
 & $vbm storagectl $Name --name SATA --add sata --controller IntelAhci
 & $vbm storageattach $Name --storagectl SATA --port 0 --device 0 --type hdd --medium $disk
 & $vbm storagectl $Name --name IDE --add ide
+# The host folder the release build is copied to; the guest sees it at /media/sf_share.
+New-Item -ItemType Directory -Force (Join-Path $Folder share) | Out-Null
+& $vbm sharedfolder add $Name --name share --hostpath (Join-Path $Folder share) --automount
 & $vbm unattended install $Name --iso=$Iso --user=orbit --password=orbit --full-user-name=Orbit `
     --hostname=orbit-vm.local --install-additions --locale=en_US --country=US --time-zone=UTC --start-vm=headless
 Write-Output "Installing headless; it takes 15-30 minutes. Watch with: & '$vbm' controlvm $Name screenshotpng shot.png"
+Write-Output "Then copy scripts\linux-vm-guest.sh into the share and run in the guest: sudo bash /media/sf_share/linux-vm-guest.sh"
