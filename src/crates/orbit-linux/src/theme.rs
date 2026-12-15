@@ -50,7 +50,12 @@ fn innermost_u32(v: &gio::glib::Variant) -> Option<u32> {
     if let Some(n) = v.get::<u32>() {
         return Some(n);
     }
-    if let Some(inner) = v.as_variant() {
+    // Checked first: as_variant on any other type logs a GLib CRITICAL, every 2 s with the theme poll.
+    if let Some(inner) = v
+        .is_type(gio::glib::VariantTy::VARIANT)
+        .then(|| v.as_variant())
+        .flatten()
+    {
         return innermost_u32(&inner);
     }
     (v.is_container() && v.n_children() == 1).then(|| innermost_u32(&v.child_value(0)))?
