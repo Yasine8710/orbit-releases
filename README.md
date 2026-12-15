@@ -90,7 +90,7 @@ You're reading an email in French. A stack trace you don't get. A sentence you w
 - 🎙️ **Voice (optional).** Hold `Ctrl+Alt+M` and say what you need. Answers can be read aloud with Gemini, OpenAI or the offline Windows voices.
 - 🖱️ **Computer control (experimental, off by default).** Hold `Ctrl+Alt+A`, say *"open Notepad and type hello"*, approve the plan, and Orbit drives your mouse and keyboard. `Esc` stops it at any time.
 - 🎯 **Two menu looks.** **Ring** around your pointer, or **Stack**, a list beside it.
-- 🌗 **Light and dark themes** that follow Windows. Menus in English, French, Spanish, German and Arabic.
+- 🌗 **Light and dark themes** that follow Windows. Menus in English, French, Spanish, German, Arabic and Persian.
 - 🕓 **History (optional, off by default).** Keeps recent results on your PC for 7 days, then deletes them.
 
 <details>
@@ -199,7 +199,7 @@ Settings → About. Mention it when you open an <a href="../../issues">issue</a>
 <details>
 <summary><b>Is everything translated?</b></summary>
 <br>
-Menus are in English, French, Spanish, German and Arabic. Some error messages and screen-reader labels stay in English.
+Menus are in English, French, Spanish, German, Arabic and Persian. Some error messages and screen-reader labels stay in English.
 </details>
 
 ## 🛠️ Build from source
