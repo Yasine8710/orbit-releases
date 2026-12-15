@@ -2,8 +2,8 @@
 use crate::{App, Ev, Target};
 use orbit_core::actions::{default_prompt, BUILTIN};
 use orbit_core::settings::{
-    normalize_custom_url, valid_model, validate_key, validate_settings, ProviderId, Settings,
-    PROVIDERS,
+    normalize_custom_url, valid_model, validate_key, validate_settings,
+    validate_settings_with_current, ProviderId, Settings, PROVIDERS,
 };
 use serde_json::{json, Value};
 
@@ -149,24 +149,27 @@ impl App {
         let a = &msg["a"];
         let reply = match ch {
             "settings-get" => self.settings_payload(),
-            "settings-save" => match validate_settings(&a[0]) {
-                Err(error) => json!({"ok": false, "error": error}),
-                Ok(next) => {
-                    let err = self.apply_settings(&next);
-                    if !err.is_empty() {
-                        json!({"ok": false, "error": err})
-                    } else {
-                        match self.shared.store.save_settings(&next) {
-                            Ok(()) => {
-                                let _ = self.proxy.send_event(Ev::UpdateCheck(None)); // the Check for updates switch may have just changed
-                                let _ = self.proxy.send_event(Ev::RefreshUi); // after this reply, so the page is not pulled out from under its own save
-                                json!({"ok": true})
+            "settings-save" => {
+                let current = self.shared.store.load_settings();
+                match validate_settings_with_current(&a[0], &current) {
+                    Err(error) => json!({"ok": false, "error": error}),
+                    Ok(next) => {
+                        let err = self.apply_settings(&next);
+                        if !err.is_empty() {
+                            json!({"ok": false, "error": err})
+                        } else {
+                            match self.shared.store.save_settings(&next) {
+                                Ok(()) => {
+                                    let _ = self.proxy.send_event(Ev::UpdateCheck(None)); // the Check for updates switch may have just changed
+                                    let _ = self.proxy.send_event(Ev::RefreshUi); // after this reply, so the page is not pulled out from under its own save
+                                    json!({"ok": true})
+                                }
+                                Err(e) => json!({"ok": false, "error": e.to_string()}),
                             }
-                            Err(e) => json!({"ok": false, "error": e.to_string()}),
                         }
                     }
                 }
-            },
+            }
             "settings-key-set" => match provider_id(&a[0]) {
                 None => json!({"ok": false, "error": "Unknown provider."}),
                 Some(p) => match validate_key(&a[1]) {

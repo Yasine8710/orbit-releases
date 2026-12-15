@@ -23,7 +23,9 @@ use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{classify_selection, order_action_ids};
 use orbit_core::layout::{menu_size, LIST_OFFSET, RING};
 use orbit_core::place::{place_popup, Pt, Rect};
-use orbit_core::settings::MenuStyle;
+use orbit_core::settings::{
+    MenuStyle, PopupTextAlign, PopupTextDir, MAX_POPUP_FONT_SIZE, MIN_POPUP_FONT_SIZE,
+};
 #[cfg(target_os = "linux")]
 use orbit_linux as sys;
 use orbit_providers::CancellationToken;
@@ -809,6 +811,9 @@ impl App {
         let mut payload = popup.json();
         payload["autoCloseSeconds"] = json!(seconds);
         payload["fixedHeight"] = json!(FIXED_H - 2.0 * M);
+        payload["fontSize"] = json!(cfg.popup_font_size);
+        payload["textAlign"] = json!(cfg.popup_text_align);
+        payload["textDir"] = json!(cfg.popup_text_dir);
         let visible = self.card.as_ref().is_some_and(|c| c.visible);
         if let Some(c) = self.card.as_mut() {
             c.emit("popup-state", &payload);
@@ -962,6 +967,77 @@ impl App {
         }
     }
 
+    fn apply_popup_style(&mut self, a: &Value) {
+        let Some(obj) = a.as_object() else {
+            return;
+        };
+        let mut cfg = self.shared.store.load_settings();
+        if let Some(sz) = obj.get("fontSize").and_then(Value::as_u64) {
+            cfg.popup_font_size = (sz as u8).clamp(MIN_POPUP_FONT_SIZE, MAX_POPUP_FONT_SIZE);
+        }
+        if let Some(align) = obj
+            .get("textAlign")
+            .and_then(|v| serde_json::from_value::<PopupTextAlign>(v.clone()).ok())
+        {
+            cfg.popup_text_align = align;
+        }
+        if let Some(dir) = obj
+            .get("textDir")
+            .and_then(|v| serde_json::from_value::<PopupTextDir>(v.clone()).ok())
+        {
+            cfg.popup_text_dir = dir;
+        }
+        self.cs.pinned = true;
+        if self.cs.following {
+            self.cs.anchor = screen::cursor();
+            self.cs.following = false;
+        }
+        let _ = self.shared.store.save_settings(&cfg);
+    }
+
+    fn apply_popup_size(&mut self, a: &Value) {
+        let Some(content) = a.as_f64().filter(|v| v.is_finite()) else {
+            return;
+        };
+        let needed = (content + 2.0 * M).round();
+        let fixed = self.cs.kind == "result" && !self.cs.expanded;
+        let max = if fixed { FIXED_H } else { self.max_height() };
+        let height = needed.max(H_MIN).min(max);
+        // Text taller than the box has to be scrolled, while streaming as well as in the finished answer. A card that
+        // keeps dodging the pointer can never be reached, so it stays put.
+        if needed > max.min(FIXED_H) && !self.cs.pinned {
+            self.cs.pinned = true;
+            if self.cs.following {
+                self.cs.anchor = screen::cursor();
+                self.cs.following = false;
+            }
+        }
+        let s = screen::monitor_at(screen::cursor().0, screen::cursor().1).scale;
+        if self
+            .card
+            .as_ref()
+            .is_some_and(|c| c.height() != (height * s).round() as u32)
+        {
+            self.card_place(height);
+        }
+    }
+
+    fn apply_popup_hover(&mut self, a: &Value) {
+        match a.as_bool() {
+            Some(true) => {
+                if let Some(at) = self.cs.close_at.take() {
+                    self.cs.close_left = Some(at.saturating_duration_since(Instant::now()));
+                }
+            }
+            Some(false) => {
+                if let Some(left) = self.cs.close_left.take().filter(|d| !d.is_zero()) {
+                    self.arm_auto_close(left);
+                }
+            }
+            None => {}
+        }
+    }
+
     fn card_ipc(&mut self, msg: &Value) {
         let ch = msg["ch"].as_str().unwrap_or("");
         let a = &msg["a"][0];
@@ -984,19 +1060,7 @@ impl App {
                 }
             }
             // Hover pauses the countdown. The window never takes focus but still receives mouse events.
-            "popup-hover" => match a.as_bool() {
-                Some(true) => {
-                    if let Some(at) = self.cs.close_at.take() {
-                        self.cs.close_left = Some(at.saturating_duration_since(Instant::now()));
-                    }
-                }
-                Some(false) => {
-                    if let Some(left) = self.cs.close_left.take().filter(|d| !d.is_zero()) {
-                        self.arm_auto_close(left);
-                    }
-                }
-                None => {}
-            },
+            "popup-hover" => self.apply_popup_hover(a),
             "popup-cancel" => {
                 if let Some(c) = &self.cs.cancel {
                     c.cancel();
@@ -1007,37 +1071,13 @@ impl App {
                     self.cs.expanded = open; // the page re-measures right after and sends popup-size
                 }
             }
+            "popup-style" => self.apply_popup_style(a),
             "popup-settings" => {
                 self.close_popup();
                 let _ = self.proxy.send_event(Ev::OpenSettings);
             }
             // The page measures its own content so short states do not leave a void above the buttons.
-            "popup-size" => {
-                let Some(content) = a.as_f64().filter(|v| v.is_finite()) else {
-                    return;
-                };
-                let needed = (content + 2.0 * M).round();
-                let fixed = self.cs.kind == "result" && !self.cs.expanded;
-                let max = if fixed { FIXED_H } else { self.max_height() };
-                let height = needed.max(H_MIN).min(max);
-                // Text taller than the box has to be scrolled, while streaming as well as in the finished answer. A card that
-                // keeps dodging the pointer can never be reached, so it stays put.
-                if needed > max.min(FIXED_H) && !self.cs.pinned {
-                    self.cs.pinned = true;
-                    if self.cs.following {
-                        self.cs.anchor = screen::cursor();
-                        self.cs.following = false;
-                    }
-                }
-                let s = screen::monitor_at(screen::cursor().0, screen::cursor().1).scale;
-                if self
-                    .card
-                    .as_ref()
-                    .is_some_and(|c| c.height() != (height * s).round() as u32)
-                {
-                    self.card_place(height);
-                }
-            }
+            "popup-size" => self.apply_popup_size(a),
             _ => {}
         }
     }
