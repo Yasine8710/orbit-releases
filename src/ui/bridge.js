@@ -124,7 +124,7 @@
         return;
       }
       if (n.nodeType !== Node.ELEMENT_NODE) return;
-      if (SKIP.has(n.tagName) || n.hasAttribute("data-notr")) return;
+      if (n.hasAttribute("data-notr")) return;
       for (const a of ATTRS) {
         const v = n.getAttribute(a);
         if (v) {
@@ -132,7 +132,7 @@
           if (out !== v) n.setAttribute(a, out);
         }
       }
-      n.childNodes.forEach(walk);
+      if (!SKIP.has(n.tagName)) n.childNodes.forEach(walk); // a textarea's text is the user's, its placeholder is interface
     };
     document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.lang = ui.lang;
