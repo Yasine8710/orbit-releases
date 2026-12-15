@@ -86,7 +86,45 @@ struct Table {
 }
 
 /// The table as plain JSON, for the page-side translator.
+/// The interface strings for a language. On Linux the strings that name Windows (Start with Windows, Windows voices...) are
+/// swapped for Linux wording from `data/i18n/linux.json`; the UI files stay the same.
 pub fn table_json(lang: UiLang) -> &'static str {
+    table_json_for(lang, cfg!(target_os = "linux"))
+}
+
+pub fn table_json_for(lang: UiLang, linux: bool) -> &'static str {
+    if !linux {
+        return base_json(lang);
+    }
+    static LINUX: OnceLock<HashMap<UiLang, String>> = OnceLock::new();
+    LINUX
+        .get_or_init(|| {
+            [UiLang::En, UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar]
+                .into_iter()
+                .map(|l| (l, with_linux_wording(base_json(l), l)))
+                .collect()
+        })
+        .get(&lang)
+        .map(String::as_str)
+        .unwrap_or_else(|| base_json(lang))
+}
+
+/// Replaces (or, for English, adds) every exact entry listed for this language in `linux.json`.
+fn with_linux_wording(base: &str, lang: UiLang) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(base).expect("i18n table");
+    let linux: HashMap<String, Vec<(String, String)>> =
+        serde_json::from_str(include_str!("../../../../data/i18n/linux.json")).expect("linux i18n");
+    let exact = v["exact"].as_array_mut().expect("exact list");
+    for (from, to) in linux.get(lang.code()).into_iter().flatten() {
+        match exact.iter_mut().find(|e| e[0] == from.as_str()) {
+            Some(e) => e[1] = serde_json::Value::String(to.clone()),
+            None => exact.push(serde_json::json!([from, to])),
+        }
+    }
+    v.to_string()
+}
+
+fn base_json(lang: UiLang) -> &'static str {
     match lang {
         UiLang::En => r#"{"exact":[],"patterns":[]}"#,
         UiLang::Fr => include_str!("../../../../data/i18n/fr.json"),
@@ -213,5 +251,33 @@ mod tests {
     fn only_arabic_is_rtl() {
         assert!(UiLang::Ar.is_rtl());
         assert!(!UiLang::Fr.is_rtl());
+    }
+
+    #[test]
+    fn linux_wording_replaces_every_windows_string_in_every_language() {
+        for l in [UiLang::En, UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar] {
+            let v: serde_json::Value = serde_json::from_str(table_json_for(l, true)).unwrap();
+            let shown: Vec<&str> = v["exact"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e[1].as_str().unwrap())
+                .collect();
+            assert!(
+                !shown
+                    .iter()
+                    .any(|s| s.contains("Windows") || s.contains("ويندوز")),
+                "{l:?}"
+            );
+            let start = v["exact"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e[0] == "Start with Windows")
+                .unwrap();
+            assert_ne!(start[1], "Start with Windows");
+        }
+        // Windows keeps its own wording.
+        assert!(table_json_for(UiLang::Fr, false).contains("Démarrer avec Windows"));
     }
 }

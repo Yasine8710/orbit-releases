@@ -52,7 +52,7 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | Ring: the mouse wheel chooses actions (one per notch), and after a wheel step a click runs the selected one | Asked for on 2026-12-14 (issue #6 on the public repo): Orbit 0.0.18 chose only with the keyboard. The ring stays click-through, so a low-level mouse hook runs only while the ring is open; until the wheel is used, clicks still reach the app underneath. The hint shows a small mouse icon next to the arrows |
 
 | Linux: Segoe UI is replaced by Selawik, Microsoft's open font with the same letter widths | Segoe UI cannot be shipped and is missing on Linux; Selawik keeps every layout in place |
-| Linux: "Start with Windows" reads "Start at login" | Same setting and toggle, worded for the system it runs on |
+| Linux: the 13 interface strings that name Windows use Linux wording in all five languages ("Start at login", "System voices", "kept in your keyring"...), from `data/i18n/linux.json` | Same settings and messages, worded for the system it runs on; the UI files are unchanged |
 | Linux: Screen text uses Tesseract when installed, else the selected vision model | Linux has no built-in OCR; the user is told once how to install Tesseract |
 | Linux: the update notice opens the download page instead of installing | Packages (AppImage, .deb) are replaced by the user or the package manager |
 | Linux: no Mica; the same solid background Windows 10 gets | Mica is a Windows 11 effect |
