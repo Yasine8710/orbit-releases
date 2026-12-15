@@ -122,7 +122,7 @@ Kısayolları Ayarlar’dan değiştirebilirsiniz.
 <summary><b>Hangi dilleri destekliyor?</b></summary>
 <br>
 
-Orbit 111 dile çeviri yapar. Bu kaynak kodda arayüz için İngilizce, Fransızca, İspanyolca, Almanca, Arapça, Farsça ve Türkçe seçenekleri bulunur. Türkçeyi seçmek için **Ayarlar → Genel → Arayüz dili** (Settings → General → Interface language) bölümünü açın.
+Orbit 111 dile çeviri yapar. Arayüz için İngilizce, Fransızca, İspanyolca, Almanca, Arapça, Farsça ve Türkçe seçenekleri bulunur. Türkçeyi seçmek için **Ayarlar → Genel → Arayüz dili** (Settings → General → Interface language) bölümünü açın.
 
 </details>
 
@@ -130,7 +130,7 @@ Orbit 111 dile çeviri yapar. Bu kaynak kodda arayüz için İngilizce, Fransız
 <summary><b>Kurulum yapmadan kullanabilir miyim?</b></summary>
 <br>
 
-Bir sonraki sürümden itibaren taşınabilir ZIP arşivini açıp Orbit’i doğrudan çalıştırabileceksiniz.
+Evet. [Son sürümden](../../releases/latest) `Orbit-Portable` ZIP dosyasını indirin, istediğiniz bir klasöre açın ve `orbit.exe` dosyasını çalıştırın. Ayarlar, geçmiş ve anahtarlar yanındaki `data` klasöründe kalır.
 
 </details>
 

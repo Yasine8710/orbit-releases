@@ -122,7 +122,7 @@ Select some text first. Orbit can't read text in apps that run as administrator.
 <summary><b>Which languages does it speak?</b></summary>
 <br>
 
-It translates into 111 languages. Its own menus are in English, French, Spanish, German and Arabic, with Persian and Turkish coming in the next release.
+It translates into 111 languages. Its own menus are in English, French, Spanish, German, Arabic, Persian and Turkish.
 
 </details>
 
@@ -130,7 +130,7 @@ It translates into 111 languages. Its own menus are in English, French, Spanish,
 <summary><b>Can I use it without installing?</b></summary>
 <br>
 
-From the next release, yes: a portable zip you unzip and run.
+Yes. Download `Orbit-Portable` from the [latest release](../../releases/latest), unzip it anywhere and run `orbit.exe`. Settings, history and keys stay in the `data` folder next to it.
 
 </details>
 
