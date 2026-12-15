@@ -1,0 +1,143 @@
+//! Selection capture and replace on X11 (Wayland: #37).
+//! First the PRIMARY selection, which holds the selected text without touching the clipboard, but only when the app in
+//! front owns it (else it is an old selection from another app). Else Ctrl+C with the clipboard saved and restored, as on
+//! Windows. PRIMARY first also keeps Ctrl+C away from terminals, where it stops the running program.
+use crate::clipboard;
+use crate::keys;
+use crate::uia::Uia;
+use crate::x11::x;
+use crate::xsel::sel;
+use std::time::{Duration, Instant};
+use x11rb::protocol::xproto::AtomEnum;
+
+const POLL: Duration = Duration::from_millis(25);
+const TIMEOUT: Duration = Duration::from_millis(600);
+/// Longest wait for the app to fetch a pasted answer before the clipboard is put back.
+const PASTE_WAIT: Duration = Duration::from_millis(600);
+/// After the app fetched it, a moment more for apps that ask for a second format.
+const PASTE_SETTLE: Duration = Duration::from_millis(50);
+
+#[derive(Default)]
+pub struct Capture {
+    pub uia: Uia,
+}
+
+impl Capture {
+    pub fn new() -> Capture {
+        Capture::default()
+    }
+
+    /// Opens the X connection and starts the selection thread now, so the first capture does not pay for it.
+    pub fn warm_up(&self) {
+        let _ = sel();
+        let _ = keys::is_down(0x11);
+    }
+
+    /// Returns the selected text, or "" if nothing could be captured.
+    pub fn capture_selection(&self) -> String {
+        if let Some(t) = primary_of_front_app() {
+            return t;
+        }
+        // Every terminal puts its selection in PRIMARY, so nothing is selected here, and Ctrl+C would stop the running program.
+        if front_is_terminal() {
+            return String::new();
+        }
+        let saved = clipboard::snapshot();
+        clipboard::clear();
+        keys::send_copy();
+        let deadline = Instant::now() + TIMEOUT;
+        let mut out = String::new();
+        while Instant::now() < deadline {
+            if let Some(t) = clipboard::read_text() {
+                out = t;
+                break;
+            }
+            std::thread::sleep(POLL);
+        }
+        clipboard::restore(&saved);
+        out
+    }
+
+    /// Pastes `text` over the still-selected text in the focused app, then restores the clipboard once the app has it.
+    pub fn replace_selection(&self, text: &str) {
+        let saved = clipboard::snapshot();
+        let before = sel().map(|s| s.served()).unwrap_or(0);
+        clipboard::set_text(text);
+        keys::send_paste();
+        let deadline = Instant::now() + PASTE_WAIT;
+        while Instant::now() < deadline && sel().is_some_and(|s| s.served() == before) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::thread::sleep(PASTE_SETTLE);
+        clipboard::restore(&saved);
+    }
+}
+
+/// The PRIMARY selection's text, if the window in front belongs to the X client that owns it.
+fn primary_of_front_app() -> Option<String> {
+    let s = sel()?;
+    let owner = s.owner(AtomEnum::PRIMARY.into())?;
+    let front = keys::grab_foreground() as u32;
+    if !same_client(owner, front, s.resource_mask()) {
+        return None;
+    }
+    clipboard::read_text_of(s, AtomEnum::PRIMARY.into()).filter(|t| !t.trim().is_empty())
+}
+
+pub(crate) fn front_is_terminal() -> bool {
+    x().is_some_and(|x| is_terminal(&x.class(keys::grab_foreground() as u32)))
+}
+
+/// A terminal by its window class (`gnome-terminal-server`, `xterm`, `org.kde.konsole`, `org.gnome.Console`...).
+fn is_terminal(class: &str) -> bool {
+    let c = class.to_lowercase();
+    [
+        "term",
+        "konsole",
+        "console",
+        "kitty",
+        "alacritty",
+        "ghostty",
+        "tilix",
+        "ptyxis",
+        "urxvt",
+        "yakuake",
+        "guake",
+        "tilda",
+    ]
+    .iter()
+    .any(|t| c.contains(t))
+}
+
+/// X ids carry their client in the bits outside the resource mask: two windows of one app share them.
+fn same_client(a: u32, b: u32, mask: u32) -> bool {
+    a != 0 && b != 0 && (a & !mask) == (b & !mask)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_terminal, same_client};
+
+    #[test]
+    fn terminals_are_known_by_class() {
+        for c in [
+            "gnome-terminal-server",
+            "xterm XTerm",
+            "org.gnome.Console",
+            "kitty",
+        ] {
+            assert!(is_terminal(c), "{c}");
+        }
+        for c in ["gedit Gedit", "Navigator firefox", "libreoffice-writer", ""] {
+            assert!(!is_terminal(c), "{c}");
+        }
+    }
+
+    #[test]
+    fn windows_of_one_client_share_the_id_base() {
+        let mask = 0x001f_ffff;
+        assert!(same_client(0x0340_0007, 0x0340_1a2b, mask));
+        assert!(!same_client(0x0340_0007, 0x0360_0007, mask));
+        assert!(!same_client(0, 0, mask));
+    }
+}

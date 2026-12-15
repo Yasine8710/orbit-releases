@@ -1,0 +1,28 @@
+{
+ "cold_start_to_ring_ms": 393,
+ "shortcut_to_ring_visible_ms_median": 11.8,
+ "shortcut_to_ring_visible_ms_all": [
+  12.6,
+  11.7,
+  10.7,
+  12.8,
+  12.2,
+  10.2,
+  11.8,
+  11.7,
+  10.1,
+  13.2
+ ],
+ "action_key_to_request_ms_median": 110.2,
+ "action_key_to_request_ms_all": [
+  111.8,
+  107.9,
+  110.2,
+  108.2,
+  110.8
+ ],
+ "idle_processes": 4,
+ "idle_private_mb": 93.6,
+ "after_use_processes": 4,
+ "after_use_private_mb": 102.9
+}

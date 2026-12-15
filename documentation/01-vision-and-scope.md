@@ -54,10 +54,12 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | Portable zip next to the installer: data in `data` beside the exe, no Run key, the update check only links to the release page | Asked for by users on 2026-12-15 (issues #49 and #51): run without installing and keep everything in one folder |
 
 | Linux: Segoe UI is replaced by Selawik, Microsoft's open font with the same letter widths | Segoe UI cannot be shipped and is missing on Linux; Selawik keeps every layout in place |
-| Linux: "Start with Windows" reads "Start at login" | Same setting and toggle, worded for the system it runs on |
+| Linux: the 15 interface strings that name Windows or its updater use Linux wording in all six languages ("Start at login", "System voices", "kept in your keyring"...), from `data/i18n/linux.json` | Same settings and messages, worded for the system it runs on; the UI files are unchanged |
 | Linux: Screen text uses Tesseract when installed, else the selected vision model | Linux has no built-in OCR; the user is told once how to install Tesseract |
 | Linux: the update notice opens the download page instead of installing | Packages (AppImage, .deb) are replaced by the user or the package manager |
 | Linux: no Mica; the same solid background Windows 10 gets | Mica is a Windows 11 effect |
+| Linux: computer control does not type in an app that tells assistive programs nothing (xterm) | Orbit cannot rule out a password box there, and unknown counts as one |
+| Linux: in a terminal, Orbit reads the selection without Ctrl+C and replaces with Ctrl+Shift+V | Ctrl+C would stop the running program |
 | Linux on Wayland: a permission prompt the first time for the shortcut, screenshots and sending keys, and a one-time helper (GNOME extension or KWin script) for the cursor position | Wayland only allows these through the desktop's own channels. Any case that still cannot match Windows is listed in the README with what the user gets instead |
 
 Anything else that differs is a bug.

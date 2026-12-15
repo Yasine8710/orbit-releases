@@ -3,13 +3,13 @@
 //! Nothing is logged or stored. Ported from `agent/run.ts` and `agent/ui.ts`.
 use crate::overlay::{Overlay, Win};
 use crate::pipeline::{Popup, Shared};
+use crate::sys::{input, screen, shots};
 use crate::{App, EscOwner, Ev, Target};
 use async_trait::async_trait;
 use orbit_agent::vision::{next_step, StepOpts, DEFAULT_BASE};
 use orbit_agent::{run_agent, AgentDeps, AgentStatus};
 use orbit_core::agent::{describe, AgentAction, Foreground, Rect, Step};
 use orbit_providers::{CancellationToken, ErrorKind, ProviderError};
-use orbit_win::{input, screen, shots};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -94,6 +94,8 @@ impl App {
                 task: task.clone(),
                 client: reqwest::Client::new(),
             };
+            #[cfg(target_os = "linux")]
+            let _awake = crate::sys::uia::Awake::new(); // until the run ends: apps describe their fields
             let res = run_agent(&mut deps, &ctrl, SETTLE).await;
             let _ = shared
                 .proxy

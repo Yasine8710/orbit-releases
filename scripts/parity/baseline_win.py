@@ -2,8 +2,8 @@
 usage: py -3 scripts/parity/baseline_win.py <path to orbit.exe> <output folder> [numbers|pictures|no-selection|extra]
 Runs Orbit with a scratch data folder and a local mock OpenAI-compatible server; the user's settings and keys are not read.
 Any other Orbit must be closed first (single instance, and it owns the shortcuts). Drives the app with real key presses.
-Logs timings and sizes only, never text."""
-import ctypes, json, os, statistics, subprocess, sys, tempfile, threading, time
+Logs timings and sizes only, never text. baseline_linux.py reuses this file and replaces the functions that touch the system."""
+import contextlib, ctypes, json, os, statistics, subprocess, sys, tempfile, threading, time
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,13 +11,16 @@ from pathlib import Path
 import psutil
 from PIL import ImageGrab
 
-user32 = ctypes.windll.user32
-ctypes.windll.shcore.SetProcessDpiAwareness(2)  # physical pixels, same as the screen grab
+if sys.platform == "win32":
+    user32 = ctypes.windll.user32
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # physical pixels, same as the screen grab
 
 PORT = 18081
 VK = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10, "space": 0x20, "esc": 0x1B, "tab": 0x09, "down": 0x28,
-      "right": 0x27, "1": 0x31, "q": 0x51}
+      "right": 0x27, "1": 0x31, "9": 0x39, "q": 0x51}
 TARGET_TITLE = "orbit-parity-target"
+SETTINGS_TITLE = "Orbit settings"
+EXE_NAME = "orbit.exe"
 TARGET = r'''
 import tkinter as tk
 bg = tk.Tk(); bg.title("orbit-parity-backdrop"); bg.attributes("-fullscreen", True)
@@ -118,7 +121,11 @@ def grab(pid, path, title=None):
     if not ws: print("  no window for", path.name); return
     l = min(w[2][0] for w in ws); t = min(w[2][1] for w in ws); r = max(w[2][2] for w in ws); b = max(w[2][3] for w in ws)
     path.parent.mkdir(parents=True, exist_ok=True)
-    ImageGrab.grab((l, t, r, b), all_screens=True).save(path)
+    screen((l, t, r, b)).save(path)
+
+
+def screen(box=None):
+    return ImageGrab.grab(box, all_screens=True)
 
 
 def close_all(pid):
@@ -127,14 +134,23 @@ def close_all(pid):
         key("esc"); time.sleep(0.3)
 
 
+def show_settings():
+    wait(lambda: find_title(SETTINGS_TITLE) and user32.IsWindowVisible(find_title(SETTINGS_TITLE)))
+    time.sleep(1.2); user32.SetForegroundWindow(find_title(SETTINGS_TITLE)); time.sleep(0.3)
+
+
+def scratch_env(scratch):
+    (scratch / "roaming").mkdir(exist_ok=True); (scratch / "local").mkdir(exist_ok=True)
+    return {"APPDATA": str(scratch / "roaming"), "LOCALAPPDATA": str(scratch / "local")}
+
+
 # ---- one run ------------------------------------------------------------------------------------------------------
 def launch(exe, scratch, settings, tour_done=True, measure_start=False):
     data = scratch / "data"; data.mkdir(parents=True, exist_ok=True)
     (data / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
     for m in ["first-run-ack"] + (["tutorial-done"] if tour_done else []):
         (data / m).write_text("seen")
-    env = dict(os.environ, ORBIT_RS_DATA=str(data), APPDATA=str(scratch / "roaming"), LOCALAPPDATA=str(scratch / "local"))
-    (scratch / "roaming").mkdir(exist_ok=True); (scratch / "local").mkdir(exist_ok=True)
+    env = dict(os.environ, ORBIT_RS_DATA=str(data), **scratch_env(scratch))
     p = subprocess.Popen([exe], env=env); SAFE_PIDS.add(p.pid)
     if not measure_start:
         time.sleep(3); return p, env, None
@@ -181,11 +197,9 @@ def shoot(exe, p, env, d, style):
             key("alt", "q"); wait(lambda: windows(p.pid)); time.sleep(1.0)
             grab(p.pid, d / "chat.png", "Orbit chat"); key("alt", "q"); time.sleep(0.5)
             subprocess.Popen([exe], env=env).wait(10)  # second launch opens Settings
-            wait(lambda: find_title("Orbit settings") and user32.IsWindowVisible(find_title("Orbit settings")))
-            time.sleep(1.2); h = find_title("Orbit settings"); user32.SetForegroundWindow(h); time.sleep(0.3)
-            key("tab")
+            show_settings(); key("tab")
             for i in range(6):
-                time.sleep(0.6); grab(p.pid, d / f"settings-{i + 1}.png", "Orbit settings"); key("down")
+                time.sleep(0.6); grab(p.pid, d / f"settings-{i + 1}.png", SETTINGS_TITLE); key("down")
 
 
 def private_mb(pid):
@@ -212,19 +226,25 @@ def region_and_text_scale(exe, out):
     p, env, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en"))
     try:
         focus_target(); key("ctrl", "alt", "space"); wait(lambda: windows(p.pid)); time.sleep(0.6)
-        key_raw(0x39); time.sleep(1.2)  # 9 = Screenshot
-        ImageGrab.grab(all_screens=True).save(out / "light-en" / "region-picker.png"); key_raw(0x1B); time.sleep(0.5)
+        key("9"); time.sleep(1.2)  # 9 = Screenshot
+        screen().save(out / "light-en" / "region-picker.png"); key("esc"); time.sleep(0.5)
     finally: stop(p)
+    with large_text():
+        for style in ("ring", "list"):
+            p, env, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en", style))
+            try: shoot(exe, p, env, out / "light-en-text150", style)
+            finally: stop(p)
+
+
+@contextlib.contextmanager
+def large_text():
     import winreg
     k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility", 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
     try: old = winreg.QueryValueEx(k, "TextScaleFactor")[0]
     except OSError: old = None
     try:
         winreg.SetValueEx(k, "TextScaleFactor", 0, winreg.REG_DWORD, 150)  # read by a freshly started WebView2
-        for style in ("ring", "list"):
-            p, env, _ = launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), settings_for("light", "en", style))
-            try: shoot(exe, p, env, out / "light-en-text150", style)
-            finally: stop(p)
+        yield
     finally:
         if old is None: winreg.DeleteValue(k, "TextScaleFactor")
         else: winreg.SetValueEx(k, "TextScaleFactor", 0, winreg.REG_DWORD, old)
@@ -274,7 +294,7 @@ def measure(p, first):
 
 def main():
     exe, out = sys.argv[1], Path(sys.argv[2])
-    if any(x.info["name"] == "orbit.exe" for x in psutil.process_iter(["name"])):
+    if any(x.info["name"] == EXE_NAME for x in psutil.process_iter(["name"])):
         sys.exit("close the running Orbit first")
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Mock); threading.Thread(target=srv.serve_forever, daemon=True).start()
     tgt = subprocess.Popen([sys.executable, "-I", "-c", TARGET]); SAFE_PIDS.add(tgt.pid); time.sleep(1.5)

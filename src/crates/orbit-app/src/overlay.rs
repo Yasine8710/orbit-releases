@@ -1,16 +1,24 @@
-//! An overlay window: a frameless, transparent, topmost, non-activating host for one WebView2 page.
+//! An overlay window: a frameless, transparent, topmost, non-activating host for one page (WebView2 on Windows, WebKitGTK on Linux).
+use crate::platform::BuildIn;
 use crate::Ev;
 use base64::Engine;
+#[cfg(target_os = "linux")]
+use gtk::prelude::GtkWindowExt;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
+#[cfg(target_os = "linux")]
+use tao::platform::unix::{WindowBuilderExtUnix, WindowExtUnix};
+#[cfg(windows)]
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
 use tao::window::{Window, WindowBuilder};
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::*;
-use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
+use wry::{WebContext, WebView, WebViewBuilder};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Win {
@@ -33,6 +41,7 @@ const VAZIRMATN_WOFF2: &[u8] = include_bytes!("../../../ui/assets/fonts/Vazirmat
 /// Chromium switches for the one shared WebView2 environment (a second environment would be a whole second browser process tree).
 /// Sound may play without a click (the read-aloud chip starts on a shortcut). No `--use-fake-ui-for-media-stream`: it grants the
 /// microphone and the camera to every page before any permission handler runs.
+#[cfg(windows)]
 pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding";
 
 static UI_PRELUDE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
@@ -63,7 +72,14 @@ pub fn set_ui_lang(lang: orbit_core::i18n::UiLang) {
 
 /// The bridge script with the interface strings (and Vazirmatn font for `fa`) in front of it.
 pub fn bridge_script() -> String {
-    format!("{}\n{}", UI_PRELUDE.read().unwrap(), BRIDGE)
+    format!(
+        "{}
+{}
+{}",
+        UI_PRELUDE.read().unwrap(),
+        BRIDGE,
+        crate::platform::BRIDGE_EXTRA
+    )
 }
 
 /// Windows only ever show their own bundled page: any navigation elsewhere is refused (Orbit's hardening).
@@ -79,6 +95,7 @@ pub fn deny_permission(_: wry::PermissionKind) -> wry::PermissionResponse {
 pub struct Overlay {
     pub window: Window,
     pub view: WebView,
+    #[cfg(windows)]
     hwnd: HWND,
     loaded: Arc<AtomicBool>,
     pending: Vec<String>,
@@ -99,19 +116,34 @@ impl Overlay {
             .with_decorations(false)
             .with_transparent(true)
             .with_always_on_top(true)
-            .with_resizable(false)
+            // GTK ignores resize() on a non-resizable window, so the card could grow but never shrink back to its text.
+            .with_resizable(cfg!(target_os = "linux"))
             .with_skip_taskbar(true)
             .with_focused(false)
-            .with_visible(false)
-            .with_undecorated_shadow(false)
+            .with_visible(false);
+        #[cfg(windows)]
+        let window = window.with_undecorated_shadow(false);
+        // A focusable window created without focus gets accept-focus back from tao after its first draw.
+        #[cfg(target_os = "linux")]
+        let window = window.with_focusable(false);
+        let window = window
             .with_inner_size(LogicalSize::new(size.0, size.1))
             .build(target)
             .expect("overlay window");
+        #[cfg(windows)]
         let hwnd = HWND(window.hwnd() as _);
+        #[cfg(target_os = "linux")]
+        {
+            // Never take the keyboard from the app the user is in, not even when first shown.
+            let gw = window.gtk_window();
+            gw.set_accept_focus(false);
+            gw.set_focus_on_map(false);
+            // Window managers never focus a utility window when it appears.
+            gw.set_type_hint(gtk::gdk::WindowTypeHint::Utility);
+        }
         let ipc = proxy.clone();
         let load = proxy;
         let view = WebViewBuilder::new_with_web_context(ctx)
-            .with_additional_browser_args(BROWSER_ARGS)
             .with_transparent(true)
             .with_initialization_script(bridge_script())
             .with_ipc_handler(move |req| {
@@ -127,11 +159,12 @@ impl Overlay {
             .with_permission_handler(crate::overlay::deny_permission)
             .with_devtools(cfg!(debug_assertions))
             .with_html(html)
-            .build(&window)
+            .build_in(&window)
             .expect("webview");
         Overlay {
             window,
             view,
+            #[cfg(windows)]
             hwnd,
             loaded: Arc::new(AtomicBool::new(false)),
             pending: vec![],
@@ -178,6 +211,12 @@ impl Overlay {
             .evaluate_script(&format!("window.__resolve({id},{value})"));
     }
 
+    #[cfg(target_os = "linux")]
+    fn set_noactivate(&self, on: bool) {
+        self.window.gtk_window().set_accept_focus(!on);
+    }
+
+    #[cfg(windows)]
     fn set_noactivate(&self, on: bool) {
         // SAFETY: hwnd belongs to this process's live window. tao resets extended styles, so they are applied right before every show.
         unsafe {
@@ -195,6 +234,12 @@ impl Overlay {
     /// Shows the window above everything without taking focus.
     pub fn show(&mut self) {
         self.set_noactivate(true);
+        #[cfg(target_os = "linux")]
+        {
+            self.window.set_visible(true);
+            self.window.set_always_on_top(true);
+        }
+        #[cfg(windows)]
         // SAFETY: Win32 calls on this process's own window.
         unsafe {
             let _ = SetWindowPos(
@@ -213,12 +258,21 @@ impl Overlay {
 
     /// The window takes no mouse input; clicks go to the app underneath.
     pub fn click_through(&self) {
+        // tao unwraps the GDK window, which a hidden GTK window does not have until it is realized (shown never).
+        #[cfg(target_os = "linux")]
+        gtk::prelude::WidgetExt::realize(self.window.gtk_window());
         let _ = self.window.set_ignore_cursor_events(true);
     }
 
     /// Shows the window and gives it the keyboard (the paste box).
     pub fn show_focused(&mut self) {
         self.set_noactivate(false);
+        #[cfg(target_os = "linux")]
+        {
+            self.window.set_visible(true);
+            self.window.set_always_on_top(true);
+        }
+        #[cfg(windows)]
         // SAFETY: Win32 calls on this process's own window.
         unsafe {
             let _ = SetWindowPos(
@@ -232,12 +286,13 @@ impl Overlay {
             );
             let _ = ShowWindow(self.hwnd, SW_SHOW);
         }
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
         let _ = self.view.focus();
         self.visible = true;
     }
 
     pub fn hide(&mut self) {
+        #[cfg(windows)]
         // SAFETY: Win32 call on this process's own window.
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
@@ -250,13 +305,13 @@ impl Overlay {
     pub fn set_focusable(&self, on: bool) {
         self.set_noactivate(!on);
         if on {
-            self.window.set_focus();
+            crate::platform::activate(&self.window);
             let _ = self.view.focus();
         }
     }
 
     pub fn is_focused(&self) -> bool {
-        self.window.is_focused()
+        crate::platform::is_focused(&self.window)
     }
 
     /// Moves and resizes in physical pixels, only when something changed, so following never flickers.
@@ -268,6 +323,27 @@ impl Overlay {
         }
         if size != PhysicalSize::new(w, h) {
             self.window.set_inner_size(PhysicalSize::new(w, h));
+        }
+    }
+
+    /// Covers a whole display (bounds in physical pixels), panels included.
+    pub fn cover(&self, x: i32, y: i32, w: u32, h: u32) {
+        self.set_bounds(x, y, w, h);
+        // Linux window managers keep normal windows out of the panels; only a fullscreen window covers them.
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::{MonitorExt, WidgetExt};
+            let gw = self.window.gtk_window();
+            let display = gw.display();
+            let found = (0..display.n_monitors()).find(|i| {
+                display.monitor(*i).is_some_and(|m| {
+                    let (g, s) = (m.geometry(), m.scale_factor());
+                    (g.x() * s, g.y() * s) == (x, y)
+                })
+            });
+            if let Some(i) = found {
+                gw.fullscreen_on_monitor(&display.default_screen(), i);
+            }
         }
     }
 

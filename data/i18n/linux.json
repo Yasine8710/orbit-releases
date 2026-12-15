@@ -1,0 +1,374 @@
+{
+ "en": [
+  [
+   "System follows Windows",
+   "System follows your desktop"
+  ],
+  [
+   "Start with Windows",
+   "Start at login"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "The key is kept in your keyring and sent only to"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a system voice."
+  ],
+  [
+   "Windows voices (offline)",
+   "System voices (offline)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "Automatic (system default)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). System voices keep everything on this PC."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). System voices keep everything on this PC."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "With system voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "Text recognition is not available. Install the tesseract-ocr package to read text on screen."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "Microphone access is blocked. Check your system's sound and privacy settings."
+  ],
+  [
+   "No Windows voice available.",
+   "No system voice available."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "The key is optional. It is kept in your keyring and sent only to this server. When you run an action, the selected text goes to the same server."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Asks GitHub for a newer version and shows a link to it. Sends no data"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit checks GitHub for a newer version at startup and daily and shows a link to it. It sends no data, and you can turn it off in Settings."
+  ]
+ ],
+ "fr": [
+  [
+   "System follows Windows",
+   "Système suit le bureau"
+  ],
+  [
+   "Start with Windows",
+   "Démarrer à la connexion"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "La clé est gardée dans votre trousseau et envoyée uniquement à"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "Lisez n'importe quelle sélection à voix haute avec une voix neuronale naturelle (Gemini ou OpenAI) ou une voix du système."
+  ],
+  [
+   "Windows voices (offline)",
+   "Voix du système (hors ligne)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "Automatique (défaut du système)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "Confidentialité : avec les voix OpenAI, le texte lu à voix haute est envoyé à OpenAI avec votre clé OpenAI (ajoutez-la sous Fournisseur). Les voix du système gardent tout sur ce PC."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "Confidentialité : avec les voix Gemini, le texte lu à voix haute est envoyé à Google avec votre clé Gemini (ajoutez-la sous Fournisseur). Les voix du système gardent tout sur ce PC."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "Avec les voix du système, un texte dans une autre écriture (russe, arabe, chinois…) passe à une voix adaptée si elle est installée. Appuyez de nouveau sur le raccourci ou sur Échap pour arrêter."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "La reconnaissance de texte n'est pas disponible. Installez le paquet tesseract-ocr pour lire le texte à l'écran."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "L'accès au microphone est bloqué. Vérifiez les paramètres de son et de confidentialité du système."
+  ],
+  [
+   "No Windows voice available.",
+   "Aucune voix du système disponible."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "La clé est facultative. Elle est gardée dans votre trousseau et envoyée uniquement à ce serveur. Lorsque vous lancez une action, le texte sélectionné est envoyé au même serveur."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Demande à GitHub s'il existe une version plus récente et affiche un lien. N'envoie aucune donnée"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit vérifie sur GitHub la présence d'une nouvelle version au démarrage puis chaque jour, et affiche un lien. Il n'envoie aucune donnée et vous pouvez le désactiver dans les paramètres."
+  ]
+ ],
+ "es": [
+  [
+   "System follows Windows",
+   "Sistema sigue al escritorio"
+  ],
+  [
+   "Start with Windows",
+   "Iniciar al iniciar sesión"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "La clave se guarda en tu llavero y solo se envía a"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "Lee en voz alta cualquier selección con una voz neuronal natural (Gemini u OpenAI) o una voz del sistema."
+  ],
+  [
+   "Windows voices (offline)",
+   "Voces del sistema (sin conexión)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "Automática (predeterminada del sistema)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "Privacidad: con las voces de OpenAI, el texto que se lee en voz alta se envía a OpenAI con tu clave de OpenAI (añádela en Proveedor). Las voces del sistema lo mantienen todo en este PC."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "Privacidad: con las voces de Gemini, el texto que se lee en voz alta se envía a Google con tu clave de Gemini (añádela en Proveedor). Las voces del sistema lo mantienen todo en este PC."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "Con las voces del sistema, un texto en otra escritura (ruso, árabe, chino…) cambia a una voz adecuada si está instalada. Pulsa de nuevo el atajo o Esc para detener."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "El reconocimiento de texto no está disponible. Instala el paquete tesseract-ocr para leer el texto de la pantalla."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "El acceso al micrófono está bloqueado. Revisa la configuración de sonido y privacidad del sistema."
+  ],
+  [
+   "No Windows voice available.",
+   "No hay voz del sistema disponible."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "La clave es opcional. Se guarda en tu llavero y solo se envía a este servidor. Cuando ejecutas una acción, el texto seleccionado va al mismo servidor."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Pregunta a GitHub si hay una versión más reciente y muestra un enlace. No envía ningún dato"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit consulta GitHub por si hay una versión nueva al iniciar y cada día, y muestra un enlace. No envía datos y puedes desactivarlo en Ajustes."
+  ]
+ ],
+ "de": [
+  [
+   "System follows Windows",
+   "System folgt dem Desktop"
+  ],
+  [
+   "Start with Windows",
+   "Beim Anmelden starten"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "Der Schlüssel liegt in Ihrem Schlüsselbund und wird nur gesendet an"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "Lassen Sie sich jede Markierung mit einer natürlichen neuronalen Stimme (Gemini oder OpenAI) oder einer Systemstimme vorlesen."
+  ],
+  [
+   "Windows voices (offline)",
+   "Systemstimmen (offline)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "Automatisch (Systemstandard)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "Datenschutz: Bei OpenAI-Stimmen wird der vorgelesene Text mit Ihrem OpenAI-Schlüssel an OpenAI gesendet (unter Anbieter hinzufügen). Systemstimmen behalten alles auf diesem PC."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "Datenschutz: Bei Gemini-Stimmen wird der vorgelesene Text mit Ihrem Gemini-Schlüssel an Google gesendet (unter Anbieter hinzufügen). Systemstimmen behalten alles auf diesem PC."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "Bei Systemstimmen wechselt Text in einer anderen Schrift (z. B. Russisch, Arabisch, Chinesisch) auf eine passende Stimme, falls installiert. Kürzel erneut oder Esc drücken zum Stoppen."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "Die Texterkennung ist nicht verfügbar. Installieren Sie das Paket tesseract-ocr, um Text auf dem Bildschirm zu lesen."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "Der Mikrofonzugriff ist blockiert. Prüfen Sie die Ton- und Datenschutzeinstellungen des Systems."
+  ],
+  [
+   "No Windows voice available.",
+   "Keine Systemstimme verfügbar."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "Der Schlüssel ist optional. Er liegt in Ihrem Schlüsselbund und wird nur an diesen Server gesendet. Wenn Sie eine Aktion ausführen, geht der markierte Text an denselben Server."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Fragt GitHub nach einer neueren Version und zeigt einen Link dazu. Sendet keine Daten"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit fragt beim Start und täglich bei GitHub nach einer neueren Version und zeigt einen Link dazu. Es werden keine Daten gesendet; in den Einstellungen lässt es sich ausschalten."
+  ]
+ ],
+ "ar": [
+  [
+   "System follows Windows",
+   "النظام يتبع سطح المكتب"
+  ],
+  [
+   "Start with Windows",
+   "التشغيل عند تسجيل الدخول"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "يُحفظ المفتاح في سلسلة مفاتيحك ولا يُرسل إلا إلى"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "اقرأ أي نص محدد بصوت عصبي طبيعي (Gemini أو OpenAI) أو بصوت النظام."
+  ],
+  [
+   "Windows voices (offline)",
+   "أصوات النظام (دون اتصال)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "تلقائي (افتراضي النظام)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "الخصوصية: مع أصوات OpenAI يُرسل النص المقروء إلى OpenAI بمفتاحك (أضفه ضمن المزوّد). أصوات النظام تُبقي كل شيء على هذا الجهاز."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "الخصوصية: مع أصوات Gemini يُرسل النص المقروء إلى Google بمفتاحك (أضفه ضمن المزوّد). أصوات النظام تُبقي كل شيء على هذا الجهاز."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "مع أصوات النظام، يتحوّل النص بكتابة أخرى (كالروسية أو العربية أو الصينية) إلى صوت مناسب إن كان مثبّتًا. اضغط الاختصار مجددًا أو Esc للإيقاف."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "التعرّف على النص غير متاح. ثبّت الحزمة tesseract-ocr لقراءة النص على الشاشة."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "الوصول إلى الميكروفون محظور. تحقق من إعدادات الصوت والخصوصية في النظام."
+  ],
+  [
+   "No Windows voice available.",
+   "لا يوجد صوت نظام متاح."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "المفتاح اختياري. يُحفظ في سلسلة مفاتيحك ولا يُرسل إلا إلى هذا الخادم. عند تشغيل إجراء، يُرسل النص المحدد إلى الخادم نفسه."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "يسأل GitHub عن إصدار أحدث ويعرض رابطًا له. لا يرسل أي بيانات"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- يتحقق أوربت من GitHub عن إصدار أحدث عند البدء ويوميًا ويعرض رابطًا له. لا يرسل أي بيانات ويمكنك إيقافه من الإعدادات."
+  ]
+ ],
+ "fa": [
+  [
+   "System follows Windows",
+   "«سیستم» از تنظیمات میزکار پیروی می‌کند"
+  ],
+  [
+   "Start with Windows",
+   "اجرا هنگام ورود"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "کلید در دسته‌کلید (keyring) شما نگه‌داری می‌شود و فقط به"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "هر متن انتخاب‌شده را با صدای طبیعی عصبی (Gemini یا OpenAI) یا صدای سیستم بخوانید."
+  ],
+  [
+   "Windows voices (offline)",
+   "صداهای سیستم (آفلاین)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "خودکار (پیش‌فرض سیستم)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "حریم خصوصی: با صداهای OpenAI، متن خوانده‌شده با کلید OpenAI شما به OpenAI ارسال می‌شود (آن را در بخش سرویس‌دهنده وارد کنید). صداهای سیستم همه چیز را روی این رایانه نگه می‌دارند."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "حریم خصوصی: با صداهای Gemini، متن خوانده‌شده با کلید Gemini شما به Google ارسال می‌شود (آن را در بخش سرویس‌دهنده وارد کنید). صداهای سیستم همه چیز را روی این رایانه نگه می‌دارند."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "با صداهای سیستم، متن‌های با الفبای دیگر (مانند روسی، عربی یا چینی) در صورت نصب بودن صدای متناظر، به آن صدا منتقل می‌شوند. برای توقف دوباره میانبر یا Esc را بزنید."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "تشخیص متن در دسترس نیست. برای خواندن متن روی صفحه، بسته tesseract-ocr را نصب کنید."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "دسترسی به میکروفون مسدود است. تنظیمات صدا و حریم خصوصی سیستم را بررسی کنید."
+  ],
+  [
+   "No Windows voice available.",
+   "هیچ صدای سیستمی در دسترس نیست."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "کلید اختیاری است؛ در دسته‌کلید (keyring) شما نگه‌داری و فقط به همین سرور ارسال می‌شود. هنگام اجرای هر اقدام، متن انتخاب‌شده به همین سرور فرستاده می‌شود."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "از GitHub نسخه جدیدتر را می‌پرسد و پیوند آن را نشان می‌دهد. هیچ داده‌ای ارسال نمی‌کند"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit هنگام شروع و به‌صورت روزانه نسخه جدیدتر را در GitHub بررسی می‌کند و پیوند آن را نشان می‌دهد. هیچ داده‌ای ارسال نمی‌شود و می‌توانید آن را در تنظیمات خاموش کنید."
+  ]
+ ]
+}

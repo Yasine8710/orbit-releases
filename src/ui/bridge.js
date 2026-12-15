@@ -94,9 +94,9 @@
   };
 
   // Interface translation, as Orbit's preload did it: exact English text first, then "{x}" patterns.
-  // English (and anything unknown) is left exactly as written.
+  // English (and anything unknown) is left exactly as written; on Linux it has a few entries for texts that name Windows.
   const ui = window.__UI || { lang: "en", rtl: false, exact: [], patterns: [] };
-  if (ui.lang !== "en") {
+  if (ui.lang !== "en" || ui.exact.length) {
     const exact = new Map(ui.exact);
     const patterns = ui.patterns.map((p) => ({ re: new RegExp(p.src, "s"), to: p.to, slots: p.slots }));
     const tx = (text) => {

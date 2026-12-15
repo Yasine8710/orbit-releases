@@ -5,23 +5,30 @@ mod chat_win;
 mod keymap;
 mod overlay;
 mod pipeline;
+mod platform;
 mod screen_tool;
 mod settings_ipc;
 mod settings_win;
 mod speech;
 mod store;
+#[cfg(target_os = "linux")]
+mod tts;
 mod updater;
 mod voice;
 
 use global_hotkey::hotkey::HotKey;
+#[cfg(windows)]
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{classify_selection, order_action_ids};
 use orbit_core::layout::{menu_size, LIST_OFFSET, RING};
 use orbit_core::place::{place_popup, Pt, Rect};
 use orbit_core::settings::MenuStyle;
+#[cfg(target_os = "linux")]
+use orbit_linux as sys;
 use orbit_providers::CancellationToken;
-use orbit_win::{capture::Capture, clipboard, keys, screen};
+#[cfg(windows)]
+use orbit_win as sys;
 use overlay::{Overlay, Win};
 use pipeline::{Popup, Shared};
 use serde_json::{json, Value};
@@ -29,10 +36,11 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use sys::{capture::Capture, clipboard, keys, screen};
 use tao::event::Event;
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopWindowTarget};
 use tokio::sync::watch;
-use wry::{WebContext, WebViewExtWindows};
+use wry::WebContext;
 
 pub enum Ev {
     Tick,
@@ -58,12 +66,15 @@ pub enum Ev {
     SpeakText(String, bool),
     SpeakAnswer(String),
     SpeakTest(String, f64),
+    /// Linux system voices: a script for a page, answering its speechSynthesis call.
+    #[cfg(target_os = "linux")]
+    Tts(Win, String),
     CaptureDone,
     Transcript(u64, Result<String, orbit_providers::ProviderError>),
     VoiceEnable(bool),
     PressVoice(bool),
     ScreenTool(String, screen_tool::Cap),
-    ScreensGrabbed(String, screen_tool::Cap, Vec<orbit_win::shots::Shot>),
+    ScreensGrabbed(String, screen_tool::Cap, Vec<sys::shots::Shot>),
     ScreenToolDone,
     AgentRender(Value),
     AgentAsk(Value, tokio::sync::oneshot::Sender<bool>),
@@ -195,6 +206,7 @@ impl Default for CardState {
 struct App {
     shared: Arc<Shared>,
     rt: tokio::runtime::Handle,
+    #[cfg(windows)]
     mgr: GlobalHotKeyManager,
     hk: HashMap<u32, Target>,
     keys: HashMap<u32, HotKey>,
@@ -247,7 +259,13 @@ impl App {
 
     fn reg(&mut self, accel: &str, target: Target) -> Option<u32> {
         let hot = keymap::parse(accel)?;
+        #[cfg(windows)]
         self.mgr.register(hot).ok()?;
+        #[cfg(target_os = "linux")]
+        {
+            let (mods, keysym) = keymap::x11(&hot)?;
+            sys::hotkeys::register(hot.id(), mods, keysym).ok()?;
+        }
         self.keys.insert(hot.id(), hot);
         self.hk.insert(hot.id(), target);
         Some(hot.id())
@@ -255,7 +273,10 @@ impl App {
 
     fn unregister(&mut self, id: u32) {
         if let Some(h) = self.keys.remove(&id) {
+            #[cfg(windows)]
             let _ = self.mgr.unregister(h);
+            #[cfg(target_os = "linux")]
+            sys::hotkeys::unregister(h.id());
         }
         self.hk.remove(&id);
     }
@@ -469,10 +490,10 @@ impl App {
         self.bind_nav_keys();
         self.rs.wheel = Default::default();
         let proxy = self.proxy.clone();
-        orbit_win::wheel::start(move |e| {
+        sys::wheel::start(move |e| {
             let _ = proxy.send_event(match e {
-                orbit_win::wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
-                orbit_win::wheel::MouseEv::Click => Ev::RingClick,
+                sys::wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
+                sys::wheel::MouseEv::Click => Ev::RingClick,
             });
         });
         self.claim_escape(EscOwner::Menu);
@@ -546,7 +567,7 @@ impl App {
         self.rs.open_id += 1; // a capture still in flight must not reorder a closed ring
         self.rs.hide_at = None;
         self.unbind_nav_keys();
-        orbit_win::wheel::stop();
+        sys::wheel::stop();
         self.release_escape(EscOwner::Menu);
         if let Some(r) = self.ring.as_mut() {
             r.hide();
@@ -655,7 +676,7 @@ impl App {
             self.nav(nav);
         }
         if steps != 0 {
-            orbit_win::wheel::capture_clicks();
+            sys::wheel::capture_clicks();
         }
     }
 
@@ -1036,7 +1057,14 @@ impl App {
                 *x >= area.x && *x < area.x + area.w && *y >= area.y && *y < area.y + area.h
             })
             .map(|(x, y)| ((x - area.x) / s, (y - area.y) / s))
-            .unwrap_or((w - 60.0, h - 24.0));
+            .unwrap_or_else(|| {
+                let bar = screen::monitor_at(area.x, area.y).work.y - area.y;
+                if bar > 0.0 {
+                    (w - 100.0, bar / s / 2.0) // a panel at the top (GNOME): the tray is in its right corner
+                } else {
+                    (w - 60.0, h - 24.0)
+                }
+            });
         let html = include_str!("../../../ui/tutorial/tutorial.html");
         let mut t = Overlay::new(
             target,
@@ -1046,7 +1074,7 @@ impl App {
             html,
             (w, h),
         );
-        t.set_bounds(area.x as i32, area.y as i32, area.w as u32, area.h as u32);
+        t.cover(area.x as i32, area.y as i32, area.w as u32, area.h as u32);
         t.emit(
             "tutorial-start",
             &json!({"steps": steps, "tray": {"x": tray.0, "y": tray.1}}),
@@ -1082,7 +1110,7 @@ impl App {
         std::thread::spawn(move || {
             if !shared.store.marker_seen("first-run-ack") {
                 let (title, message, detail) = orbit_core::first_run::notice(lang);
-                orbit_win::dialog::info(&title, &message, &detail);
+                sys::dialog::info(&title, &message, &detail);
                 shared.store.write_marker("first-run-ack");
             }
             let _ = shared.proxy.send_event(Ev::FirstRunDone);
@@ -1095,9 +1123,7 @@ impl App {
     fn toggle_chat(&mut self, target: &EventLoopWindowTarget<Ev>) {
         if self.chat.is_none() {
             let cfg = self.shared.store.load_settings();
-            let dark = self
-                .dark(&cfg)
-                .unwrap_or_else(orbit_win::theme::apps_use_dark);
+            let dark = self.dark(&cfg).unwrap_or_else(sys::theme::apps_use_dark);
             self.chat = Some(chat_win::ChatWin::new(
                 target,
                 self.proxy.clone(),
@@ -1195,11 +1221,9 @@ impl App {
             .into_iter()
             .flatten()
         {
-            let _ = o.view.set_theme(t);
+            platform::set_view_theme(&o.view, &o.window, t);
         }
-        let dark = self
-            .dark(cfg)
-            .unwrap_or_else(orbit_win::theme::apps_use_dark);
+        let dark = self.dark(cfg).unwrap_or_else(sys::theme::apps_use_dark);
         if let Some(s) = self.settings.as_ref() {
             s.set_theme(t, dark);
         }
@@ -1254,9 +1278,7 @@ impl App {
             return;
         }
         let cfg = self.shared.store.load_settings();
-        let dark = self
-            .dark(&cfg)
-            .unwrap_or_else(orbit_win::theme::apps_use_dark);
+        let dark = self.dark(&cfg).unwrap_or_else(sys::theme::apps_use_dark);
         let s = settings_win::SettingsWin::new(
             target,
             self.proxy.clone(),
@@ -1304,12 +1326,12 @@ impl App {
 fn current_ui(store: &store::Store) -> orbit_core::i18n::UiLang {
     orbit_core::i18n::resolve_ui_lang(
         &store.load_settings().ui_language,
-        &orbit_win::theme::user_locale(),
+        &sys::theme::user_locale(),
     )
 }
 
 fn tray_icon() -> tray_icon::Icon {
-    let dark = orbit_win::theme::taskbar_is_dark();
+    let dark = sys::theme::taskbar_is_dark();
     let bytes: &[u8] = if dark {
         include_bytes!("../../../ui/assets/tray-white-32.png")
     } else {
@@ -1375,6 +1397,11 @@ fn probe(text: &str) {
 }
 
 fn main() {
+    // Before GTK and before any thread: Orbit's private font setup (Selawik for Segoe UI) and WebKitGTK's renderer.
+    #[cfg(target_os = "linux")]
+    sys::fonts::prepare();
+    #[cfg(target_os = "linux")]
+    sys::webkit::prepare();
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--probe") {
         return probe(args.get(2).map(String::as_str).unwrap_or("Bonjour"));
@@ -1406,17 +1433,18 @@ fn main() {
         }
         default_hook(info);
     }));
-    if !orbit_win::instance::claim() {
+    if !sys::instance::claim() {
         return; // a second launch opens Settings in the running instance once Settings exists
     }
     // The installer adds WebView2 when it is missing; a portable copy has no installer, so it says what is needed.
+    #[cfg(windows)]
     if wry::webview_version().is_err() {
-        if orbit_win::dialog::ask_yes_no(
+        if sys::dialog::ask_yes_no(
             "Orbit",
             "Orbit needs the Microsoft WebView2 runtime, which is missing on this PC.",
             "Open Microsoft's download page? Start Orbit again once it is installed.",
         ) {
-            orbit_win::shell::open_url("https://developer.microsoft.com/microsoft-edge/webview2/");
+            sys::shell::open_url("https://developer.microsoft.com/microsoft-edge/webview2/");
         }
         return;
     }
@@ -1509,11 +1537,16 @@ fn main() {
 
     // Hotkeys and ticks reach the loop as events.
     let p = proxy.clone();
+    #[cfg(windows)]
     GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
         if e.state == HotKeyState::Pressed {
             let _ = p.send_event(Ev::Hotkey(e.id));
         }
     }));
+    #[cfg(target_os = "linux")]
+    sys::hotkeys::start(move |id| {
+        let _ = p.send_event(Ev::Hotkey(id));
+    });
     let ticking = Arc::new(AtomicBool::new(false));
     {
         let (p, t) = (proxy.clone(), ticking.clone());
@@ -1528,15 +1561,13 @@ fn main() {
     let mut app = App {
         shared: shared.clone(),
         rt: rt.handle().clone(),
+        #[cfg(windows)]
         mgr: GlobalHotKeyManager::new().expect("hotkeys"),
         hk: HashMap::new(),
         keys: HashMap::new(),
         web: WebContext::new(Some(
-            orbit_win::paths::portable_data()
-                .unwrap_or_else(|| {
-                    std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-                        .join("orbit-rs")
-                })
+            sys::paths::portable_data()
+                .unwrap_or_else(|| sys::paths::local().join("orbit-rs"))
                 .join("webview"),
         )),
         ring: None,
@@ -1613,23 +1644,17 @@ fn main() {
     }
     app.shortcut_error = first_error;
     let _ = app.proxy.send_event(Ev::VoiceEnable(cfg.voice_commands));
-    if orbit_win::autostart::is_installed_build() {
-        orbit_win::autostart::set(cfg.auto_start);
+    if sys::autostart::is_installed_build() {
+        sys::autostart::set(cfg.auto_start);
     }
     {
         // Electron told Orbit when Windows changed theme; here the two registry values are checked every couple of seconds.
         let p = app.proxy.clone();
         std::thread::spawn(move || {
-            let mut last = (
-                orbit_win::theme::apps_use_dark(),
-                orbit_win::theme::taskbar_is_dark(),
-            );
+            let mut last = (sys::theme::apps_use_dark(), sys::theme::taskbar_is_dark());
             loop {
                 std::thread::sleep(Duration::from_secs(2));
-                let now = (
-                    orbit_win::theme::apps_use_dark(),
-                    orbit_win::theme::taskbar_is_dark(),
-                );
+                let now = (sys::theme::apps_use_dark(), sys::theme::taskbar_is_dark());
                 if now != last {
                     last = now;
                     if p.send_event(Ev::SystemTheme).is_err() {
@@ -1642,7 +1667,7 @@ fn main() {
     updater::schedule(app.proxy.clone());
     {
         let p = app.proxy.clone();
-        orbit_win::instance::serve(move || {
+        sys::instance::serve(move || {
             let _ = p.send_event(Ev::OpenSettings); // a second launch opens Settings in the running instance
         });
     }
@@ -1688,7 +1713,15 @@ fn main() {
             }
             _ => return,
         };
+        #[cfg(target_os = "linux")]
+        if let Ev::Ipc(win, body) = &ev {
+            if app.tts_ipc(*win, body) {
+                return;
+            }
+        }
         match ev {
+            #[cfg(target_os = "linux")]
+            Ev::Tts(win, js) => app.tts_eval(win, &js),
             Ev::Tick => app.tick(target),
             Ev::Quit => *flow = ControlFlow::Exit,
             Ev::OpenSettings => app.open_settings(target),

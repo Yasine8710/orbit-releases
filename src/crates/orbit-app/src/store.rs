@@ -1,10 +1,10 @@
 //! Settings and key files. Orbit-RS writes to `%APPDATA%\orbit-rs`; until sign-off it reads Orbit's `%APPDATA%\orbit` as a fallback.
 //! A portable copy keeps everything in `data` next to the executable and reads neither of those folders.
+use crate::sys::secrets::Secrets;
 use orbit_core::history::{
     delete_entry, parse_history, prune_old, push_entry, HistoryEntry, HISTORY_DAYS, MAX_ENTRIES,
 };
 use orbit_core::settings::{migrate_settings, Settings};
-use orbit_win::secrets::Secrets;
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -21,8 +21,8 @@ fn read_json(p: &std::path::Path) -> Option<Value> {
 
 impl Store {
     pub fn new() -> Store {
-        let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
-        let portable = orbit_win::paths::portable_data();
+        let roaming = crate::sys::paths::roaming();
+        let portable = crate::sys::paths::portable_data();
         let orbit_dir = portable.is_none().then(|| roaming.join("orbit"));
         let dir = std::env::var_os("ORBIT_RS_DATA")
             .map(PathBuf::from)

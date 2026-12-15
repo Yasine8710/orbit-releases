@@ -1,12 +1,12 @@
 //! The chat window: a normal resizable window. Closing only hides it, so the conversation survives until Orbit quits.
 use crate::overlay::Win;
+use crate::platform::BuildIn;
 use crate::Ev;
 use serde_json::Value;
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
-use tao::platform::windows::WindowExtWindows;
 use tao::window::{Window, WindowBuilder, WindowId};
-use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
+use wry::{WebContext, WebView, WebViewBuilder};
 
 const HTML: &str = include_str!("../../../ui/chat/chat.html");
 const MAX_W: f64 = 940.0;
@@ -44,10 +44,9 @@ impl ChatWin {
             .with_visible(false)
             .build(target)
             .expect("chat window");
-        orbit_win::theme::style_window(window.hwnd(), dark, false);
+        crate::platform::style_window(&window, dark, false);
         let ev = proxy.clone();
         let view = WebViewBuilder::new_with_web_context(ctx)
-            .with_additional_browser_args(crate::overlay::BROWSER_ARGS)
             .with_background_color(if dark {
                 (0, 0, 0, 255)
             } else {
@@ -67,7 +66,7 @@ impl ChatWin {
             .with_permission_handler(crate::overlay::deny_permission)
             .with_devtools(cfg!(debug_assertions))
             .with_html(HTML)
-            .build(&window)
+            .build_in(&window)
             .expect("chat webview");
         ChatWin {
             window,
@@ -81,7 +80,7 @@ impl ChatWin {
         let _ = self
             .view
             .set_background_color(crate::settings_win::ground(dark));
-        orbit_win::theme::style_window(self.window.hwnd(), dark, false);
+        crate::platform::style_window(&self.window, dark, false);
     }
 
     pub fn id(&self) -> WindowId {
@@ -89,13 +88,13 @@ impl ChatWin {
     }
 
     pub fn is_open(&self) -> bool {
-        self.window.is_visible() && self.window.is_focused()
+        self.window.is_visible() && crate::platform::is_focused(&self.window)
     }
 
     /// The display in use: the window is sized by its work area and centred there.
     pub fn place(&self) {
-        let (cx, cy) = orbit_win::screen::cursor();
-        let m = orbit_win::screen::monitor_at(cx, cy);
+        let (cx, cy) = crate::sys::screen::cursor();
+        let m = crate::sys::screen::monitor_at(cx, cy);
         let (aw, ah) = (m.work.w / m.scale, m.work.h / m.scale);
         let w = (aw * 0.7).floor().clamp(MIN_W, MAX_W);
         let h = (ah * 0.8).floor().clamp(MIN_H, MAX_H);
@@ -110,8 +109,7 @@ impl ChatWin {
 
     pub fn show(&self) {
         self.window.set_minimized(false);
-        self.window.set_visible(true);
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
     }
 
     pub fn hide(&self) {

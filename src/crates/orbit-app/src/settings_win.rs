@@ -1,12 +1,12 @@
 //! The Settings window: a normal window (not an overlay) hosting Orbit's own settings page.
 use crate::overlay::Win;
+use crate::platform::BuildIn;
 use crate::Ev;
 use serde_json::Value;
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
-use tao::platform::windows::WindowExtWindows;
 use tao::window::{Window, WindowBuilder, WindowId};
-use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
+use wry::{WebContext, WebView, WebViewBuilder};
 
 const HTML: &str = include_str!("../../../ui/settings/settings.html");
 const W: f64 = 780.0;
@@ -55,10 +55,10 @@ impl SettingsWin {
             .with_visible(false)
             .build(target)
             .expect("settings window");
-        orbit_win::theme::style_window(window.hwnd(), dark, mica);
+        crate::platform::style_window(&window, dark, mica);
         // Centre on the monitor under the pointer.
-        let (cx, cy) = orbit_win::screen::cursor();
-        let m = orbit_win::screen::monitor_at(cx, cy);
+        let (cx, cy) = crate::sys::screen::cursor();
+        let m = crate::sys::screen::monitor_at(cx, cy);
         // Grow with Windows text size like the page does, but never past the screen.
         window.set_inner_size(PhysicalSize::new(
             (W * m.scale).min(m.work.w * 0.95).round() as u32,
@@ -79,7 +79,6 @@ impl SettingsWin {
             }
         );
         let view = WebViewBuilder::new_with_web_context(ctx)
-            .with_additional_browser_args(crate::overlay::BROWSER_ARGS)
             .with_transparent(mica)
             .with_background_color(ground(dark))
             .with_initialization_script(&init)
@@ -91,11 +90,15 @@ impl SettingsWin {
             .with_permission_handler(crate::overlay::deny_permission)
             .with_devtools(cfg!(debug_assertions))
             .with_html(HTML)
-            .build(&window)
+            .build_in(&window)
             .expect("settings webview");
-        window.set_visible(true);
-        window.set_focus();
+        crate::platform::activate(&window);
         SettingsWin { window, view }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn eval(&self, js: &str) {
+        let _ = self.view.evaluate_script(js);
     }
 
     pub fn id(&self) -> WindowId {
@@ -104,14 +107,13 @@ impl SettingsWin {
 
     pub fn show(&self) {
         self.window.set_minimized(false);
-        self.window.set_visible(true);
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
     }
 
     pub fn set_theme(&self, theme: wry::Theme, dark: bool) {
-        let _ = self.view.set_theme(theme);
+        crate::platform::set_view_theme(&self.view, &self.window, theme);
         let _ = self.view.set_background_color(ground(dark));
-        orbit_win::theme::style_window(self.window.hwnd(), dark, false);
+        crate::platform::style_window(&self.window, dark, false);
     }
 
     pub fn resolve(&self, id: u64, value: &Value) {

@@ -1,0 +1,19 @@
+[package]
+name = "orbit-linux"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+
+# Linux twin of orbit-win: the same modules, functions and types, so orbit-app only changes its import.
+[dependencies]
+orbit-core = { path = "../orbit-core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+# Already in the tree through GTK: D-Bus for the desktop portal (theme now; shortcuts and screenshots later).
+gio = "0.18"
+gtk = "0.18"
+# X11 (pure Rust, already in the tree): pointer, monitors, key state, XTest keys, wheel grab.
+x11rb = { version = "0.13", features = ["randr", "xtest", "xkb"] }
+# Secret Service (GNOME Keyring, KWallet) over the D-Bus library already in the tree; the session is encrypted.
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }

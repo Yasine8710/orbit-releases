@@ -1,5 +1,6 @@
 //! The action pipeline: pick -> capture -> provider -> card. Ported from `main.ts` (pick handler, followUp, showFailure).
 use crate::store::Store;
+use crate::sys::capture::Capture;
 use crate::Ev;
 use orbit_core::actions::is_tool;
 use orbit_core::actions::with_rewrite_tone;
@@ -11,7 +12,6 @@ use orbit_providers::gemini::Gemini;
 use orbit_providers::ollama::Ollama;
 use orbit_providers::openai::OpenAi;
 use orbit_providers::{complete, CancellationToken, ErrorKind, Provider, ProviderError};
-use orbit_win::capture::Capture;
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::Duration;
