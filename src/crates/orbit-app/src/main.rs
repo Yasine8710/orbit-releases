@@ -1057,7 +1057,14 @@ impl App {
                 *x >= area.x && *x < area.x + area.w && *y >= area.y && *y < area.y + area.h
             })
             .map(|(x, y)| ((x - area.x) / s, (y - area.y) / s))
-            .unwrap_or((w - 60.0, h - 24.0));
+            .unwrap_or_else(|| {
+                let bar = screen::monitor_at(area.x, area.y).work.y - area.y;
+                if bar > 0.0 {
+                    (w - 100.0, bar / s / 2.0) // a panel at the top (GNOME): the tray is in its right corner
+                } else {
+                    (w - 60.0, h - 24.0)
+                }
+            });
         let html = include_str!("../../../ui/tutorial/tutorial.html");
         let mut t = Overlay::new(
             target,
@@ -1067,7 +1074,7 @@ impl App {
             html,
             (w, h),
         );
-        t.set_bounds(area.x as i32, area.y as i32, area.w as u32, area.h as u32);
+        t.cover(area.x as i32, area.y as i32, area.w as u32, area.h as u32);
         t.emit(
             "tutorial-start",
             &json!({"steps": steps, "tray": {"x": tray.0, "y": tray.1}}),

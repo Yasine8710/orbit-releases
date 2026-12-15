@@ -79,7 +79,7 @@ impl App {
                 html,
                 (shot.width as f64 / s, shot.height as f64 / s),
             );
-            w.set_bounds(shot.x, shot.y, shot.width, shot.height);
+            w.cover(shot.x, shot.y, shot.width, shot.height);
             w.show();
             wins.push((w, shot));
         }

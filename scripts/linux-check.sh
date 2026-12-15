@@ -14,8 +14,7 @@ rm -rf "$work/src/crates" "$work/src/ui" "$work/data"
 tar -C "$repo" --exclude=./src/target -cf - src data | tar -xf - -C "$work"
 cd "$work/src"
 
-# shortcut: only the crates with no Windows code until orbit-linux lands (#26), then --workspace.
-pkgs=(-p orbit-core -p orbit-providers -p orbit-agent)
+pkgs=(--workspace)
 
 cargo fmt --all -- --check
 cargo clippy "${pkgs[@]}" --all-targets -- -D warnings

@@ -29,6 +29,7 @@ wry = "0.57"
 orbit-linux = { path = "../orbit-linux" }
 # The GTK that tao and wry already use: overlay windows that never take focus.
 gtk = "0.18"
+gdkx11 = "0.18"
 # The WebKitGTK wry already uses: autoplay and the microphone setting.
 webkit2gtk = "2.0"
 

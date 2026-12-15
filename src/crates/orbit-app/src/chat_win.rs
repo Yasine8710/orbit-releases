@@ -88,7 +88,7 @@ impl ChatWin {
     }
 
     pub fn is_open(&self) -> bool {
-        self.window.is_visible() && self.window.is_focused()
+        self.window.is_visible() && crate::platform::is_focused(&self.window)
     }
 
     /// The display in use: the window is sized by its work area and centred there.
@@ -109,8 +109,7 @@ impl ChatWin {
 
     pub fn show(&self) {
         self.window.set_minimized(false);
-        self.window.set_visible(true);
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
     }
 
     pub fn hide(&self) {

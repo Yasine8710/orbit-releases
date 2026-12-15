@@ -147,9 +147,9 @@ fn fake(code: Keycode, press: bool) {
     }
 }
 
-/// Sends Ctrl+key. Alt and Shift are released first, but only if still held (the shortcut that opened Orbit may still be
+/// Sends Ctrl+key, with Shift too when `shift`. Alt and Shift are released first, but only if still held (the shortcut that opened Orbit may still be
 /// down), as on Windows.
-fn send_ctrl(vk: u16) {
+fn send_ctrl(vk: u16, shift: bool) {
     let Some(x) = x() else { return };
     let map = keymap().unwrap_or([0; 32]);
     for m in [0x12u16, 0x10] {
@@ -162,19 +162,23 @@ fn send_ctrl(vk: u16) {
     let (Some(&ctrl), Some(&key)) = (codes_for(0x11).first(), codes_for(vk).first()) else {
         return;
     };
+    let shift = codes_for(0x10).first().copied().filter(|_| shift);
     fake(ctrl, true);
+    shift.iter().for_each(|c| fake(*c, true));
     fake(key, true);
     fake(key, false);
+    shift.iter().for_each(|c| fake(*c, false));
     fake(ctrl, false);
     let _ = x.conn.flush();
 }
 
 pub fn send_copy() {
-    send_ctrl(0x43);
+    send_ctrl(0x43, false);
 }
 
+/// Ctrl+V; terminals paste with Ctrl+Shift+V (there Ctrl+V quotes the next key).
 pub fn send_paste() {
-    send_ctrl(0x56);
+    send_ctrl(0x56, crate::capture::front_is_terminal());
 }
 
 /// The window that has focus now (`_NET_ACTIVE_WINDOW`), so it can be given focus back later. 0 if unknown.

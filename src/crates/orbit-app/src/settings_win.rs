@@ -92,8 +92,7 @@ impl SettingsWin {
             .with_html(HTML)
             .build_in(&window)
             .expect("settings webview");
-        window.set_visible(true);
-        window.set_focus();
+        crate::platform::activate(&window);
         SettingsWin { window, view }
     }
 
@@ -108,8 +107,7 @@ impl SettingsWin {
 
     pub fn show(&self) {
         self.window.set_minimized(false);
-        self.window.set_visible(true);
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
     }
 
     pub fn set_theme(&self, theme: wry::Theme, dark: bool) {

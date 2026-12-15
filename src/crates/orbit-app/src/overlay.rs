@@ -123,6 +123,9 @@ impl Overlay {
             .with_visible(false);
         #[cfg(windows)]
         let window = window.with_undecorated_shadow(false);
+        // A focusable window created without focus gets accept-focus back from tao after its first draw.
+        #[cfg(target_os = "linux")]
+        let window = window.with_focusable(false);
         let window = window
             .with_inner_size(LogicalSize::new(size.0, size.1))
             .build(target)
@@ -135,6 +138,8 @@ impl Overlay {
             let gw = window.gtk_window();
             gw.set_accept_focus(false);
             gw.set_focus_on_map(false);
+            // Window managers never focus a utility window when it appears.
+            gw.set_type_hint(gtk::gdk::WindowTypeHint::Utility);
         }
         let ipc = proxy.clone();
         let load = proxy;
@@ -281,7 +286,7 @@ impl Overlay {
             );
             let _ = ShowWindow(self.hwnd, SW_SHOW);
         }
-        self.window.set_focus();
+        crate::platform::activate(&self.window);
         let _ = self.view.focus();
         self.visible = true;
     }
@@ -300,13 +305,13 @@ impl Overlay {
     pub fn set_focusable(&self, on: bool) {
         self.set_noactivate(!on);
         if on {
-            self.window.set_focus();
+            crate::platform::activate(&self.window);
             let _ = self.view.focus();
         }
     }
 
     pub fn is_focused(&self) -> bool {
-        self.window.is_focused()
+        crate::platform::is_focused(&self.window)
     }
 
     /// Moves and resizes in physical pixels, only when something changed, so following never flickers.
@@ -318,6 +323,27 @@ impl Overlay {
         }
         if size != PhysicalSize::new(w, h) {
             self.window.set_inner_size(PhysicalSize::new(w, h));
+        }
+    }
+
+    /// Covers a whole display (bounds in physical pixels), panels included.
+    pub fn cover(&self, x: i32, y: i32, w: u32, h: u32) {
+        self.set_bounds(x, y, w, h);
+        // Linux window managers keep normal windows out of the panels; only a fullscreen window covers them.
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::{MonitorExt, WidgetExt};
+            let gw = self.window.gtk_window();
+            let display = gw.display();
+            let found = (0..display.n_monitors()).find(|i| {
+                display.monitor(*i).is_some_and(|m| {
+                    let (g, s) = (m.geometry(), m.scale_factor());
+                    (g.x() * s, g.y() * s) == (x, y)
+                })
+            });
+            if let Some(i) = found {
+                gw.fullscreen_on_monitor(&display.default_screen(), i);
+            }
         }
     }
 

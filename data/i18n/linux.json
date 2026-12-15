@@ -268,5 +268,59 @@
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "المفتاح اختياري. يُحفظ في سلسلة مفاتيحك ولا يُرسل إلا إلى هذا الخادم. عند تشغيل إجراء، يُرسل النص المحدد إلى الخادم نفسه."
   ]
+ ],
+ "fa": [
+  [
+   "System follows Windows",
+   "«سیستم» از تنظیمات میزکار پیروی می‌کند"
+  ],
+  [
+   "Start with Windows",
+   "اجرا هنگام ورود"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "کلید در دسته‌کلید (keyring) شما نگه‌داری می‌شود و فقط به"
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "هر متن انتخاب‌شده را با صدای طبیعی عصبی (Gemini یا OpenAI) یا صدای سیستم بخوانید."
+  ],
+  [
+   "Windows voices (offline)",
+   "صداهای سیستم (آفلاین)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "خودکار (پیش‌فرض سیستم)"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "حریم خصوصی: با صداهای OpenAI، متن خوانده‌شده با کلید OpenAI شما به OpenAI ارسال می‌شود (آن را در بخش سرویس‌دهنده وارد کنید). صداهای سیستم همه چیز را روی این رایانه نگه می‌دارند."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "حریم خصوصی: با صداهای Gemini، متن خوانده‌شده با کلید Gemini شما به Google ارسال می‌شود (آن را در بخش سرویس‌دهنده وارد کنید). صداهای سیستم همه چیز را روی این رایانه نگه می‌دارند."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "با صداهای سیستم، متن‌های با الفبای دیگر (مانند روسی، عربی یا چینی) در صورت نصب بودن صدای متناظر، به آن صدا منتقل می‌شوند. برای توقف دوباره میانبر یا Esc را بزنید."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "تشخیص متن در دسترس نیست. برای خواندن متن روی صفحه، بسته tesseract-ocr را نصب کنید."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "دسترسی به میکروفون مسدود است. تنظیمات صدا و حریم خصوصی سیستم را بررسی کنید."
+  ],
+  [
+   "No Windows voice available.",
+   "هیچ صدای سیستمی در دسترس نیست."
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "کلید اختیاری است؛ در دسته‌کلید (keyring) شما نگه‌داری و فقط به همین سرور ارسال می‌شود. هنگام اجرای هر اقدام، متن انتخاب‌شده به همین سرور فرستاده می‌شود."
+  ]
  ]
 }

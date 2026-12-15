@@ -2243,6 +2243,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "futures-util",
+ "gdkx11",
  "global-hotkey",
  "gtk",
  "image",

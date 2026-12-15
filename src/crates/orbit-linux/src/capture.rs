@@ -5,6 +5,7 @@
 use crate::clipboard;
 use crate::keys;
 use crate::uia::Uia;
+use crate::x11::x;
 use crate::xsel::sel;
 use std::time::{Duration, Instant};
 use x11rb::protocol::xproto::AtomEnum;
@@ -36,6 +37,10 @@ impl Capture {
     pub fn capture_selection(&self) -> String {
         if let Some(t) = primary_of_front_app() {
             return t;
+        }
+        // Every terminal puts its selection in PRIMARY, so nothing is selected here, and Ctrl+C would stop the running program.
+        if front_is_terminal() {
+            return String::new();
         }
         let saved = clipboard::snapshot();
         clipboard::clear();
@@ -79,6 +84,31 @@ fn primary_of_front_app() -> Option<String> {
     clipboard::read_text_of(s, AtomEnum::PRIMARY.into()).filter(|t| !t.trim().is_empty())
 }
 
+pub(crate) fn front_is_terminal() -> bool {
+    x().is_some_and(|x| is_terminal(&x.class(keys::grab_foreground() as u32)))
+}
+
+/// A terminal by its window class (`gnome-terminal-server`, `xterm`, `org.kde.konsole`, `org.gnome.Console`...).
+fn is_terminal(class: &str) -> bool {
+    let c = class.to_lowercase();
+    [
+        "term",
+        "konsole",
+        "console",
+        "kitty",
+        "alacritty",
+        "ghostty",
+        "tilix",
+        "ptyxis",
+        "urxvt",
+        "yakuake",
+        "guake",
+        "tilda",
+    ]
+    .iter()
+    .any(|t| c.contains(t))
+}
+
 /// X ids carry their client in the bits outside the resource mask: two windows of one app share them.
 fn same_client(a: u32, b: u32, mask: u32) -> bool {
     a != 0 && b != 0 && (a & !mask) == (b & !mask)
@@ -86,7 +116,22 @@ fn same_client(a: u32, b: u32, mask: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::same_client;
+    use super::{is_terminal, same_client};
+
+    #[test]
+    fn terminals_are_known_by_class() {
+        for c in [
+            "gnome-terminal-server",
+            "xterm XTerm",
+            "org.gnome.Console",
+            "kitty",
+        ] {
+            assert!(is_terminal(c), "{c}");
+        }
+        for c in ["gedit Gedit", "Navigator firefox", "libreoffice-writer", ""] {
+            assert!(!is_terminal(c), "{c}");
+        }
+    }
 
     #[test]
     fn windows_of_one_client_share_the_id_base() {

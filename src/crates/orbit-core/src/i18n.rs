@@ -103,10 +103,17 @@ pub fn table_json_for(lang: UiLang, linux: bool) -> &'static str {
     static LINUX: OnceLock<HashMap<UiLang, String>> = OnceLock::new();
     LINUX
         .get_or_init(|| {
-            [UiLang::En, UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar]
-                .into_iter()
-                .map(|l| (l, with_linux_wording(base_json(l), l)))
-                .collect()
+            [
+                UiLang::En,
+                UiLang::Fr,
+                UiLang::Es,
+                UiLang::De,
+                UiLang::Ar,
+                UiLang::Fa,
+            ]
+            .into_iter()
+            .map(|l| (l, with_linux_wording(base_json(l), l)))
+            .collect()
         })
         .get(&lang)
         .map(String::as_str)
@@ -292,7 +299,14 @@ mod tests {
 
     #[test]
     fn linux_wording_replaces_every_windows_string_in_every_language() {
-        for l in [UiLang::En, UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar] {
+        for l in [
+            UiLang::En,
+            UiLang::Fr,
+            UiLang::Es,
+            UiLang::De,
+            UiLang::Ar,
+            UiLang::Fa,
+        ] {
             let v: serde_json::Value = serde_json::from_str(table_json_for(l, true)).unwrap();
             let shown: Vec<&str> = v["exact"]
                 .as_array()

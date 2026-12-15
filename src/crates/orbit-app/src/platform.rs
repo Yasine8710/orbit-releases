@@ -71,6 +71,46 @@ pub fn set_view_theme(view: &WebView, window: &Window, theme: wry::Theme) {
     }
 }
 
+/// Shows a window and gives it the keyboard.
+pub fn activate(window: &Window) {
+    window.set_visible(true);
+    #[cfg(windows)]
+    window.set_focus();
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::{Cast, GtkWindowExt, WidgetExt};
+        use tao::platform::unix::WindowExtUnix;
+        let w = window.gtk_window();
+        w.show_all();
+        // Orbit hears its shortcut on its own X connection, so GTK knows no recent user action. Asked without a time, GNOME
+        // refuses the focus ("Orbit chat is ready") and the typing goes to the app underneath.
+        let time = w
+            .window()
+            .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())
+            .map(|g| gdkx11::functions::x11_get_server_time(&g))
+            .unwrap_or(0);
+        w.present_with_time(time);
+    }
+}
+
+/// The window has the keyboard. While one of Orbit's shortcuts is held, GTK reports its windows as not focused (the key is
+/// grabbed), so on X11 the window manager is asked instead.
+pub fn is_focused(window: &Window) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::{Cast, WidgetExt};
+        use tao::platform::unix::WindowExtUnix;
+        let x11 = window
+            .gtk_window()
+            .window()
+            .and_then(|g| g.downcast::<gdkx11::X11Window>().ok());
+        if let Some(g) = x11 {
+            return crate::sys::keys::grab_foreground() as u64 == g.xid();
+        }
+    }
+    window.is_focused()
+}
+
 /// Title bar and frame colors of a normal window (Settings, Chat). Mica exists on Windows 11 only.
 pub fn style_window(window: &Window, dark: bool, mica: bool) {
     #[cfg(windows)]
