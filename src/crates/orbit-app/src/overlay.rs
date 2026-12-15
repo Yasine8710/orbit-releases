@@ -48,23 +48,22 @@ fn font_prelude() -> &'static str {
 /// Sets the interface language every window created from now on starts with.
 pub fn set_ui_lang(lang: orbit_core::i18n::UiLang) {
     let table = orbit_core::i18n::table_json(lang);
-    let js = format!(
+    let mut js = format!(
         "window.__UI = Object.assign({{lang:\"{}\",rtl:{}}}, {});",
         lang.code(),
         lang.is_rtl(),
         table
     );
+    if lang == orbit_core::i18n::UiLang::Fa {
+        js.push('\n');
+        js.push_str(font_prelude());
+    }
     *UI_PRELUDE.write().unwrap() = js;
 }
 
-/// The bridge script with the bundled font and interface strings in front of it.
+/// The bridge script with the interface strings (and Vazirmatn font for `fa`) in front of it.
 pub fn bridge_script() -> String {
-    format!(
-        "{}\n{}\n{}",
-        font_prelude(),
-        UI_PRELUDE.read().unwrap(),
-        BRIDGE
-    )
+    format!("{}\n{}", UI_PRELUDE.read().unwrap(), BRIDGE)
 }
 
 /// Windows only ever show their own bundled page: any navigation elsewhere is refused (Orbit's hardening).

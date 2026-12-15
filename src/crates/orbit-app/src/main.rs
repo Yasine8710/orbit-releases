@@ -1241,9 +1241,6 @@ impl App {
         if self.tutorial.as_ref().is_some_and(|t| !t.visible) {
             self.tutorial = None;
         }
-        if self.chat.as_ref().is_some_and(|c| !c.is_visible()) {
-            self.chat = None;
-        }
         let reopen = self.settings.take().is_some();
         self.warm_up(target);
         if reopen {
