@@ -735,8 +735,11 @@ impl App {
         y: i32,
         text: String,
     ) {
+        if gen != self.badge_gen {
+            return;
+        }
         let cfg = self.shared.store.load_settings();
-        if gen != self.badge_gen || self.badge_blocked(&cfg) {
+        if self.badge_blocked(&cfg) {
             return;
         }
         self.ensure_badge(target);
