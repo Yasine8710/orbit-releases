@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
 <style>
   :root {
     --ink: #12151c;
@@ -36,7 +36,7 @@
   }
   #hint { left: 50%; top: 24px; transform: translateX(-50%); color: var(--ink-2); }
   #size { display: none; font-variant-numeric: tabular-nums; }
-  kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); }
+  kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); direction: ltr; unicode-bidi: isolate; }
 </style>
 </head>
 <body>

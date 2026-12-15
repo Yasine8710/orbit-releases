@@ -32,6 +32,7 @@ impl SettingsWin {
         proxy: EventLoopProxy<Ev>,
         ctx: &mut WebContext,
         dark: bool,
+        ui_lang: orbit_core::i18n::UiLang,
     ) -> SettingsWin {
         let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
             .ok()
@@ -44,7 +45,7 @@ impl SettingsWin {
         // Orbit's own no-Mica branch is used instead: a solid ground that follows the theme.
         let mica = false;
         let window = WindowBuilder::new()
-            .with_title("Orbit settings")
+            .with_title(orbit_core::i18n::tr(ui_lang, "Orbit settings", &[]))
             .with_inner_size(LogicalSize::new(W, H))
             .with_resizable(false)
             .with_minimizable(false)

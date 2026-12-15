@@ -1103,6 +1103,7 @@ impl App {
                 self.proxy.clone(),
                 &mut self.web,
                 dark,
+                self.ui_lang,
             ));
         }
         let Some(c) = self.chat.as_mut() else { return };
@@ -1234,6 +1235,15 @@ impl App {
         self.ring = None;
         self.card = None;
         self.flash = None;
+        if self.manual.as_ref().is_some_and(|m| !m.visible) {
+            self.manual = None;
+        }
+        if self.tutorial.as_ref().is_some_and(|t| !t.visible) {
+            self.tutorial = None;
+        }
+        if self.chat.as_ref().is_some_and(|c| !c.is_visible()) {
+            self.chat = None;
+        }
         let reopen = self.settings.take().is_some();
         self.warm_up(target);
         if reopen {
@@ -1250,7 +1260,13 @@ impl App {
         let dark = self
             .dark(&cfg)
             .unwrap_or_else(orbit_win::theme::apps_use_dark);
-        let s = settings_win::SettingsWin::new(target, self.proxy.clone(), &mut self.web, dark);
+        let s = settings_win::SettingsWin::new(
+            target,
+            self.proxy.clone(),
+            &mut self.web,
+            dark,
+            self.ui_lang,
+        );
         s.set_theme(self.theme, dark);
         self.settings = Some(s);
     }

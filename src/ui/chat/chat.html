@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Orbit chat</title>
 <style>
@@ -42,7 +42,7 @@
 
   header { display: flex; align-items: center; gap: 12px; padding: 14px 0 12px; border-bottom: 1px solid var(--edge); }
   header h1 { margin: 0; font-size: 15px; font-weight: 600; }
-  #who { color: var(--ink-2); font-size: 12px; margin-right: auto; }
+  #who { color: var(--ink-2); font-size: 12px; margin-inline-end: auto; }
   button {
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0;
     background: var(--fill); color: var(--ink); font: 600 13px/1 var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--edge);
@@ -65,12 +65,12 @@
   .msg.user { align-self: flex-end; align-items: flex-end; }
   .msg.assistant { align-self: flex-start; align-items: flex-start; }
   .bubble { padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; unicode-bidi: plaintext; text-align: start; }
-  .user .bubble { background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 6px; }
-  .assistant .bubble { background: var(--bubble); box-shadow: inset 0 0 0 1px var(--edge); border-bottom-left-radius: 6px; }
+  .user .bubble { background: var(--accent); color: var(--on-accent); border-end-end-radius: 6px; }
+  .assistant .bubble { background: var(--bubble); box-shadow: inset 0 0 0 1px var(--edge); border-end-start-radius: 6px; }
   .error .bubble { color: var(--danger); }
-  .tools { display: flex; gap: 8px; padding-left: 4px; }
+  .tools { display: flex; gap: 8px; padding-inline-start: 4px; }
   .tools button { height: 26px; padding: 0 10px; font-size: 12px; }
-  .typing .bubble::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--ink-2); animation: pulse 1s ease-in-out infinite; }
+  .typing .bubble::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-start: 4px; border-radius: 50%; background: var(--ink-2); animation: pulse 1s ease-in-out infinite; }
 
   form { display: flex; gap: 10px; align-items: flex-end; padding: 12px 0 6px; }
   textarea {
@@ -87,8 +87,8 @@
   #files { padding-top: 10px; }
   #files:empty { display: none; }
   .files { justify-content: flex-end; }
-  .chip { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; height: 40px; padding: 0 8px 0 6px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13px; color: var(--ink); }
-  .chip.sent { padding-right: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; height: 40px; padding-inline: 6px 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); font-size: 13px; color: var(--ink); }
+  .chip.sent { padding-inline-end: 12px; }
   .chip img, .chip .ico { width: 28px; height: 28px; border-radius: 6px; flex: none; }
   .chip img { object-fit: cover; }
   .chip .ico { display: grid; place-items: center; background: var(--fill); color: var(--ink-2); font: 700 10px/1 var(--font); }

@@ -13,14 +13,16 @@ pub enum UiLang {
     Es,
     De,
     Ar,
+    Fa,
 }
 
-pub const UI_LANGS: [(&str, &str); 5] = [
+pub const UI_LANGS: [(&str, &str); 6] = [
     ("en", "English"),
     ("fr", "Français"),
     ("es", "Español"),
     ("de", "Deutsch"),
     ("ar", "العربية"),
+    ("fa", "فارسی"),
 ];
 
 impl UiLang {
@@ -31,6 +33,7 @@ impl UiLang {
             UiLang::Es => "es",
             UiLang::De => "de",
             UiLang::Ar => "ar",
+            UiLang::Fa => "fa",
         }
     }
 
@@ -41,12 +44,13 @@ impl UiLang {
             "es" => UiLang::Es,
             "de" => UiLang::De,
             "ar" => UiLang::Ar,
+            "fa" => UiLang::Fa,
             _ => return None,
         })
     }
 
     pub fn is_rtl(self) -> bool {
-        self == UiLang::Ar
+        matches!(self, UiLang::Ar | UiLang::Fa)
     }
 }
 
@@ -93,34 +97,42 @@ pub fn table_json(lang: UiLang) -> &'static str {
         UiLang::Es => include_str!("../../../../data/i18n/es.json"),
         UiLang::De => include_str!("../../../../data/i18n/de.json"),
         UiLang::Ar => include_str!("../../../../data/i18n/ar.json"),
+        UiLang::Fa => include_str!("../../../../data/i18n/fa.json"),
     }
 }
 
 fn table(lang: UiLang) -> &'static Table {
     static T: OnceLock<HashMap<UiLang, Table>> = OnceLock::new();
     &T.get_or_init(|| {
-        [UiLang::En, UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar]
-            .into_iter()
-            .map(|l| {
-                let raw: Raw = serde_json::from_str(table_json(l)).expect("i18n table");
-                let patterns = raw
-                    .patterns
-                    .into_iter()
-                    .map(|p| Pattern {
-                        re: Regex::new(&format!("(?s){}", p.src)).expect("i18n pattern"),
-                        to: p.to,
-                        slots: p.slots,
-                    })
-                    .collect();
-                (
-                    l,
-                    Table {
-                        exact: raw.exact.into_iter().collect(),
-                        patterns,
-                    },
-                )
-            })
-            .collect()
+        [
+            UiLang::En,
+            UiLang::Fr,
+            UiLang::Es,
+            UiLang::De,
+            UiLang::Ar,
+            UiLang::Fa,
+        ]
+        .into_iter()
+        .map(|l| {
+            let raw: Raw = serde_json::from_str(table_json(l)).expect("i18n table");
+            let patterns = raw
+                .patterns
+                .into_iter()
+                .map(|p| Pattern {
+                    re: Regex::new(&format!("(?s){}", p.src)).expect("i18n pattern"),
+                    to: p.to,
+                    slots: p.slots,
+                })
+                .collect();
+            (
+                l,
+                Table {
+                    exact: raw.exact.into_iter().collect(),
+                    patterns,
+                },
+            )
+        })
+        .collect()
     })[&lang]
 }
 
@@ -200,18 +212,43 @@ mod tests {
     }
 
     #[test]
-    fn locales_map_to_languages() {
-        assert_eq!(locale_to_ui_lang("fr-FR"), UiLang::Fr);
-        assert_eq!(locale_to_ui_lang("ar_SA"), UiLang::Ar);
-        assert_eq!(locale_to_ui_lang("ja-JP"), UiLang::En);
-        assert_eq!(locale_to_ui_lang(""), UiLang::En);
-        assert_eq!(resolve_ui_lang("de", "fr-FR"), UiLang::De);
-        assert_eq!(resolve_ui_lang("system", "es-ES"), UiLang::Es);
+    fn persian_table_covers_all_base_keys_and_extras() {
+        let ar = table(UiLang::Ar);
+        let fa = table(UiLang::Fa);
+        assert_eq!(fa.exact.len(), 324);
+        assert_eq!(fa.patterns.len(), 29);
+        for key in ar.exact.keys() {
+            assert!(fa.exact.contains_key(key), "missing base key in fa: {key}");
+        }
+        assert_eq!(tr(UiLang::Fa, "Translate", &[]), "ترجمه");
+        assert_eq!(
+            tr(UiLang::Fa, "Interface language", &[]),
+            "زبان رابط کاربری"
+        );
+        assert_eq!(tr(UiLang::Fa, "Action menu", &[]), "منوی اقدام‌ها");
+        let restart = tr(UiLang::Fa, "Restart to install Orbit 1.2.3", &[]);
+        assert_ne!(restart, "Restart to install Orbit 1.2.3");
+        assert!(restart.contains("1.2.3"));
     }
 
     #[test]
-    fn only_arabic_is_rtl() {
+    fn locales_map_to_languages() {
+        assert_eq!(locale_to_ui_lang("fr-FR"), UiLang::Fr);
+        assert_eq!(locale_to_ui_lang("ar_SA"), UiLang::Ar);
+        assert_eq!(locale_to_ui_lang("fa-IR"), UiLang::Fa);
+        assert_eq!(locale_to_ui_lang("fa_AF"), UiLang::Fa);
+        assert_eq!(locale_to_ui_lang("ja-JP"), UiLang::En);
+        assert_eq!(locale_to_ui_lang(""), UiLang::En);
+        assert_eq!(resolve_ui_lang("de", "fr-FR"), UiLang::De);
+        assert_eq!(resolve_ui_lang("fa", "en-US"), UiLang::Fa);
+        assert_eq!(resolve_ui_lang("system", "es-ES"), UiLang::Es);
+        assert_eq!(resolve_ui_lang("system", "fa-IR"), UiLang::Fa);
+    }
+
+    #[test]
+    fn arabic_and_persian_are_rtl() {
         assert!(UiLang::Ar.is_rtl());
+        assert!(UiLang::Fa.is_rtl());
         assert!(!UiLang::Fr.is_rtl());
     }
 }

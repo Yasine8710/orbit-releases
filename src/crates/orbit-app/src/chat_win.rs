@@ -27,6 +27,7 @@ impl ChatWin {
         proxy: EventLoopProxy<Ev>,
         ctx: &mut WebContext,
         dark: bool,
+        ui_lang: orbit_core::i18n::UiLang,
     ) -> ChatWin {
         let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
             .ok()
@@ -36,7 +37,7 @@ impl ChatWin {
                 tao::window::Icon::from_rgba(i.into_raw(), w, h).ok()
             });
         let window = WindowBuilder::new()
-            .with_title("Orbit chat")
+            .with_title(orbit_core::i18n::tr(ui_lang, "Orbit chat", &[]))
             .with_inner_size(LogicalSize::new(MAX_W, MAX_H))
             .with_min_inner_size(LogicalSize::new(MIN_W, MIN_H))
             .with_window_icon(icon)
