@@ -204,7 +204,7 @@
     const dist = Math.hypot(dx, dy);
     const n = lastActions.length;
     if (!n) return { kind: "outside", idx: -1 };
-    if (dist < 44) return { kind: "center", idx: shown >= 0 ? shown : 0 };
+    if (dist < 44) return { kind: "center", idx: Math.max(shown, 0) };
     if (dist <= 130) {
       const theta = ((Math.atan2(dy, dx) + Math.PI / 2) % TAU + TAU) % TAU;
       const idx = Math.floor((((theta + Math.PI / n) % TAU) / TAU) * n) % n;

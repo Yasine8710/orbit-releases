@@ -261,11 +261,11 @@
         </div>
         <div class="row">
           <label class="name" for="selbtn">Floating selection button<small>Show a small Orbit button near text you select. Click opens the menu; right-click translates</small></label>
-          <div class="ctl"><input id="selbtn" class="switch" type="checkbox" role="switch" /></div>
+          <div class="ctl"><input id="selbtn" class="switch" type="checkbox" role="switch" aria-checked="true" /></div>
         </div>
         <div class="row" id="selcliprow">
           <label class="name" for="selclip">Clipboard fallback for selection button<small>Helps detect selections in browsers and PDFs that do not expose selected text directly. Brief copy, clipboard is restored</small></label>
-          <div class="ctl"><input id="selclip" class="switch" type="checkbox" role="switch" /></div>
+          <div class="ctl"><input id="selclip" class="switch" type="checkbox" role="switch" aria-checked="true" /></div>
         </div>
         <div class="row">
           <label class="name" for="mousetrig">Mouse shortcut<small>Open the action menu from anywhere with the mouse</small></label>
@@ -753,7 +753,9 @@
     $("popupfollow").checked = d.settings.popupFollowPointer;
     $("menustyle").value = d.settings.menuStyle;
     $("selbtn").checked = d.settings.selectionButton;
+    $("selbtn").setAttribute("aria-checked", String(d.settings.selectionButton));
     $("selclip").checked = d.settings.selectionButtonClipboard;
+    $("selclip").setAttribute("aria-checked", String(d.settings.selectionButtonClipboard));
     $("selcliprow").hidden = !d.settings.selectionButton;
     $("mousetrig").value = d.settings.mouseTrigger;
     $("rewritetone").value = d.settings.rewriteTone;
@@ -1012,8 +1014,15 @@
   $("theme").onchange = save;
   $("popupfollow").onchange = save;
   $("menustyle").onchange = save;
-  $("selbtn").onchange = () => { $("selcliprow").hidden = !$("selbtn").checked; save(); };
-  $("selclip").onchange = save;
+  $("selbtn").onchange = () => {
+    $("selbtn").setAttribute("aria-checked", String($("selbtn").checked));
+    $("selcliprow").hidden = !$("selbtn").checked;
+    save();
+  };
+  $("selclip").onchange = () => {
+    $("selclip").setAttribute("aria-checked", String($("selclip").checked));
+    save();
+  };
   $("mousetrig").onchange = save;
   $("rewritetone").onchange = save;
   const UPD = (s) => ({

@@ -232,41 +232,54 @@ fn has_text_pattern(el: &IUIAutomationElement) -> bool {
     }
 }
 
-fn read_selection(auto: &IUIAutomation, pt: Option<(i32, i32)>) -> String {
-    // SAFETY: UIA calls on this thread's own objects; the foreground handle is only passed back to UIA.
+fn selection_from_focus(auto: &IUIAutomation) -> String {
+    // SAFETY: UIA calls on this thread's own objects.
     unsafe {
-        if let Ok(e) = auto.GetFocusedElement() {
-            let class = e
-                .CurrentClassName()
-                .map(|c| c.to_string())
-                .unwrap_or_default();
-            if class != DESKTOP_CLASS {
-                let r = selection_of(&e);
+        let Ok(e) = auto.GetFocusedElement() else {
+            return String::new();
+        };
+        let class = e
+            .CurrentClassName()
+            .map(|c| c.to_string())
+            .unwrap_or_default();
+        if class == DESKTOP_CLASS {
+            return String::new();
+        }
+        selection_of(&e)
+    }
+}
+
+fn selection_from_point(
+    auto: &IUIAutomation,
+    walker: &IUIAutomationTreeWalker,
+    x: i32,
+    y: i32,
+) -> String {
+    // SAFETY: UIA calls on this thread's own objects.
+    unsafe {
+        let Ok(mut cur) = auto.ElementFromPoint(windows::Win32::Foundation::POINT { x, y }) else {
+            return String::new();
+        };
+        // Walk up from the element under the mouse pointer: in browsers, Document/TextPattern sits above the clicked span.
+        for _ in 0..14 {
+            if has_text_pattern(&cur) {
+                let r = selection_of(&cur);
                 if !r.is_empty() {
                     return r;
                 }
             }
+            let Ok(parent) = walker.GetParentElement(&cur) else {
+                break;
+            };
+            cur = parent;
         }
-        let Ok(walker) = auto.ControlViewWalker() else {
-            return String::new();
-        };
-        // Walk up from the element under the mouse pointer: in browsers, Document/TextPattern sits a few levels above the clicked span.
-        if let Some((x, y)) = pt {
-            if let Ok(mut cur) = auto.ElementFromPoint(windows::Win32::Foundation::POINT { x, y }) {
-                for _ in 0..14 {
-                    if has_text_pattern(&cur) {
-                        let r = selection_of(&cur);
-                        if !r.is_empty() {
-                            return r;
-                        }
-                    }
-                    let Ok(parent) = walker.GetParentElement(&cur) else {
-                        break;
-                    };
-                    cur = parent;
-                }
-            }
-        }
+        String::new()
+    }
+}
+
+fn selection_from_foreground(auto: &IUIAutomation, walker: &IUIAutomationTreeWalker) -> String {
+    // SAFETY: UIA calls on this thread's own objects; the foreground handle is only passed back to UIA.
+    unsafe {
         let h = GetForegroundWindow();
         if h == HWND::default() {
             return String::new();
@@ -296,4 +309,22 @@ fn read_selection(auto: &IUIAutomation, pt: Option<(i32, i32)>) -> String {
         }
         String::new()
     }
+}
+
+fn read_selection(auto: &IUIAutomation, pt: Option<(i32, i32)>) -> String {
+    let focused = selection_from_focus(auto);
+    if !focused.is_empty() {
+        return focused;
+    }
+    // SAFETY: UIA call on this thread's own object.
+    let Ok(walker) = (unsafe { auto.ControlViewWalker() }) else {
+        return String::new();
+    };
+    if let Some((x, y)) = pt {
+        let at_pt = selection_from_point(auto, &walker, x, y);
+        if !at_pt.is_empty() {
+            return at_pt;
+        }
+    }
+    selection_from_foreground(auto, &walker)
 }

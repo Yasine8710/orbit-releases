@@ -76,22 +76,22 @@ thread_local! {
 }
 
 fn needs_hook() -> bool {
-    SEL_BTN.with(|c| c.get())
-        || TRIGGER.with(|c| c.get() != TriggerMode::Off)
-        || RING_RECT.with(|c| c.get().is_some())
-        || BADGE_RECT.with(|c| c.get().is_some())
+    SEL_BTN.with(Cell::get)
+        || TRIGGER.with(Cell::get) != TriggerMode::Off
+        || RING_RECT.with(Cell::get).is_some()
+        || BADGE_RECT.with(Cell::get).is_some()
 }
 
 fn sync_hook() {
     let want = needs_hook() && SINK.with(|s| s.borrow().is_some());
-    let has = HOOK.with(|h| h.get().is_some());
+    let has = HOOK.with(Cell::get).is_some();
     if want && !has {
         // SAFETY: `proc` is a plain extern "system" function in this module; the handle is kept in HOOK and removed in sync_hook/stop.
         if let Ok(h) = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(proc), None, 0) } {
             HOOK.with(|c| c.set(Some(h)));
         }
     } else if !want && has {
-        if let Some(h) = HOOK.with(|c| c.take()) {
+        if let Some(h) = HOOK.with(Cell::take) {
             // SAFETY: `h` came from SetWindowsHookExW above and is removed once.
             let _ = unsafe { UnhookWindowsHookEx(h) };
         }
@@ -169,97 +169,120 @@ fn is_selection_gesture(down: Press, up: Press, prev_up: Option<Press>) -> bool 
     is_drag || is_dbl
 }
 
+fn handle_wheel(mouse_data: u32, ring: Option<RectI>, badge: Option<RectI>) -> bool {
+    if ring.is_some() {
+        send(MouseEv::Wheel((mouse_data >> 16) as u16 as i16 as i32));
+        return true;
+    }
+    if badge.is_some() {
+        send(MouseEv::DismissBadge);
+    }
+    false
+}
+
+fn handle_rbutton_down(x: i32, y: i32, ring: Option<RectI>, badge: Option<RectI>) -> bool {
+    if badge.is_some_and(|b| b.contains(x, y)) {
+        return false;
+    }
+    if trigger_pressed(TRIGGER.with(Cell::get)) {
+        SWALLOW_R.with(|c| c.set(true));
+        return true;
+    }
+    if ring.is_some_and(|r| !r.contains(x, y)) {
+        send(MouseEv::DismissRing);
+    }
+    if badge.is_some() {
+        send(MouseEv::DismissBadge);
+    }
+    false
+}
+
+fn handle_mbutton_down(x: i32, y: i32, ring: Option<RectI>, badge: Option<RectI>) -> bool {
+    if TRIGGER.with(Cell::get) == TriggerMode::Middle {
+        SWALLOW_M.with(|c| c.set(true));
+        return true;
+    }
+    if ring.is_some_and(|r| !r.contains(x, y)) {
+        send(MouseEv::DismissRing);
+    }
+    if badge.is_some_and(|b| !b.contains(x, y)) {
+        send(MouseEv::DismissBadge);
+    }
+    false
+}
+
+fn handle_lbutton_down(x: i32, y: i32, time: u32, ring: Option<RectI>, badge: Option<RectI>) {
+    let in_ring = ring.is_some_and(|r| r.contains(x, y));
+    let in_badge = badge.is_some_and(|b| b.contains(x, y));
+    if ring.is_some() && !in_ring {
+        send(MouseEv::DismissRing);
+    }
+    if badge.is_some() && !in_badge {
+        send(MouseEv::DismissBadge);
+    }
+    if in_ring || in_badge {
+        DOWN_POS.with(|c| c.set(None));
+    } else if SEL_BTN.with(Cell::get) {
+        let ibeam = keys::cursor_is_ibeam();
+        DOWN_POS.with(|c| c.set(Some(Press { x, y, time, ibeam })));
+    }
+}
+
+fn handle_lbutton_up(x: i32, y: i32, time: u32, ring: Option<RectI>, badge: Option<RectI>) {
+    if !SEL_BTN.with(Cell::get) {
+        return;
+    }
+    let Some(down) = DOWN_POS.with(Cell::take) else {
+        return;
+    };
+    let up = Press {
+        x,
+        y,
+        time,
+        ibeam: keys::cursor_is_ibeam(),
+    };
+    let prev = LAST_UP.with(|c| c.replace(Some(up)));
+    let in_ring = ring.is_some_and(|r| r.contains(x, y));
+    let in_badge = badge.is_some_and(|b| b.contains(x, y));
+    if !in_ring && !in_badge && is_selection_gesture(down, up, prev) {
+        send(MouseEv::SelectionCandidate(x, y, down.ibeam || up.ibeam));
+    }
+}
+
+fn dispatch_mouse(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
+    let (x, y, time) = (info.pt.x, info.pt.y, info.time);
+    let ring = RING_RECT.with(Cell::get);
+    let badge = BADGE_RECT.with(Cell::get);
+    match msg {
+        WM_MOUSEWHEEL => handle_wheel(info.mouseData, ring, badge),
+        WM_RBUTTONDOWN => handle_rbutton_down(x, y, ring, badge),
+        WM_RBUTTONUP if SWALLOW_R.with(|c| c.replace(false)) => {
+            send(MouseEv::QuickOpen(x, y));
+            true
+        }
+        WM_MBUTTONDOWN => handle_mbutton_down(x, y, ring, badge),
+        WM_MBUTTONUP if SWALLOW_M.with(|c| c.replace(false)) => {
+            send(MouseEv::QuickOpen(x, y));
+            true
+        }
+        WM_LBUTTONDOWN => {
+            handle_lbutton_down(x, y, time, ring, badge);
+            false
+        }
+        WM_LBUTTONUP => {
+            handle_lbutton_up(x, y, time, ring, badge);
+            false
+        }
+        _ => false,
+    }
+}
+
 unsafe extern "system" fn proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         // SAFETY: for WH_MOUSE_LL with HC_ACTION, lparam points to an MSLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        let (x, y, time) = (info.pt.x, info.pt.y, info.time);
-        let ring = RING_RECT.with(|c| c.get());
-        let badge = BADGE_RECT.with(|c| c.get());
-        let msg = wparam.0 as u32;
-
-        match msg {
-            WM_MOUSEWHEEL => {
-                if ring.is_some() {
-                    send(MouseEv::Wheel((info.mouseData >> 16) as u16 as i16 as i32));
-                    return LRESULT(1);
-                }
-                if badge.is_some() {
-                    send(MouseEv::DismissBadge);
-                }
-            }
-            WM_RBUTTONDOWN => {
-                if badge.is_some_and(|b| b.contains(x, y)) {
-                    // Let badge.html handle right-click (instant 1-click translate).
-                } else if trigger_pressed(TRIGGER.with(|c| c.get())) {
-                    SWALLOW_R.with(|c| c.set(true));
-                    return LRESULT(1);
-                } else {
-                    if ring.is_some_and(|r| !r.contains(x, y)) {
-                        send(MouseEv::DismissRing);
-                    }
-                    if badge.is_some() {
-                        send(MouseEv::DismissBadge);
-                    }
-                }
-            }
-            WM_RBUTTONUP => {
-                if SWALLOW_R.with(|c| c.replace(false)) {
-                    send(MouseEv::QuickOpen(x, y));
-                    return LRESULT(1);
-                }
-            }
-            WM_MBUTTONDOWN => {
-                if TRIGGER.with(|c| c.get() == TriggerMode::Middle) {
-                    SWALLOW_M.with(|c| c.set(true));
-                    return LRESULT(1);
-                }
-                if ring.is_some_and(|r| !r.contains(x, y)) {
-                    send(MouseEv::DismissRing);
-                }
-                if badge.is_some_and(|b| !b.contains(x, y)) {
-                    send(MouseEv::DismissBadge);
-                }
-            }
-            WM_MBUTTONUP => {
-                if SWALLOW_M.with(|c| c.replace(false)) {
-                    send(MouseEv::QuickOpen(x, y));
-                    return LRESULT(1);
-                }
-            }
-            WM_LBUTTONDOWN => {
-                let in_ring = ring.is_some_and(|r| r.contains(x, y));
-                let in_badge = badge.is_some_and(|b| b.contains(x, y));
-                if ring.is_some() && !in_ring {
-                    send(MouseEv::DismissRing);
-                }
-                if badge.is_some() && !in_badge {
-                    send(MouseEv::DismissBadge);
-                }
-                if in_ring || in_badge {
-                    DOWN_POS.with(|c| c.set(None));
-                } else if SEL_BTN.with(|c| c.get()) {
-                    let ibeam = keys::cursor_is_ibeam();
-                    DOWN_POS.with(|c| c.set(Some(Press { x, y, time, ibeam })));
-                }
-            }
-            WM_LBUTTONUP if SEL_BTN.with(|c| c.get()) => {
-                if let Some(down) = DOWN_POS.with(|c| c.take()) {
-                    let up = Press {
-                        x,
-                        y,
-                        time,
-                        ibeam: keys::cursor_is_ibeam(),
-                    };
-                    let prev = LAST_UP.with(|c| c.replace(Some(up)));
-                    let in_ring = ring.is_some_and(|r| r.contains(x, y));
-                    let in_badge = badge.is_some_and(|b| b.contains(x, y));
-                    if !in_ring && !in_badge && is_selection_gesture(down, up, prev) {
-                        send(MouseEv::SelectionCandidate(x, y, down.ibeam || up.ibeam));
-                    }
-                }
-            }
-            _ => {}
+        if dispatch_mouse(wparam.0 as u32, info) {
+            return LRESULT(1);
         }
     }
     // SAFETY: passes the event on unchanged, as the hook contract requires.

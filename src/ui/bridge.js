@@ -141,4 +141,21 @@
       }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     });
   }
+  document.addEventListener("DOMContentLoaded", () => {
+    const badgeBtn = document.getElementById("orbit-badge-btn");
+    if (!badgeBtn) return;
+    badgeBtn.addEventListener("click", () => window.orbit.badgeOpen());
+    badgeBtn.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      window.orbit.badgeTranslate();
+    });
+    badgeBtn.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
+    badgeBtn.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.orbit.onBadge(() => {
+      badgeBtn.classList.remove("in");
+      badgeBtn.getBoundingClientRect();
+      badgeBtn.classList.add("in");
+    });
+  });
 })();
