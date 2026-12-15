@@ -10,6 +10,9 @@ pub const LIST_PAD: f64 = 8.0;
 pub const LIST_HINT: f64 = 38.0;
 /// Gap between the pointer and the Stack card.
 pub const LIST_OFFSET: f64 = 18.0;
+/// Floating selection badge size and offset from the pointer, in DIP.
+pub const BADGE_SIZE: f64 = 48.0;
+pub const BADGE_OFFSET: f64 = 12.0;
 
 /// Window size for a menu style; the Stack grows with the number of actions.
 pub fn menu_size(style: MenuStyle, count: usize) -> (f64, f64) {

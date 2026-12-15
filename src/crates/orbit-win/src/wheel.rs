@@ -1,11 +1,26 @@
-//! Mouse wheel, click-after-wheel arming, and outside-click dismissal for the Ring/Stack menu.
-//! The low-level mouse hook is installed only while the menu is open, and removed as soon as it closes.
+//! Low-level mouse hook (`WH_MOUSE_LL`), installed only while needed:
+//! 1. Wheel scrolling, click-after-wheel and outside-click dismissal while the Ring/Stack menu is open
+//! 2. Opt-in quick mouse trigger (`Alt+Right`, `Ctrl+Right`, or `Middle-click`) to open the menu
+//! 3. Opt-in drag / double-click selection detection for the floating selection badge
+//! 4. Outside-click / wheel dismissal for the floating selection badge
+//!
+//! When both opt-in features are off and no overlay needs the hook, `WH_MOUSE_LL` is not installed.
+use crate::keys;
 use std::cell::{Cell, RefCell};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK, MSLLHOOKSTRUCT,
-    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEWHEEL,
+    WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerMode {
+    Off,
+    AltRight,
+    CtrlRight,
+    Middle,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectI {
@@ -21,59 +36,138 @@ impl RectI {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MouseEv {
     /// Wheel delta: positive is away from the user (up), 120 per notch.
     Wheel(i32),
-    /// Left button released while wheel-armed click capture is active.
+    /// Left button released while ring clicks are captured (after a wheel step).
     Click,
-    /// Mouse button pressed outside the open menu bounds (when wheel click capture is not armed).
+    /// A button pressed outside the open Ring/Stack menu, while clicks are not captured. The click still reaches the app.
     Dismiss,
+    /// Click or wheel outside the open floating badge.
+    DismissBadge,
+    /// Configured quick mouse trigger fired at physical `(x, y)`.
+    QuickOpen(i32, i32),
+    /// Drag or double-click ended at physical `(x, y)` with `is_text_cursor` indicating whether the I-beam cursor was active.
+    SelectionCandidate(i32, i32, bool),
 }
 
 type Sink = Box<dyn Fn(MouseEv)>;
 
-thread_local! {
-    static HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
-    static BOUNDS: Cell<Option<RectI>> = const { Cell::new(None) };
-    static ARMED: Cell<bool> = const { Cell::new(false) };
-    static DOWN: Cell<bool> = const { Cell::new(false) };
-    static SINK: RefCell<Option<Sink>> = const { RefCell::new(None) };
+#[derive(Clone, Copy)]
+struct Press {
+    x: i32,
+    y: i32,
+    time: u32,
+    ibeam: bool,
 }
 
-/// Starts sending wheel, wheel-armed click, and outside-click events to `sink`.
-/// Call on the thread that runs the message loop; the sink must return fast.
-pub fn start(bounds: Option<RectI>, sink: impl Fn(MouseEv) + 'static) {
-    stop();
-    SINK.with(|s| *s.borrow_mut() = Some(Box::new(sink)));
-    BOUNDS.with(|b| b.set(bounds));
-    // SAFETY: the hook procedure is a plain function in this module; the handle is kept and removed in `stop`.
-    let hook = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(proc), None, 0) };
-    match hook {
-        Ok(h) => HOOK.with(|c| c.set(Some(h))),
-        Err(_) => SINK.with(|s| *s.borrow_mut() = None), // no wheel/outside-click then; the keys still work
+const VK_CTRL: u16 = 0x11;
+const VK_ALT: u16 = 0x12;
+const VK_SHIFT: u16 = 0x10;
+
+thread_local! {
+    static HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
+    static SINK: RefCell<Option<Sink>> = const { RefCell::new(None) };
+    static RING_ACTIVE: Cell<bool> = const { Cell::new(false) };
+    static RING_BOUNDS: Cell<Option<RectI>> = const { Cell::new(None) };
+    static CLICKS: Cell<bool> = const { Cell::new(false) };
+    static DOWN: Cell<bool> = const { Cell::new(false) };
+    static BADGE_RECT: Cell<Option<RectI>> = const { Cell::new(None) };
+    static SEL_BTN: Cell<bool> = const { Cell::new(false) };
+    static TRIGGER: Cell<TriggerMode> = const { Cell::new(TriggerMode::Off) };
+    static SWALLOW_R: Cell<bool> = const { Cell::new(false) };
+    static SWALLOW_M: Cell<bool> = const { Cell::new(false) };
+    static DOWN_POS: Cell<Option<Press>> = const { Cell::new(None) };
+    static LAST_UP: Cell<Option<Press>> = const { Cell::new(None) };
+}
+
+fn needs_hook() -> bool {
+    RING_ACTIVE.with(Cell::get)
+        || BADGE_RECT.with(Cell::get).is_some()
+        || SEL_BTN.with(Cell::get)
+        || TRIGGER.with(Cell::get) != TriggerMode::Off
+}
+
+fn sync_hook() {
+    let want = needs_hook() && SINK.with(|s| s.borrow().is_some());
+    let has = HOOK.with(Cell::get).is_some();
+    if want && !has {
+        // SAFETY: `proc` is a plain extern "system" function in this module; the handle is kept in HOOK and removed in sync_hook/stop.
+        if let Ok(h) = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(proc), None, 0) } {
+            HOOK.with(|c| c.set(Some(h)));
+        }
+    } else if !want && has {
+        if let Some(h) = HOOK.with(Cell::take) {
+            // SAFETY: `h` came from SetWindowsHookExW above and is removed once.
+            let _ = unsafe { UnhookWindowsHookEx(h) };
+        }
+        SWALLOW_R.with(|c| c.set(false));
+        SWALLOW_M.with(|c| c.set(false));
+        DOWN_POS.with(|c| c.set(None));
+        CLICKS.with(|c| c.set(false));
+        DOWN.with(|c| c.set(false));
     }
 }
 
-/// Arms left-click capture after a wheel step so clicking anywhere runs the highlighted action.
-pub fn arm_click() {
-    ARMED.with(|c| c.set(HOOK.with(Cell::get).is_some()));
+/// Configures the opt-in mouse listeners and installs/uninstalls `WH_MOUSE_LL` as needed.
+pub fn configure(selection_button: bool, trigger: TriggerMode, sink: impl Fn(MouseEv) + 'static) {
+    SINK.with(|s| *s.borrow_mut() = Some(Box::new(sink)));
+    SEL_BTN.with(|c| c.set(selection_button));
+    TRIGGER.with(|c| c.set(trigger));
+    sync_hook();
 }
 
-/// Disarms wheel-step click capture once the pointer moves onto another action.
-pub fn disarm_click() {
-    ARMED.with(|c| c.set(false));
+/// Marks the Ring/Stack menu as open (with its window rectangle) or closed, and updates hook installation.
+pub fn set_ring_active(active: bool, bounds: Option<RectI>) {
+    RING_ACTIVE.with(|c| c.set(active));
+    RING_BOUNDS.with(|c| c.set(bounds.filter(|_| active)));
+    CLICKS.with(|c| c.set(false));
     DOWN.with(|c| c.set(false));
+    if active {
+        DOWN_POS.with(|c| c.set(None));
+    }
+    sync_hook();
+}
+
+/// After a wheel step: the next left click anywhere is swallowed and reported as `MouseEv::Click`.
+pub fn arm_click() {
+    CLICKS.with(|c| c.set(RING_ACTIVE.with(Cell::get) && HOOK.with(Cell::get).is_some()));
+}
+
+/// The pointer moved onto another action: clicks reach the menu (and the apps) again.
+pub fn disarm_click() {
+    CLICKS.with(|c| c.set(false));
+    DOWN.with(|c| c.set(false));
+}
+
+/// A press outside the open menu closes it, unless clicks are captured.
+fn ring_outside(x: i32, y: i32) {
+    if RING_ACTIVE.with(Cell::get)
+        && !CLICKS.with(Cell::get)
+        && RING_BOUNDS
+            .with(Cell::get)
+            .is_some_and(|r| !r.contains(x, y))
+    {
+        send(MouseEv::Dismiss);
+    }
+}
+
+/// Sets or clears the open floating badge bounds (in physical pixels).
+pub fn set_badge_rect(rect: Option<RectI>) {
+    BADGE_RECT.with(|c| c.set(rect));
+    sync_hook();
 }
 
 pub fn stop() {
-    if let Some(h) = HOOK.with(Cell::take) {
-        // SAFETY: `h` came from SetWindowsHookExW in `start` and is removed once.
-        let _ = unsafe { UnhookWindowsHookEx(h) };
-    }
-    BOUNDS.with(|b| b.set(None));
-    ARMED.with(|c| c.set(false));
-    DOWN.with(|c| c.set(false));
+    RING_ACTIVE.with(|c| c.set(false));
+    RING_BOUNDS.with(|c| c.set(None));
+    BADGE_RECT.with(|c| c.set(None));
+    SEL_BTN.with(|c| c.set(false));
+    TRIGGER.with(|c| c.set(TriggerMode::Off));
+    LAST_UP.with(|c| c.set(None));
     SINK.with(|s| *s.borrow_mut() = None);
+    sync_hook();
 }
 
 fn send(ev: MouseEv) {
@@ -84,36 +178,142 @@ fn send(ev: MouseEv) {
     });
 }
 
-fn handle_button_down(msg: u32, pt_x: i32, pt_y: i32) -> bool {
-    if msg == WM_LBUTTONDOWN && ARMED.with(Cell::get) {
-        DOWN.with(|c| c.set(true));
+fn trigger_pressed(mode: TriggerMode) -> bool {
+    match mode {
+        TriggerMode::AltRight => {
+            keys::is_down(VK_ALT) && !keys::is_down(VK_CTRL) && !keys::is_down(VK_SHIFT)
+        }
+        TriggerMode::CtrlRight => {
+            keys::is_down(VK_CTRL) && !keys::is_down(VK_ALT) && !keys::is_down(VK_SHIFT)
+        }
+        TriggerMode::Off | TriggerMode::Middle => false,
+    }
+}
+
+fn is_selection_gesture(down: Press, up: Press, prev_up: Option<Press>) -> bool {
+    let dx = (up.x - down.x) as i64;
+    let dy = (up.y - down.y) as i64;
+    let dist_sq = dx * dx + dy * dy;
+    let elapsed = up.time.wrapping_sub(down.time);
+    let is_drag = dist_sq >= 100 && elapsed < 10_000;
+    let is_dbl = dist_sq < 64
+        && prev_up.is_some_and(|p| {
+            let pdx = (up.x - p.x) as i64;
+            let pdy = (up.y - p.y) as i64;
+            up.time.wrapping_sub(p.time) <= 500 && (pdx * pdx + pdy * pdy) < 100
+        });
+    is_drag || is_dbl
+}
+
+fn handle_wheel(mouse_data: u32, ring_active: bool, badge: Option<RectI>) -> bool {
+    if ring_active {
+        send(MouseEv::Wheel((mouse_data >> 16) as u16 as i16 as i32));
         return true;
     }
-    if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
-        && BOUNDS
-            .with(Cell::get)
-            .is_some_and(|r| !r.contains(pt_x, pt_y))
-    {
-        send(MouseEv::Dismiss);
+    if badge.is_some() {
+        send(MouseEv::DismissBadge);
     }
     false
 }
 
+fn handle_rbutton_down(x: i32, y: i32, badge: Option<RectI>) -> bool {
+    ring_outside(x, y);
+    if badge.is_some_and(|b| b.contains(x, y)) {
+        return false;
+    }
+    if trigger_pressed(TRIGGER.with(Cell::get)) {
+        SWALLOW_R.with(|c| c.set(true));
+        return true;
+    }
+    if badge.is_some() {
+        send(MouseEv::DismissBadge);
+    }
+    false
+}
+
+fn handle_mbutton_down(x: i32, y: i32, badge: Option<RectI>) -> bool {
+    ring_outside(x, y);
+    if TRIGGER.with(Cell::get) == TriggerMode::Middle {
+        SWALLOW_M.with(|c| c.set(true));
+        return true;
+    }
+    if badge.is_some_and(|b| !b.contains(x, y)) {
+        send(MouseEv::DismissBadge);
+    }
+    false
+}
+
+fn handle_lbutton_down(x: i32, y: i32, time: u32, ring_active: bool, badge: Option<RectI>) -> bool {
+    if ring_active && CLICKS.with(Cell::get) {
+        DOWN.with(|c| c.set(true));
+        return true;
+    }
+    ring_outside(x, y);
+    let in_badge = badge.is_some_and(|b| b.contains(x, y));
+    if badge.is_some() && !in_badge {
+        send(MouseEv::DismissBadge);
+    }
+    if ring_active || in_badge {
+        DOWN_POS.with(|c| c.set(None));
+    } else if SEL_BTN.with(Cell::get) {
+        let ibeam = keys::cursor_is_ibeam();
+        DOWN_POS.with(|c| c.set(Some(Press { x, y, time, ibeam })));
+    }
+    false
+}
+
+fn handle_lbutton_up(x: i32, y: i32, time: u32, ring_active: bool, badge: Option<RectI>) -> bool {
+    if ring_active && DOWN.with(|c| c.replace(false)) {
+        send(MouseEv::Click);
+        return true;
+    }
+    if !SEL_BTN.with(Cell::get) {
+        return false;
+    }
+    let Some(down) = DOWN_POS.with(Cell::take) else {
+        return false;
+    };
+    let up = Press {
+        x,
+        y,
+        time,
+        ibeam: keys::cursor_is_ibeam(),
+    };
+    let prev = LAST_UP.with(|c| c.replace(Some(up)));
+    let in_badge = badge.is_some_and(|b| b.contains(x, y));
+    if !ring_active && !in_badge && is_selection_gesture(down, up, prev) {
+        send(MouseEv::SelectionCandidate(x, y, down.ibeam || up.ibeam));
+    }
+    false
+}
+
+fn dispatch_mouse(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
+    let (x, y, time) = (info.pt.x, info.pt.y, info.time);
+    let ring_active = RING_ACTIVE.with(Cell::get);
+    let badge = BADGE_RECT.with(Cell::get);
+    match msg {
+        WM_MOUSEWHEEL => handle_wheel(info.mouseData, ring_active, badge),
+        WM_RBUTTONDOWN => handle_rbutton_down(x, y, badge),
+        WM_RBUTTONUP if SWALLOW_R.with(|c| c.replace(false)) => {
+            send(MouseEv::QuickOpen(x, y));
+            true
+        }
+        WM_MBUTTONDOWN => handle_mbutton_down(x, y, badge),
+        WM_MBUTTONUP if SWALLOW_M.with(|c| c.replace(false)) => {
+            send(MouseEv::QuickOpen(x, y));
+            true
+        }
+        WM_LBUTTONDOWN => handle_lbutton_down(x, y, time, ring_active, badge),
+        WM_LBUTTONUP => handle_lbutton_up(x, y, time, ring_active, badge),
+        _ => false,
+    }
+}
+
 unsafe extern "system" fn proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
-        let msg = wparam.0 as u32;
         // SAFETY: for WH_MOUSE_LL with HC_ACTION, lparam points to an MSLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        if msg == WM_MOUSEWHEEL {
-            send(MouseEv::Wheel((info.mouseData >> 16) as u16 as i16 as i32));
-            return LRESULT(1);
-        }
-        // Only a release whose press was swallowed: a press the app already saw keeps its release.
-        if msg == WM_LBUTTONUP && DOWN.with(|c| c.replace(false)) {
-            send(MouseEv::Click);
-            return LRESULT(1);
-        }
-        if handle_button_down(msg, info.pt.x, info.pt.y) {
+        if dispatch_mouse(wparam.0 as u32, info) {
             return LRESULT(1);
         }
     }
@@ -137,18 +337,73 @@ mod tests {
         assert!(r.contains(149, 239));
         assert!(!r.contains(150, 200));
         assert!(!r.contains(100, 240));
-        assert!(!r.contains(99, 210));
+        assert!(!r.contains(99, 200));
     }
 
     #[test]
-    fn arm_and_disarm_click_resets_state() {
+    fn hook_not_needed_when_defaults_off() {
         stop();
-        assert!(!ARMED.with(Cell::get));
-        // Without an installed hook, arm_click remains false; simulate armed state directly to verify disarm/stop cleanup.
-        ARMED.with(|c| c.set(true));
+        assert!(!needs_hook());
+        set_ring_active(true, None);
+        assert!(needs_hook());
+        set_ring_active(false, None);
+        assert!(!needs_hook());
+    }
+
+    #[test]
+    fn disarm_releases_captured_clicks() {
+        stop();
+        CLICKS.with(|c| c.set(true));
         DOWN.with(|c| c.set(true));
         disarm_click();
-        assert!(!ARMED.with(Cell::get));
-        assert!(!DOWN.with(Cell::get));
+        assert!(!CLICKS.with(Cell::get) && !DOWN.with(Cell::get));
+    }
+
+    #[test]
+    fn detects_drag_and_double_click_only() {
+        let down = Press {
+            x: 100,
+            y: 100,
+            time: 1000,
+            ibeam: true,
+        };
+        // Short click with no prior click is ignored.
+        let short_up = Press {
+            x: 102,
+            y: 101,
+            time: 1080,
+            ibeam: true,
+        };
+        assert!(!is_selection_gesture(down, short_up, None));
+        // Drag >= 10px fires.
+        let drag_up = Press {
+            x: 120,
+            y: 100,
+            time: 1300,
+            ibeam: true,
+        };
+        assert!(is_selection_gesture(down, drag_up, None));
+        // Second click within 500ms at same spot fires double-click.
+        let dbl_down = Press {
+            x: 103,
+            y: 102,
+            time: 1220,
+            ibeam: true,
+        };
+        let dbl_up = Press {
+            x: 103,
+            y: 102,
+            time: 1280,
+            ibeam: true,
+        };
+        assert!(is_selection_gesture(dbl_down, dbl_up, Some(short_up)));
+        // Too slow (> 500ms) is not a double-click.
+        let slow_up = Press {
+            x: 103,
+            y: 102,
+            time: 1700,
+            ibeam: true,
+        };
+        assert!(!is_selection_gesture(dbl_down, slow_up, Some(short_up)));
     }
 }

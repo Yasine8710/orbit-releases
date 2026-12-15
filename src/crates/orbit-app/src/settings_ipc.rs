@@ -109,6 +109,7 @@ impl App {
             return "The chat shortcut is unavailable (another app may use it).".into();
         }
         self.apply_theme(next);
+        self.sync_mouse_hook(next);
         let _ = self.proxy.send_event(Ev::VoiceEnable(next.voice_commands));
         // Only an installed build may register itself to start with Windows; a dev build would point at its target folder.
         if crate::sys::autostart::is_installed_build() {
@@ -135,6 +136,7 @@ impl App {
             "defaults": Settings::default(),
             "builtins": builtins,
             "version": VERSION,
+            "platform": std::env::consts::OS,
             "portable": crate::sys::paths::portable_data().is_some(),
             "languages": serde_json::from_str::<Value>(LANGUAGES).unwrap_or(json!([])),
             "uiLanguages": orbit_core::i18n::UI_LANGS.iter().map(|(code, native)| json!({"code": code, "native": native})).collect::<Vec<_>>(),

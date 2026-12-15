@@ -268,6 +268,14 @@ pub fn restore_foreground(window: isize) {
     let _ = x.conn.flush();
 }
 
+/// Whether Orbit's own window is in front. Used only by the floating selection button, which is Windows only.
+pub fn foreground_is_self() -> bool {
+    false
+}
+
+/// Windows opens the menu bar when Alt is let go after a click; Linux apps do not, so there is nothing to cancel.
+pub fn cancel_alt_menu() {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

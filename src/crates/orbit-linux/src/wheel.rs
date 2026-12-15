@@ -26,8 +26,20 @@ pub enum MouseEv {
     /// Left button released while clicks are captured.
     Click,
     /// A click outside the open menu. Windows only: on Linux the menu stays click-through and closes with Esc or its timer.
-    #[allow(dead_code)]
     Dismiss,
+    /// The floating selection button and the mouse shortcut are Windows only: Linux never sends these three.
+    DismissBadge,
+    QuickOpen(i32, i32),
+    SelectionCandidate(i32, i32, bool),
+}
+
+/// The mouse shortcut choices, as on Windows. Linux hides the setting and ignores it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerMode {
+    Off,
+    AltRight,
+    CtrlRight,
+    Middle,
 }
 
 type Sink = Box<dyn Fn(MouseEv) + Send>;
@@ -97,11 +109,29 @@ fn set_grab(g: &Grab, button: ButtonIndex, on: bool) {
     }
 }
 
-/// Starts sending wheel events to `sink`. The sink must return fast (post an event, nothing more).
-pub fn start(_bounds: Option<RectI>, sink: impl Fn(MouseEv) + Send + 'static) {
-    stop();
-    let Some(g) = grab() else { return }; // no X: no wheel; the keys still work
+/// Where mouse events go from now on. The selection button and the mouse shortcut are Windows only and ignored here.
+/// The sink must return fast (post an event, nothing more).
+pub fn configure(
+    _selection_button: bool,
+    _trigger: TriggerMode,
+    sink: impl Fn(MouseEv) + Send + 'static,
+) {
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(sink));
+}
+
+/// No floating selection button on Linux.
+pub fn set_badge_rect(_rect: Option<RectI>) {}
+
+/// The menu opened (take the wheel) or closed (give it back). Linux keeps the menu click-through, so `bounds` is unused.
+pub fn set_ring_active(active: bool, _bounds: Option<RectI>) {
+    release();
+    if active {
+        start();
+    }
+}
+
+fn start() {
+    let Some(g) = grab() else { return }; // no X: no wheel; the keys still work
     crate::wayland::catch_mouse(crate::wayland::active()); // over a Wayland app the grab hears nothing
     set_grab(g, ButtonIndex::M4, true);
     set_grab(g, ButtonIndex::M5, true);
@@ -130,7 +160,8 @@ pub fn disarm_click() {
     DOWN.store(false, Ordering::SeqCst);
 }
 
-pub fn stop() {
+/// Gives the wheel and clicks back to the apps; the sink stays for the next time the menu opens.
+fn release() {
     if let Some(g) = grab() {
         for b in [ButtonIndex::M4, ButtonIndex::M5, ButtonIndex::M1] {
             set_grab(g, b, false);
@@ -140,5 +171,10 @@ pub fn stop() {
     crate::wayland::catch_mouse(false);
     CLICKS.store(false, Ordering::SeqCst);
     DOWN.store(false, Ordering::SeqCst);
+}
+
+/// At exit: release everything and drop the sink.
+pub fn stop() {
+    release();
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = None;
 }

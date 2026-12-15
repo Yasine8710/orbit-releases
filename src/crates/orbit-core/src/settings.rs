@@ -118,6 +118,15 @@ pub const MIN_POPUP_FONT_SIZE: u8 = 12;
 pub const MAX_POPUP_FONT_SIZE: u8 = 24;
 pub const DEFAULT_POPUP_FONT_SIZE: u8 = 15;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MouseTrigger {
+    Off,
+    AltRight,
+    CtrlRight,
+    Middle,
+}
+
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -158,6 +167,8 @@ pub struct Settings {
     pub popup_font_size: u8,
     pub popup_text_align: PopupTextAlign,
     pub popup_text_dir: PopupTextDir,
+    pub selection_button: bool,
+    pub mouse_trigger: MouseTrigger,
 }
 
 impl Default for Settings {
@@ -196,6 +207,8 @@ impl Default for Settings {
             popup_font_size: DEFAULT_POPUP_FONT_SIZE,
             popup_text_align: PopupTextAlign::Start,
             popup_text_dir: PopupTextDir::Auto,
+            selection_button: false,
+            mouse_trigger: MouseTrigger::Off,
         }
     }
 }
@@ -723,6 +736,11 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         Some(v) => serde_json::from_value(v.clone())
             .map_err(|_| "Text direction is not valid.".to_string())?,
     };
+    let mouse_trigger = match o.get("mouseTrigger") {
+        None => d.mouse_trigger,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Mouse shortcut is not valid.".to_string())?,
+    };
 
     Ok(Settings {
         language,
@@ -758,6 +776,8 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         popup_font_size,
         popup_text_align,
         popup_text_dir,
+        selection_button: flag("selectionButton", d.selection_button),
+        mouse_trigger,
     })
 }
 
@@ -1289,5 +1309,37 @@ mod tests {
         assert_eq!(updated.popup_font_size, 14);
         assert_eq!(updated.popup_text_align, PopupTextAlign::Left);
         assert_eq!(updated.popup_text_dir, PopupTextDir::Ltr);
+    }
+
+    #[test]
+    fn mouse_trigger_and_selection_button_validate_opt_in() {
+        let def = Settings::default();
+        assert!(!def.selection_button);
+        assert_eq!(def.mouse_trigger, MouseTrigger::Off);
+
+        for (raw, expected) in [
+            ("off", MouseTrigger::Off),
+            ("alt-right", MouseTrigger::AltRight),
+            ("ctrl-right", MouseTrigger::CtrlRight),
+            ("middle", MouseTrigger::Middle),
+        ] {
+            let mut v = valid();
+            v["mouseTrigger"] = json!(raw);
+            v["selectionButton"] = json!(true);
+            let s = validate_settings(&v).unwrap();
+            assert_eq!(s.mouse_trigger, expected);
+            assert!(s.selection_button);
+        }
+
+        let mut bad = valid();
+        bad["mouseTrigger"] = json!("bogus");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Mouse shortcut is not valid."
+        );
+
+        let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert!(!migrated.selection_button);
+        assert_eq!(migrated.mouse_trigger, MouseTrigger::Off);
     }
 }
