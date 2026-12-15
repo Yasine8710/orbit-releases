@@ -56,7 +56,7 @@ Script: `scripts/parity/baseline_linux.py`; raw values in `results/linux-parity/
 | Idle memory | 92.3 MB in 8 processes | 93.6 MB in 4 processes | yes |
 | Memory after first use | 145.0 MB | 102.9 MB | yes, lower |
 | Cold start | 622 ms | 393 ms | yes, faster |
-| Shortcut to ring | 1.4 ms | 11.8 ms | no, but under one frame at 60 Hz (16.7 ms) |
+| Shortcut to ring | 1.4 ms | 11.8 ms (15.7 ms in a second run) | no, but under one frame at 60 Hz (16.7 ms) |
 | Action to request | 98.6 ms | 110.2 ms | no, 12% slower |
 
 Not measured on a real machine with a graphics card. The `orbit` program alone is 6.1 MB; package sizes come with #41.
