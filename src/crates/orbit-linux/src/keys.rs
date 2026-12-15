@@ -8,7 +8,7 @@ use x11rb::protocol::xproto::{ClientMessageEvent, ConnectionExt as _, EventMask,
 use x11rb::protocol::xtest::ConnectionExt as _;
 
 /// The X keysyms for a Windows virtual-key code (left and right variants for modifiers). Empty for an unmapped code.
-fn keysyms(vk: u16) -> &'static [u32] {
+pub(crate) fn keysyms(vk: u16) -> &'static [u32] {
     const LETTERS: [u32; 26] = {
         let mut a = [0u32; 26];
         let mut i = 0;
@@ -37,6 +37,8 @@ fn keysyms(vk: u16) -> &'static [u32] {
         0x12 => &[0xffe9, 0xffea, 0xfe03], // Alt_L, Alt_R, AltGr (Ctrl+Alt on Windows)
         0x5b | 0x5c => &[0xffeb, 0xffec],  // Super_L, Super_R
         0x20 => &[0x20],
+        0x0d => &[0xff0d], // Return
+        0x1b => &[0xff1b], // Escape
         0x09 => &[0xff09],
         0x08 => &[0xff08],
         0x2e => &[0xffff],
@@ -101,7 +103,7 @@ pub(crate) fn keycodes() -> &'static HashMap<u32, Vec<Keycode>> {
     })
 }
 
-fn codes_for(vk: u16) -> Vec<Keycode> {
+pub(crate) fn codes_for(vk: u16) -> Vec<Keycode> {
     let map = keycodes();
     keysyms(vk)
         .iter()
