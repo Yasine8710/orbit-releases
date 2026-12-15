@@ -1,8 +1,9 @@
 //! An overlay window: a frameless, transparent, topmost, non-activating host for one WebView2 page.
 use crate::Ev;
+use base64::Engine;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
@@ -27,6 +28,7 @@ pub enum Win {
 }
 
 const BRIDGE: &str = include_str!("../../../ui/bridge.js");
+const VAZIRMATN_WOFF2: &[u8] = include_bytes!("../../../ui/assets/fonts/Vazirmatn[wght].woff2");
 
 /// Chromium switches for the one shared WebView2 environment (a second environment would be a whole second browser process tree).
 /// Sound may play without a click (the read-aloud chip starts on a shortcut). No `--use-fake-ui-for-media-stream`: it grants the
@@ -35,26 +37,33 @@ pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartSc
 
 static UI_PRELUDE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
+fn font_prelude() -> &'static str {
+    static FONT_JS: OnceLock<String> = OnceLock::new();
+    FONT_JS.get_or_init(|| {
+        let b64 = base64::engine::general_purpose::STANDARD.encode(VAZIRMATN_WOFF2);
+        format!("window.__ORBIT_FONT_B64 = \"{b64}\";")
+    })
+}
+
 /// Sets the interface language every window created from now on starts with.
 pub fn set_ui_lang(lang: orbit_core::i18n::UiLang) {
     let table = orbit_core::i18n::table_json(lang);
-    let js = format!(
+    let mut js = format!(
         "window.__UI = Object.assign({{lang:\"{}\",rtl:{}}}, {});",
         lang.code(),
         lang.is_rtl(),
         table
     );
+    if lang == orbit_core::i18n::UiLang::Fa {
+        js.push('\n');
+        js.push_str(font_prelude());
+    }
     *UI_PRELUDE.write().unwrap() = js;
 }
 
-/// The bridge script with the interface strings in front of it.
+/// The bridge script with the interface strings (and Vazirmatn font for `fa`) in front of it.
 pub fn bridge_script() -> String {
-    format!(
-        "{}
-{}",
-        UI_PRELUDE.read().unwrap(),
-        BRIDGE
-    )
+    format!("{}\n{}", UI_PRELUDE.read().unwrap(), BRIDGE)
 }
 
 /// Windows only ever show their own bundled page: any navigation elsewhere is refused (Orbit's hardening).

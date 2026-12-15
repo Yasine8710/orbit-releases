@@ -38,5 +38,6 @@ mod tests {
     #[test]
     fn other_languages_translate_it() {
         assert_ne!(notice(UiLang::Fr).0, "Welcome to Orbit");
+        assert_ne!(notice(UiLang::Fa).0, "Welcome to Orbit");
     }
 }

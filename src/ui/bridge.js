@@ -79,6 +79,20 @@
     cancelManual: () => send("manual-cancel"),
   };
 
+  // Bundled Vazirmatn font: injected only for the Persian (`fa`) interface.
+  const injectFont = () => {
+    const b64 = window.__ORBIT_FONT_B64;
+    if (!b64 || !document.head || document.getElementById("orbit-font")) return;
+    const src = 'url("data:font/woff2;base64,' + b64 + '") format("woff2")';
+    const css =
+      '@font-face{font-family:"OrbitVazirmatn";src:' + src + ';font-weight:100 900;font-style:normal;font-display:swap;}' +
+      ':root[lang="fa"]{--font:"OrbitVazirmatn","Vazirmatn","Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;}';
+    const style = document.createElement("style");
+    style.id = "orbit-font";
+    style.textContent = css;
+    document.head.appendChild(style);
+  };
+
   // Interface translation, as Orbit's preload did it: exact English text first, then "{x}" patterns.
   // English (and anything unknown) is left exactly as written.
   const ui = window.__UI || { lang: "en", rtl: false, exact: [], patterns: [] };
@@ -123,6 +137,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.lang = ui.lang;
       if (ui.rtl) document.documentElement.dir = "rtl";
+      if (ui.lang === "fa") injectFont();
       walk(document.documentElement);
       new MutationObserver((records) => {
         for (const r of records) {
