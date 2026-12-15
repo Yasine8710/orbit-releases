@@ -1,4 +1,5 @@
 //! Settings and key files. Orbit-RS writes to `%APPDATA%\orbit-rs`; until sign-off it reads Orbit's `%APPDATA%\orbit` as a fallback.
+//! A portable copy keeps everything in `data` next to the executable and reads neither of those folders.
 use orbit_core::history::{
     delete_entry, parse_history, prune_old, push_entry, HistoryEntry, HISTORY_DAYS, MAX_ENTRIES,
 };
@@ -9,7 +10,8 @@ use std::path::PathBuf;
 
 pub struct Store {
     pub dir: PathBuf,
-    pub orbit_dir: PathBuf,
+    /// Orbit's folder (read only); None in a portable copy.
+    pub orbit_dir: Option<PathBuf>,
 }
 
 fn read_json(p: &std::path::Path) -> Option<Value> {
@@ -20,18 +22,18 @@ fn read_json(p: &std::path::Path) -> Option<Value> {
 impl Store {
     pub fn new() -> Store {
         let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
+        let portable = orbit_win::paths::portable_data();
+        let orbit_dir = portable.is_none().then(|| roaming.join("orbit"));
         let dir = std::env::var_os("ORBIT_RS_DATA")
             .map(PathBuf::from)
+            .or(portable)
             .unwrap_or_else(|| roaming.join("orbit-rs"));
-        Store {
-            dir,
-            orbit_dir: roaming.join("orbit"),
-        }
+        Store { dir, orbit_dir }
     }
 
     pub fn load_settings(&self) -> Settings {
         let file = read_json(&self.dir.join("settings.json"))
-            .or_else(|| read_json(&self.orbit_dir.join("settings.json")));
+            .or_else(|| read_json(&self.orbit_dir.as_ref()?.join("settings.json")));
         migrate_settings(&file.unwrap_or(Value::Null))
     }
 
@@ -48,7 +50,7 @@ impl Store {
     pub fn secrets(&self) -> Secrets {
         Secrets {
             dir: self.dir.clone(),
-            orbit_dir: self.orbit_dir.is_dir().then(|| self.orbit_dir.clone()),
+            orbit_dir: self.orbit_dir.clone().filter(|d| d.is_dir()),
         }
     }
 
@@ -109,7 +111,11 @@ impl Store {
     // ---- markers: first-run and tutorial. Orbit's own markers count too, so the tour does not replay after migration ----
 
     pub fn marker_seen(&self, name: &str) -> bool {
-        self.dir.join(name).exists() || self.orbit_dir.join(name).exists()
+        self.dir.join(name).exists()
+            || self
+                .orbit_dir
+                .as_ref()
+                .is_some_and(|d| d.join(name).exists())
     }
 
     pub fn write_marker(&self, name: &str) {

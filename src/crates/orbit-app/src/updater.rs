@@ -160,7 +160,12 @@ impl App {
                     self.upd.available = None;
                 }
             }
-            Ok(Some(rel)) => {
+            Ok(Some(mut rel)) => {
+                if orbit_win::paths::portable_data().is_some() {
+                    // The installer cannot update a portable copy: only point to the release page.
+                    rel.sha256 = None;
+                    rel.download = rel.page.clone();
+                }
                 let new = self.upd.available.as_ref().map(|a| a.version.as_str())
                     != Some(rel.version.as_str());
                 if rel.sha256.is_some() {

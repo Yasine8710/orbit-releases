@@ -1396,6 +1396,17 @@ fn main() {
     if !orbit_win::instance::claim() {
         return; // a second launch opens Settings in the running instance once Settings exists
     }
+    // The installer adds WebView2 when it is missing; a portable copy has no installer, so it says what is needed.
+    if wry::webview_version().is_err() {
+        if orbit_win::dialog::ask_yes_no(
+            "Orbit",
+            "Orbit needs the Microsoft WebView2 runtime, which is missing on this PC.",
+            "Open Microsoft's download page? Start Orbit again once it is installed.",
+        ) {
+            orbit_win::shell::open_url("https://developer.microsoft.com/microsoft-edge/webview2/");
+        }
+        return;
+    }
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -1508,8 +1519,11 @@ fn main() {
         hk: HashMap::new(),
         keys: HashMap::new(),
         web: WebContext::new(Some(
-            std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-                .join("orbit-rs")
+            orbit_win::paths::portable_data()
+                .unwrap_or_else(|| {
+                    std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+                        .join("orbit-rs")
+                })
                 .join("webview"),
         )),
         ring: None,
