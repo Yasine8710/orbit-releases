@@ -1,4 +1,15 @@
-//! Mouse wheel and click for the ring while it is open. Built in #30.
+//! Mouse wheel (and, once armed, left click) for the ring while it is open, on X11 (Wayland: the ring takes input itself, #36).
+//! The ring window is click-through, so it never sees the mouse. A passive grab on the root window for the wheel buttons
+//! (4 and 5) delivers them to Orbit, not to the app under the pointer, only while the ring is open: the same rule as the
+//! Windows hook. The grab lives on its own connection, read by one thread; it ends when the ring closes or Orbit exits.
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+use x11rb::connection::Connection;
+use x11rb::protocol::xproto::{
+    ButtonIndex, ConnectionExt as _, EventMask, GrabMode, ModMask, Window,
+};
+use x11rb::protocol::Event;
+use x11rb::rust_connection::RustConnection;
 
 pub enum MouseEv {
     /// Wheel delta: positive is away from the user (up), 120 per notch.
@@ -7,8 +18,102 @@ pub enum MouseEv {
     Click,
 }
 
-pub fn start(_sink: impl Fn(MouseEv) + 'static) {}
+type Sink = Box<dyn Fn(MouseEv) + Send>;
 
-pub fn capture_clicks() {}
+struct Grab {
+    conn: RustConnection,
+    root: Window,
+}
 
-pub fn stop() {}
+static SINK: Mutex<Option<Sink>> = Mutex::new(None);
+static CLICKS: AtomicBool = AtomicBool::new(false);
+static DOWN: AtomicBool = AtomicBool::new(false);
+
+/// The grab connection and its reader thread, made on first use.
+fn grab() -> Option<&'static Grab> {
+    static G: OnceLock<Option<Grab>> = OnceLock::new();
+    static READER: OnceLock<()> = OnceLock::new();
+    let g: &'static Grab = G
+        .get_or_init(|| {
+            let (conn, screen) = x11rb::connect(None).ok()?;
+            let root = conn.setup().roots.get(screen)?.root;
+            Some(Grab { conn, root })
+        })
+        .as_ref()?;
+    READER.get_or_init(|| {
+        std::thread::spawn(move || read(g));
+    });
+    Some(g)
+}
+
+fn read(g: &'static Grab) {
+    while let Ok(ev) = g.conn.wait_for_event() {
+        match ev {
+            Event::ButtonPress(e) if e.detail == 4 => send(MouseEv::Wheel(120)),
+            Event::ButtonPress(e) if e.detail == 5 => send(MouseEv::Wheel(-120)),
+            Event::ButtonPress(e) if e.detail == 1 => DOWN.store(true, Ordering::SeqCst),
+            // Only a release whose press was taken: a press the app already saw keeps its release.
+            Event::ButtonRelease(e) if e.detail == 1 && DOWN.swap(false, Ordering::SeqCst) => {
+                send(MouseEv::Click)
+            }
+            _ => {}
+        }
+    }
+}
+
+fn send(ev: MouseEv) {
+    if let Some(f) = SINK.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+        f(ev);
+    }
+}
+
+fn set_grab(g: &Grab, button: ButtonIndex, on: bool) {
+    if on {
+        let _ = g.conn.grab_button(
+            false,
+            g.root,
+            EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+            x11rb::NONE,
+            x11rb::NONE,
+            button,
+            ModMask::ANY,
+        );
+    } else {
+        let _ = g.conn.ungrab_button(button, g.root, ModMask::ANY);
+    }
+}
+
+/// Starts sending wheel events to `sink`. The sink must return fast (post an event, nothing more).
+pub fn start(sink: impl Fn(MouseEv) + Send + 'static) {
+    stop();
+    let Some(g) = grab() else { return }; // no X: no wheel; the keys still work
+    *SINK.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(sink));
+    set_grab(g, ButtonIndex::M4, true);
+    set_grab(g, ButtonIndex::M5, true);
+    let _ = g.conn.flush();
+}
+
+/// From now on left clicks are swallowed too and reported as `MouseEv::Click`.
+pub fn capture_clicks() {
+    if let Some(g) = grab() {
+        if SINK.lock().unwrap_or_else(|p| p.into_inner()).is_some() {
+            CLICKS.store(true, Ordering::SeqCst);
+            set_grab(g, ButtonIndex::M1, true);
+            let _ = g.conn.flush();
+        }
+    }
+}
+
+pub fn stop() {
+    if let Some(g) = grab() {
+        for b in [ButtonIndex::M4, ButtonIndex::M5, ButtonIndex::M1] {
+            set_grab(g, b, false);
+        }
+        let _ = g.conn.flush();
+    }
+    CLICKS.store(false, Ordering::SeqCst);
+    DOWN.store(false, Ordering::SeqCst);
+    *SINK.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
