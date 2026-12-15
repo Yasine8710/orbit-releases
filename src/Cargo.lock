@@ -2257,6 +2257,7 @@ dependencies = [
  "tao",
  "tokio",
  "tray-icon",
+ "webkit2gtk",
  "windows",
  "wry",
 ]

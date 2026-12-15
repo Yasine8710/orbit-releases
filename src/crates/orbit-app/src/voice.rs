@@ -120,6 +120,12 @@ impl RecorderWin {
             })
             .build_in(&window)
             .expect("recorder webview");
+        // WebKitGTK answers getUserMedia only with media streams on; the permission handler above still decides (F-87).
+        #[cfg(target_os = "linux")]
+        if let Some(s) = crate::platform::webkit_settings(&view) {
+            use webkit2gtk::SettingsExt;
+            s.set_enable_media_stream(true);
+        }
         RecorderWin {
             _window: window,
             view,

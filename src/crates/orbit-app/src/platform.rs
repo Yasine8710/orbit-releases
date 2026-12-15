@@ -28,8 +28,21 @@ impl BuildIn for WebViewBuilder<'_> {
         use wry::WebViewBuilderExtUnix;
         // build() works on X11 only; the GTK box works on X11 and Wayland.
         let vbox = window.default_vbox().ok_or(wry::Error::MessageSender)?;
-        self.build_gtk(vbox)
+        let view = self.build_gtk(vbox)?;
+        // Sound may play without a click (the read-aloud chip starts on a shortcut), like Chromium's autoplay switch.
+        if let Some(s) = webkit_settings(&view) {
+            use webkit2gtk::SettingsExt;
+            s.set_media_playback_requires_user_gesture(false);
+        }
+        Ok(view)
     }
+}
+
+#[cfg(target_os = "linux")]
+pub fn webkit_settings(view: &WebView) -> Option<webkit2gtk::Settings> {
+    use webkit2gtk::WebViewExt;
+    use wry::WebViewExtUnix;
+    view.webview().settings()
 }
 
 /// Makes `prefers-color-scheme` follow the theme setting in a page.
