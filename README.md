@@ -19,6 +19,8 @@
   <a href="../../stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/Yasine8710/orbit?label=Stars&labelColor=262b33&color=ffffff&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJtMTIgMyAyLjggNS43IDYuMi45LTQuNSA0LjQgMS4xIDYuMkwxMiAxNy4zMDBsLTUuNjAwIDIuOTAwIDEuMTAwLTYuMjAwTDMgOS42MDBsNi4yMDAtLjl6Ii8%2BPC9zdmc%2B&style=flat-square"><img height="34" src="https://img.shields.io/github/stars/Yasine8710/orbit?label=Stars&labelColor=e8eaee&color=0a0a0a&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzMzIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJtMTIgMyAyLjggNS43IDYuMi45LTQuNSA0LjQgMS4xIDYuMkwxMiAxNy4zMDBsLTUuNjAwIDIuOTAwIDEuMTAwLTYuMjAwTDMgOS42MDBsNi4yMDAtLjl6Ii8%2BPC9zdmc%2B&style=flat-square" alt="Stars"></picture></a>
 </p>
 
+<p align="center"><a href="README.md">English</a> · <a href="README.tr.md">Türkçe</a></p>
+
 ### Stop copying text into a chatbot.
 
 Select it where it is, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> and pick what you want. The answer opens next to your pointer. Orbit works in your browser, your email, your documents, almost anywhere you can select text.
@@ -120,7 +122,7 @@ Select some text first. Orbit can't read text in apps that run as administrator.
 <summary><b>Which languages does it speak?</b></summary>
 <br>
 
-It translates into 111 languages. Its own menus are in English, French, Spanish, German and Arabic, with Persian coming in the next release.
+It translates into 111 languages. Its own menus are in English, French, Spanish, German and Arabic, with Persian and Turkish also available in the source tree.
 
 </details>
 

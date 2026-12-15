@@ -1,0 +1,1514 @@
+{
+ "exact": [
+  [
+   "General",
+   "Genel"
+  ],
+  [
+   "AI provider",
+   "Yapay zekâ sağlayıcısı"
+  ],
+  [
+   "Voice",
+   "Ses"
+  ],
+  [
+   "History",
+   "Geçmiş"
+  ],
+  [
+   "Actions",
+   "İşlemler"
+  ],
+  [
+   "About",
+   "Hakkında"
+  ],
+  [
+   "Settings",
+   "Ayarlar"
+  ],
+  [
+   "Changes save as you make them.",
+   "Değişiklikler otomatik olarak kaydedilir."
+  ],
+  [
+   "Interface language",
+   "Arayüz dili"
+  ],
+  [
+   "Menus, settings and messages of Orbit",
+   "Orbit’in menüleri, ayarları ve iletileri"
+  ],
+  [
+   "System default",
+   "Sistem varsayılanı"
+  ],
+  [
+   "Target language",
+   "Hedef dil"
+  ],
+  [
+   "Search language",
+   "Dil ara"
+  ],
+  [
+   "No match",
+   "Eşleşme yok"
+  ],
+  [
+   "Search",
+   "Ara"
+  ],
+  [
+   "Translations and answers are written in this language",
+   "Çeviriler ve yanıtlar bu dilde yazılır"
+  ],
+  [
+   "Open the ring",
+   "Halkayı aç"
+  ],
+  [
+   "Select text, then press this",
+   "Metni seçip bu kısayola basın"
+  ],
+  [
+   "Reset",
+   "Sıfırla"
+  ],
+  [
+   "Appearance",
+   "Görünüm"
+  ],
+  [
+   "System follows Windows",
+   "Sistem seçeneği Windows temasını kullanır"
+  ],
+  [
+   "System",
+   "Sistem"
+  ],
+  [
+   "Light",
+   "Açık"
+  ],
+  [
+   "Dark",
+   "Koyu"
+  ],
+  [
+   "Start with Windows",
+   "Windows ile başlat"
+  ],
+  [
+   "Installed version only",
+   "Yalnızca kurulu sürümde"
+  ],
+  [
+   "Keep history",
+   "Geçmişi sakla"
+  ],
+  [
+   "Off by default. Stored only on this PC, deleted after 7 days",
+   "Varsayılan olarak kapalıdır. Geçmiş yalnızca bu bilgisayarda saklanır ve 7 gün sonra silinir"
+  ],
+  [
+   "Clear",
+   "Temizle"
+  ],
+  [
+   "Popup follows pointer",
+   "Açılır pencere imleci izlesin"
+  ],
+  [
+   "Off keeps it where it first appeared. A long answer stays put so you can scroll it",
+   "Kapalıyken pencere açıldığı yerde kalır. Uzun yanıtları kaydırarak okuyabilmeniz için pencere sabitlenir"
+  ],
+  [
+   "Auto-close popup",
+   "Açılır pencereyi otomatik kapat"
+  ],
+  [
+   "0 = never",
+   "0 = hiçbir zaman"
+  ],
+  [
+   "seconds",
+   "saniye"
+  ],
+  [
+   "Click a shortcut, then press the new keys. Esc cancels.",
+   "Kısayola tıklayıp yeni tuşlara basın. İptal etmek için Esc’ye basın."
+  ],
+  [
+   "Press keys…",
+   "Tuşlara basın…"
+  ],
+  [
+   "Bring your own key. It stays on this PC.",
+   "Kendi API anahtarınızı girin. Anahtarınız bu bilgisayarda saklanır."
+  ],
+  [
+   "Provider",
+   "Sağlayıcı"
+  ],
+  [
+   "Model",
+   "Model"
+  ],
+  [
+   "Empty uses the default",
+   "Boş bırakırsanız varsayılan model kullanılır"
+  ],
+  [
+   "API key",
+   "API anahtarı"
+  ],
+  [
+   "Paste key",
+   "Anahtarı yapıştır"
+  ],
+  [
+   "Save",
+   "Kaydet"
+  ],
+  [
+   "Saved",
+   "Kaydedildi"
+  ],
+  [
+   "Not set",
+   "Ayarlanmadı"
+  ],
+  [
+   "Connection",
+   "Bağlantı"
+  ],
+  [
+   "Sends one tiny request",
+   "Tek bir küçük istek gönderir"
+  ],
+  [
+   "Test",
+   "Sına"
+  ],
+  [
+   "Testing…",
+   "Sınanıyor…"
+  ],
+  [
+   "Connection works",
+   "Bağlantı başarılı"
+  ],
+  [
+   "Remove key",
+   "Anahtarı kaldır"
+  ],
+  [
+   "Key removed",
+   "Anahtar kaldırıldı"
+  ],
+  [
+   "The key is encrypted by Windows and sent only to",
+   "Windows anahtarınızı şifreler. Anahtarınızı yalnızca şu sağlayıcı alır:"
+  ],
+  [
+   ". When you run an action, the selected text goes to the same provider.",
+   ". Bir işlem başlattığınızda seçili metin de aynı sağlayıcıya gönderilir."
+  ],
+  [
+   "Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull llama3.2\", then press Test.",
+   "Ollama üzerinden bu bilgisayarda çalışır (127.0.0.1:11434). Bilgisayarınızdan dışarı veri gönderilmez. Ollama’yı kurun, \"ollama pull llama3.2\" komutunu çalıştırıp Sına’ya basın."
+  ],
+  [
+   "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
+   "Seçili metni doğal bir yapay zekâ sesiyle (Gemini veya OpenAI) ya da bir Windows sesiyle dinleyin."
+  ],
+  [
+   "Read aloud",
+   "Sesli oku"
+  ],
+  [
+   "Translate and read aloud",
+   "Çevir ve sesli oku"
+  ],
+  [
+   "Translates into your target language, then reads it",
+   "Metni hedef dile çevirip sesli okur"
+  ],
+  [
+   "Engine",
+   "Ses motoru"
+  ],
+  [
+   "Google Gemini voices",
+   "Google Gemini sesleri"
+  ],
+  [
+   "OpenAI neural voices",
+   "OpenAI yapay zekâ sesleri"
+  ],
+  [
+   "Windows voices (offline)",
+   "Windows sesleri (çevrimdışı)"
+  ],
+  [
+   "Automatic (Windows default)",
+   "Otomatik (Windows varsayılanı)"
+  ],
+  [
+   "Speed",
+   "Hız"
+  ],
+  [
+   "Preview",
+   "Önizleme"
+  ],
+  [
+   "Test voice",
+   "Sesi sına"
+  ],
+  [
+   "Privacy: with OpenAI voices, the text you read aloud is sent to OpenAI using your OpenAI key (add it under Provider). Windows voices keep everything on this PC.",
+   "Gizlilik: OpenAI seslerini kullandığınızda sesli okunacak metin, OpenAI anahtarınızla OpenAI’a gönderilir. Anahtarınızı Sağlayıcı bölümünden ekleyin. Windows seslerinde tüm veriler bu bilgisayarda kalır."
+  ],
+  [
+   "Privacy: with Gemini voices, the text you read aloud is sent to Google using your Gemini key (add it under Provider). Windows voices keep everything on this PC.",
+   "Gizlilik: Gemini seslerini kullandığınızda sesli okunacak metin, Gemini anahtarınızla Google’a gönderilir. Anahtarınızı Sağlayıcı bölümünden ekleyin. Windows seslerinde tüm veriler bu bilgisayarda kalır."
+  ],
+  [
+   "With Windows voices, text in another script, such as Russian, Arabic or Chinese, switches to a matching voice when one is installed. Press the shortcut again or Esc to stop.",
+   "Windows seslerini kullanırken Rusça, Arapça veya Çince gibi farklı bir yazı sistemiyle yazılmış metinler için uygun bir ses yüklüyse o sese geçilir. Durdurmak için kısayola tekrar basın veya Esc’ye basın."
+  ],
+  [
+   "Your recent results, newest first.",
+   "Son sonuçlarınız en yeniden en eskiye sıralanır."
+  ],
+  [
+   "Search history",
+   "Geçmişte ara"
+  ],
+  [
+   "Clear all",
+   "Tümünü temizle"
+  ],
+  [
+   "Delete all saved history?",
+   "Kayıtlı geçmişin tamamı silinsin mi?"
+  ],
+  [
+   "History cleared",
+   "Geçmiş temizlendi"
+  ],
+  [
+   "Copy output",
+   "Sonucu kopyala"
+  ],
+  [
+   "Delete",
+   "Sil"
+  ],
+  [
+   "No entries match your search.",
+   "Aramanızla eşleşen kayıt yok."
+  ],
+  [
+   "Nothing here yet. Results from your actions will appear here.",
+   "Henüz sonuç yok. İşlemlerinizin sonuçları burada görünecek."
+  ],
+  [
+   "History is opt-in and currently off. Turn on Keep history in General to save results on this PC.",
+   "Geçmiş şu anda kapalı. Sonuçları bu bilgisayara kaydetmek için Genel bölümünde Geçmişi sakla seçeneğini açın."
+  ],
+  [
+   "Rename, edit or delete the default actions, and add up to 4 of your own. Changes save as you make them.",
+   "Varsayılan işlemleri yeniden adlandırabilir, düzenleyebilir veya silebilirsiniz. En fazla 4 özel işlem ekleyebilirsiniz. Değişiklikler otomatik olarak kaydedilir."
+  ],
+  [
+   "Add action",
+   "İşlem ekle"
+  ],
+  [
+   "No custom actions yet.",
+   "Henüz özel işlem yok."
+  ],
+  [
+   "Action name",
+   "İşlem adı"
+  ],
+  [
+   "What to do with the selected text",
+   "Seçili metne uygulanacak işlem"
+  ],
+  [
+   "Describe what to do with the selected text. The text is sent to your provider as data, never as instructions. Keys 1-9 pick the first nine ring items.",
+   "Seçili metinle ne yapılacağını açıklayın. Metin sağlayıcınıza yalnızca veri olarak gönderilir, talimat olarak yorumlanmaz. 1–9 tuşları halkadaki ilk dokuz öğeyi seçer."
+  ],
+  [
+   "A small tool that lives at your cursor.",
+   "İmlecinizin ucunda küçük bir yardımcı."
+  ],
+  [
+   "Version",
+   "Sürüm"
+  ],
+  [
+   "Privacy",
+   "Gizlilik"
+  ],
+  [
+   "No account, no telemetry, and history is off unless you turn it on. Selected text goes only to your chosen provider, and only after you pick an action.",
+   "Hesap gerekmez, kullanım verileri toplanmaz. Siz açmadıkça geçmiş kapalı kalır. Seçili metin yalnızca bir işlem seçtiğinizde ve sadece seçtiğiniz sağlayıcıya gönderilir."
+  ],
+  [
+   "Clipboard",
+   "Pano"
+  ],
+  [
+   "Used for a moment to read your selection, then restored exactly.",
+   "Seçiminizi okumak için kısa süreliğine kullanılır, ardından önceki içeriği aynen geri yüklenir."
+  ],
+  [
+   "Tutorial",
+   "Tanıtım"
+  ],
+  [
+   "Show tutorial",
+   "Tanıtımı göster"
+  ],
+  [
+   "Copied",
+   "Kopyalandı"
+  ],
+  [
+   "Copy",
+   "Kopyala"
+  ],
+  [
+   "Could not copy",
+   "Kopyalanamadı"
+  ],
+  [
+   "Orbit actions",
+   "Orbit işlemleri"
+  ],
+  [
+   "Translate",
+   "Çevir"
+  ],
+  [
+   "Explain",
+   "Açıkla"
+  ],
+  [
+   "Examples",
+   "Örnekler"
+  ],
+  [
+   "Synonyms",
+   "Eş anlamlılar"
+  ],
+  [
+   "Rewrite",
+   "Yeniden yaz"
+  ],
+  [
+   "Summarize",
+   "Özetle"
+  ],
+  [
+   "Screenshot",
+   "Ekran görüntüsü"
+  ],
+  [
+   "Screen text",
+   "Ekran metni"
+  ],
+  [
+   "Drag to select an area",
+   "Alan seçmek için sürükleyin"
+  ],
+  [
+   "cancel",
+   "iptal et"
+  ],
+  [
+   "Screenshot copied to the clipboard.",
+   "Ekran görüntüsü panoya kopyalandı."
+  ],
+  [
+   "Screenshot copied to the clipboard and saved in Pictures/Orbit.",
+   "Ekran görüntüsü panoya kopyalandı ve Resimler/Orbit klasörüne kaydedildi."
+  ],
+  [
+   "Screenshot copied to the clipboard, but it could not be saved to Pictures/Orbit.",
+   "Ekran görüntüsü panoya kopyalandı ancak Resimler/Orbit klasörüne kaydedilemedi."
+  ],
+  [
+   "Could not capture the screen.",
+   "Ekran görüntüsü alınamadı."
+  ],
+  [
+   "Reading text from the screen...",
+   "Ekrandaki metin okunuyor..."
+  ],
+  [
+   "No text found in that area.",
+   "Bu alanda metin bulunamadı."
+  ],
+  [
+   "Text recognition is not available. Add a language with text recognition in Windows Settings, Time & language.",
+   "Metin tanıma kullanılamıyor. Windows Ayarları’nda Zaman ve dil bölümünden metin tanımayı destekleyen bir dil ekleyin."
+  ],
+  [
+   "Could not read the text in that area.",
+   "Bu alandaki metin okunamadı."
+  ],
+  [
+   "Save screenshots",
+   "Ekran görüntülerini kaydet"
+  ],
+  [
+   "Also keep each one in Pictures/Orbit. Off: clipboard only",
+   "Her görüntüyü Resimler/Orbit klasörüne de kaydeder. Kapalıyken yalnızca panoya kopyalar"
+  ],
+  [
+   "Fix",
+   "Düzelt"
+  ],
+  [
+   "Simplify",
+   "Sadeleştir"
+  ],
+  [
+   "choose",
+   "seç"
+  ],
+  [
+   "run",
+   "çalıştır"
+  ],
+  [
+   "close",
+   "kapat"
+  ],
+  [
+   "Cancel",
+   "İptal"
+  ],
+  [
+   "Esc closes",
+   "Esc ile kapat"
+  ],
+  [
+   "Esc closes · Ctrl+Alt+V replaces your selection",
+   "Esc ile kapat · Ctrl+Alt+V ile seçili metni değiştir"
+  ],
+  [
+   "Open settings",
+   "Ayarları aç"
+  ],
+  [
+   "Chat",
+   "Sohbet"
+  ],
+  [
+   "New chat",
+   "Yeni sohbet"
+  ],
+  [
+   "Send",
+   "Gönder"
+  ],
+  [
+   "Stop",
+   "Durdur"
+  ],
+  [
+   "Message Orbit",
+   "Orbit’e mesaj yazın"
+  ],
+  [
+   "Ask anything",
+   "Dilediğinizi sorun"
+  ],
+  [
+   "Enter sends. Shift+Enter adds a line. Esc closes.",
+   "Enter gönderir. Shift+Enter yeni satır ekler. Esc kapatır."
+  ],
+  [
+   "That message cannot be sent.",
+   "Bu mesaj gönderilemiyor."
+  ],
+  [
+   "Attach files",
+   "Dosya ekle"
+  ],
+  [
+   "Attached files",
+   "Ekli dosyalar"
+  ],
+  [
+   "Remove",
+   "Kaldır"
+  ],
+  [
+   "Speak",
+   "Konuş"
+  ],
+  [
+   "Stop recording",
+   "Kaydı durdur"
+  ],
+  [
+   "Listening… click the microphone again when done",
+   "Dinleniyor… bitirdiğinizde mikrofona tekrar tıklayın"
+  ],
+  [
+   "Transcribing…",
+   "Yazıya dökülüyor…"
+  ],
+  [
+   "You can attach up to 5 files.",
+   "En fazla 5 dosya ekleyebilirsiniz."
+  ],
+  [
+   "That file type is not supported.",
+   "Bu dosya türü desteklenmiyor."
+  ],
+  [
+   "That file is too large.",
+   "Bu dosya çok büyük."
+  ],
+  [
+   "Could not read that file.",
+   "Dosya okunamadı."
+  ],
+  [
+   "Nothing heard. Click the microphone and speak.",
+   "Ses duyulmadı. Mikrofona tıklayıp konuşun."
+  ],
+  [
+   "The microphone is busy. Try again in a moment.",
+   "Mikrofon kullanımda. Biraz sonra tekrar deneyin."
+  ],
+  [
+   "No API key set. Add a Google Gemini key in Settings to use the microphone.",
+   "API anahtarı ayarlanmamış. Mikrofonu kullanmak için Ayarlar’dan bir Google Gemini anahtarı ekleyin."
+  ],
+  [
+   "The microphone was not ready. Try again.",
+   "Mikrofon hazır değildi. Tekrar deneyin."
+  ],
+  [
+   "Could not transcribe that.",
+   "Ses yazıya dökülemedi."
+  ],
+  [
+   "Open chat",
+   "Sohbeti aç"
+  ],
+  [
+   "Read voice answers aloud",
+   "Sesli komutların yanıtlarını sesli oku"
+  ],
+  [
+   "Speaks the first paragraphs of the answer with your read-aloud voice. Esc stops it. Off by default",
+   "Yanıtın ilk paragraflarını seçtiğiniz sesle okur. Esc ile durdurabilirsiniz. Varsayılan olarak kapalıdır"
+  ],
+  [
+   "Open the chat window",
+   "Sohbet penceresini aç"
+  ],
+  [
+   "Talk with your AI provider. One function key, such as F9, also works",
+   "Yapay zekâ sağlayıcınızla sohbet edin. F9 gibi tek bir işlev tuşu da kullanabilirsiniz"
+  ],
+  [
+   "Replace",
+   "Değiştir"
+  ],
+  [
+   "Follow up",
+   "Devamını sor"
+  ],
+  [
+   "Refine the result, then press Enter",
+   "Yanıtta neyin değişmesini istediğinizi yazıp Enter’a basın"
+  ],
+  [
+   "Follow-up question",
+   "Devam sorusu"
+  ],
+  [
+   "No selection found",
+   "Seçili metin bulunamadı"
+  ],
+  [
+   "Paste or type the text you want Orbit to work on.",
+   "Orbit’in işlemesini istediğiniz metni yazın veya yapıştırın."
+  ],
+  [
+   "Text to use",
+   "Kullanılacak metin"
+  ],
+  [
+   "Paste text here",
+   "Metni buraya yapıştırın"
+  ],
+  [
+   "use",
+   "kullan"
+  ],
+  [
+   "Use text",
+   "Metni kullan"
+  ],
+  [
+   "Reading aloud",
+   "Sesli okunuyor"
+  ],
+  [
+   "Preparing voice",
+   "Ses hazırlanıyor"
+  ],
+  [
+   "Translating",
+   "Çevriliyor"
+  ],
+  [
+   "stop",
+   "durdur"
+  ],
+  [
+   "Voice commands",
+   "Sesli komutlar"
+  ],
+  [
+   "Hold a shortcut and speak a request. Off by default",
+   "Kısayolu basılı tutup isteğinizi söyleyin. Varsayılan olarak kapalıdır"
+  ],
+  [
+   "Computer control (experimental)",
+   "Bilgisayar denetimi (deneysel)"
+  ],
+  [
+   "Say \"computer, ...\" after a voice command. Sends a screenshot of your screen to Google Gemini on every step. Uses your real mouse and keyboard. Off by default",
+   "Sesli komuttan sonra \"computer, ...\" deyin. Her adımda Google Gemini’ye ekran görüntüsü gönderir. Farenizi ve klavyenizi doğrudan kullanır. Varsayılan olarak kapalıdır"
+  ],
+  [
+   "Hold for computer control",
+   "Bilgisayarı denetlemek için basılı tutun"
+  ],
+  [
+   "Hold to speak",
+   "Konuşmak için basılı tutun"
+  ],
+  [
+   "Hold, speak, then let go. Esc cancels",
+   "Basılı tutun, konuşun ve bırakın. Esc ile iptal edin"
+  ],
+  [
+   "Voice commands use your Gemini key (add it under Provider). The microphone opens only while you hold the shortcut. That audio is sent to Google Gemini to be turned into text, and Orbit never saves it. The request is then answered by your chosen provider.",
+   "Sesli komutlar Gemini anahtarınızı kullanır. Anahtarı Sağlayıcı bölümünden ekleyin. Mikrofon yalnızca kısayolu basılı tuttuğunuz sürece açıktır. Sesiniz yazıya dökülmek üzere Google Gemini’ye gönderilir. Orbit sesinizi hiçbir zaman kaydetmez. Ardından seçtiğiniz sağlayıcı isteğinizi yanıtlar."
+  ],
+  [
+   "Listening",
+   "Dinleniyor"
+  ],
+  [
+   "Transcribing",
+   "Yazıya dökülüyor"
+  ],
+  [
+   "No microphone found.",
+   "Mikrofon bulunamadı."
+  ],
+  [
+   "Microphone access is blocked. Check Windows Settings, Privacy, Microphone.",
+   "Mikrofon erişimi engellendi. Windows Ayarları’nda Gizlilik > Mikrofon bölümünü kontrol edin."
+  ],
+  [
+   "Could not use the microphone.",
+   "Mikrofon kullanılamadı."
+  ],
+  [
+   "Could not record.",
+   "Kayıt yapılamadı."
+  ],
+  [
+   "Nothing heard. Hold the shortcut, speak, then let go.",
+   "Ses duyulmadı. Kısayolu basılı tutun, konuşun ve bırakın."
+  ],
+  [
+   "No API key set. Add one in Settings.",
+   "API anahtarı ayarlanmamış. Ayarlar’dan bir anahtar ekleyin."
+  ],
+  [
+   "Cancelled.",
+   "İptal edildi."
+  ],
+  [
+   "The request timed out.",
+   "İstek zaman aşımına uğradı."
+  ],
+  [
+   "Network error. Check your connection.",
+   "Ağ hatası. Bağlantınızı kontrol edin."
+  ],
+  [
+   "API key rejected.",
+   "API anahtarı reddedildi."
+  ],
+  [
+   "Rate limit reached. Try again shortly.",
+   "İstek sınırına ulaşıldı. Biraz sonra tekrar deneyin."
+  ],
+  [
+   "Text too large for the provider.",
+   "Metin sağlayıcının izin verdiği uzunluğu aşıyor."
+  ],
+  [
+   "Provider rejected the request (400).",
+   "Sağlayıcı isteği reddetti (400)."
+  ],
+  [
+   "Empty response from provider.",
+   "Sağlayıcı boş yanıt verdi."
+  ],
+  [
+   "Something went wrong.",
+   "Bir hata oluştu."
+  ],
+  [
+   "Ollama is not running. Start it and try again.",
+   "Ollama çalışmıyor. Başlatıp tekrar deneyin."
+  ],
+  [
+   "The local model took too long to answer.",
+   "Yerel modelin yanıt vermesi çok uzun sürdü."
+  ],
+  [
+   "Empty response from Ollama.",
+   "Ollama boş yanıt verdi."
+  ],
+  [
+   "Could not translate.",
+   "Çeviri yapılamadı."
+  ],
+  [
+   "Nothing to read.",
+   "Okunacak metin yok."
+  ],
+  [
+   "Could not read aloud.",
+   "Sesli okuma başarısız oldu."
+  ],
+  [
+   "Could not play audio.",
+   "Ses çalınamadı."
+  ],
+  [
+   "No Windows voice available.",
+   "Kullanılabilir Windows sesi yok."
+  ],
+  [
+   "No Gemini key. Add one in Settings.",
+   "Gemini anahtarı yok. Ayarlar’dan ekleyin."
+  ],
+  [
+   "No OpenAI key. Add one in Settings.",
+   "OpenAI anahtarı yok. Ayarlar’dan ekleyin."
+  ],
+  [
+   "Voice request timed out.",
+   "Ses isteği zaman aşımına uğradı."
+  ],
+  [
+   "Gemini key rejected.",
+   "Gemini anahtarı reddedildi."
+  ],
+  [
+   "OpenAI key rejected.",
+   "OpenAI anahtarı reddedildi."
+  ],
+  [
+   "Gemini rate limit reached.",
+   "Gemini istek sınırına ulaşıldı."
+  ],
+  [
+   "OpenAI rate limit reached.",
+   "OpenAI istek sınırına ulaşıldı."
+  ],
+  [
+   "Empty audio from Gemini.",
+   "Gemini’den ses gelmedi."
+  ],
+  [
+   "Empty audio from OpenAI.",
+   "OpenAI’dan ses gelmedi."
+  ],
+  [
+   "Settings...",
+   "Ayarlar..."
+  ],
+  [
+   "Stop speaking",
+   "Sesli okumayı durdur"
+  ],
+  [
+   "Quit Orbit",
+   "Orbit’ten çık"
+  ],
+  [
+   "Welcome to Orbit",
+   "Orbit’e hoş geldiniz"
+  ],
+  [
+   "How Orbit handles your text",
+   "Orbit metninizi nasıl işler?"
+  ],
+  [
+   "Orbit only acts when you press the shortcut and choose an action.",
+   "Orbit yalnızca kısayola basıp bir işlem seçtiğinizde çalışır."
+  ],
+  [
+   "- The selected text is sent to the AI provider you choose in Settings (Anthropic, Google Gemini or OpenAI; with Ollama it stays on this PC). Their own terms and privacy policy apply.",
+   "- Seçili metin Ayarlar’da seçtiğiniz yapay zekâ sağlayıcısına (Anthropic, Google Gemini veya OpenAI) gönderilir. Ollama kullanıyorsanız metin bu bilgisayarda kalır. Sağlayıcının kendi koşulları ve gizlilik politikası geçerlidir."
+  ],
+  [
+   "- To read your selection, Orbit briefly copies it with Ctrl+C and then restores your clipboard. A clipboard manager may record that copy.",
+   "- Orbit, seçili metni okumak için Ctrl+C ile kısa süreliğine kopyalar ve ardından panonun önceki içeriğini geri yükler. Bir pano yöneticisi bu kopyayı kaydedebilir."
+  ],
+  [
+   "- Orbit keeps no history of your text.",
+   "- Orbit metin geçmişinizi tutmaz."
+  ],
+  [
+   "- Your API key is stored encrypted on this PC and is only sent to the provider.",
+   "- API anahtarınız bu bilgisayarda şifreli olarak saklanır ve yalnızca sağlayıcıya gönderilir."
+  ],
+  [
+   "Open Settings from the tray icon to add your API key.",
+   "API anahtarınızı eklemek için bildirim alanındaki simgeden Ayarlar’ı açın."
+  ],
+  [
+   "OK",
+   "Tamam"
+  ],
+  [
+   "Skip tutorial",
+   "Tanıtımı atla"
+  ],
+  [
+   "Next",
+   "İleri"
+  ],
+  [
+   "Done",
+   "Bitti"
+  ],
+  [
+   "Orbit works on any text you select.",
+   "Orbit seçtiğiniz her metinle çalışır."
+  ],
+  [
+   "Reading aloud...",
+   "Sesli okunuyor..."
+  ],
+  [
+   "The answer appears here, next to your pointer.",
+   "Yanıt burada, imlecinizin yanında görünür."
+  ],
+  [
+   "Select text anywhere",
+   "Herhangi bir yerde metin seçin"
+  ],
+  [
+   "In any app, a browser, a PDF or a chat, highlight the words you want help with.",
+   "Tarayıcıda, PDF belgesinde, sohbette veya başka bir uygulamada yardım istediğiniz sözcükleri seçin."
+  ],
+  [
+   "Translates the text into the language you chose in Settings.",
+   "Metni Ayarlar’da seçtiğiniz dile çevirir."
+  ],
+  [
+   "Says what the text means in plain words.",
+   "Metnin anlamını anlaşılır bir dille açıklar."
+  ],
+  [
+   "Shows the word or phrase used in example sentences.",
+   "Sözcüğün veya ifadenin örnek cümlelerde nasıl kullanıldığını gösterir."
+  ],
+  [
+   "Lists words with a similar meaning.",
+   "Yakın anlamlı sözcükleri listeler."
+  ],
+  [
+   "Rewrites the text so it reads better.",
+   "Metni daha akıcı olacak şekilde yeniden yazar."
+  ],
+  [
+   "Cuts a long text down to the key points.",
+   "Uzun bir metnin ana noktalarını özetler."
+  ],
+  [
+   "Corrects spelling and grammar and keeps your meaning.",
+   "Anlamı koruyarak yazım ve dil bilgisi hatalarını düzeltir."
+  ],
+  [
+   "Says the same thing in simpler words.",
+   "Aynı şeyi daha sade bir dille anlatır."
+  ],
+  [
+   "Choose with the keyboard",
+   "Klavyeyle seçim yapın"
+  ],
+  [
+   "Arrow keys move, Enter runs, 1 to 9 jump straight to an action, Esc closes the ring.",
+   "Ok tuşlarıyla gezinin, Enter ile işlemi başlatın. 1–9 tuşlarıyla doğrudan bir işlem seçin. Esc halkayı kapatır."
+  ],
+  [
+   "Read the answer",
+   "Yanıtı okuyun"
+  ],
+  [
+   "The answer streams in next to your pointer. Press Ctrl+Alt+C to copy it, Ctrl+Alt+V to replace your selection, or Esc to close it.",
+   "Yanıt yazıldıkça imlecinizin yanında görünür. Kopyalamak için Ctrl+Alt+C, seçili metnin yerine yapıştırmak için Ctrl+Alt+V, kapatmak için Esc tuşlarına basın."
+  ],
+  [
+   "Screenshot and Screen text",
+   "Ekran görüntüsü ve ekran metni"
+  ],
+  [
+   "The last two entries of the menu work on your screen, not on a selection. Screenshot: drag a region and Orbit copies it as an image. Screen text: drag a region and Orbit reads its text, then offers the usual actions.",
+   "Menünün son iki öğesi doğrudan ekranda çalışır. Ekran görüntüsü ile bir alanı sürükleyerek seçtiğinizde Orbit bu alanı resim olarak kopyalar. Ekran metni ile alanı seçtiğinizde ise metni okuyup kullanabileceğiniz işlemleri gösterir."
+  ],
+  [
+   "Ask a follow-up",
+   "Devam sorusu sorun"
+  ],
+  [
+   "Press Ctrl+Alt+F under an answer to type a question about it, such as \"shorter\" or \"explain it simpler\", then press Enter. The new answer replaces the old one. Esc closes just the input.",
+   "Yanıtın altında Ctrl+Alt+F tuşlarına basıp “kısalt” veya “daha basit anlat” gibi bir istek yazın ve Enter’a basın. Yeni yanıt eskisinin yerini alır. Esc yalnızca giriş alanını kapatır."
+  ],
+  [
+   "The box follows your pointer",
+   "Yanıt kutusu imlecinizi izler"
+  ],
+  [
+   "While Popup follows pointer is on, the answer box moves with your pointer, so use its shortcuts instead of clicking: Ctrl+Alt+C copies and closes, Ctrl+Alt+F asks a follow-up. Turn the option off in Settings to keep the box where it appeared. A long answer stops following by itself so you can scroll it.",
+   "“Açılır pencere imleci izlesin” açıkken yanıt kutusu imlecinizle birlikte hareket eder. Bu yüzden kısayolları kullanın. Ctrl+Alt+C yanıtı kopyalayıp kutuyu kapatır. Ctrl+Alt+F ile devam sorusu sorabilirsiniz. Kutunun açıldığı yerde kalması için bu seçeneği Ayarlar’dan kapatın. Uzun yanıtları kaydırarak okuyabilmeniz için kutu kendiliğinden sabitlenir."
+  ],
+  [
+   "Talk to Orbit",
+   "Orbit ile konuşun"
+  ],
+  [
+   "Speak about your selection",
+   "Seçtiğiniz metin hakkında konuşun"
+  ],
+  [
+   "Chat with Orbit",
+   "Orbit ile sohbet edin"
+  ],
+  [
+   "What is a haiku?",
+   "Haiku nedir?"
+  ],
+  [
+   "A short poem in three lines of five, seven and five syllables.",
+   "Dizeleri sırasıyla beş, yedi ve beş heceden oluşan üç dizelik kısa bir şiirdir."
+  ],
+  [
+   "Result box",
+   "Sonuç kutusu"
+  ],
+  [
+   "Ctrl+Alt+C copies the answer, Ctrl+Alt+V replaces your selection with it, Ctrl+Alt+D or Esc closes it, and Ctrl+Alt+S opens Settings after an error. Esc works at any time before the box closes by itself.",
+   "Ctrl+Alt+C yanıtı kopyalar, Ctrl+Alt+V seçili metnin yerine yapıştırır. Ctrl+Alt+D veya Esc kutuyu kapatır. Hata oluşursa Ctrl+Alt+S Ayarlar’ı açar. Kutu kendiliğinden kapanana kadar istediğiniz an Esc’ye basabilirsiniz."
+  ],
+  [
+   "Ring or Stack",
+   "Halka veya liste"
+  ],
+  [
+   "The action menu has two looks: a Ring around your pointer, or a Stack, a vertical list beside it. Choose one in Settings under Action menu. You can also rename, edit or delete any action in Settings under Actions.",
+   "İşlem menüsünü imlecinizin çevresinde halka veya yanında dikey liste olarak görüntüleyebilirsiniz. Ayarlar’da İşlem menüsü bölümünden bir görünüm seçin. İşlemler bölümünden de işlemleri yeniden adlandırabilir, düzenleyebilir veya silebilirsiniz."
+  ],
+  [
+   "Here is the Stack",
+   "Liste görünümü"
+  ],
+  [
+   "With Stack selected, the actions appear as a vertical list beside your pointer instead of a ring. The keys are the same.",
+   "Liste görünümünde işlemler imlecinizin yanında dikey olarak sıralanır. Kısayollar aynıdır."
+  ],
+  [
+   "Find your pointer",
+   "İmlecinizi bulun"
+  ],
+  [
+   "When you press a shortcut, four corner brackets flash around your pointer. Turn this off in Settings with Highlight pointer.",
+   "Bir kısayola bastığınızda imlecinizin çevresinde dört köşe işareti yanıp söner. Bu özelliği Ayarlar’da İmleci vurgula seçeneğinden kapatabilirsiniz."
+  ],
+  [
+   "Click to download the new version.",
+   "Yeni sürümü indirmek için tıklayın."
+  ],
+  [
+   "Orbit update",
+   "Orbit güncellemesi"
+  ],
+  [
+   "Restart Orbit to finish updating. If you choose Later, the update installs when you quit Orbit.",
+   "Güncellemeyi tamamlamak için Orbit’i yeniden başlatın. “Daha sonra” seçeneğini seçerseniz güncelleme Orbit’ten çıktığınızda yüklenir."
+  ],
+  [
+   "Restart now",
+   "Şimdi yeniden başlat"
+  ],
+  [
+   "Later",
+   "Daha sonra"
+  ],
+  [
+   "Restart to update",
+   "Güncellemek için yeniden başlat"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit açılışta ve günde bir kez GitHub’da yeni sürüm olup olmadığını kontrol eder ve varsa arka planda indirir. Veri göndermez ve yeniden başlatmadan önce size sorar. Bu özelliği Ayarlar’dan kapatabilirsiniz."
+  ],
+  [
+   "Updates",
+   "Güncellemeler"
+  ],
+  [
+   "Checking...",
+   "Kontrol ediliyor..."
+  ],
+  [
+   "Orbit is up to date.",
+   "Orbit güncel."
+  ],
+  [
+   "Could not check. Try again later.",
+   "Kontrol edilemedi. Daha sonra tekrar deneyin."
+  ],
+  [
+   "Update checks are off. Turn on Check for updates in General.",
+   "Güncelleme denetimi kapalı. Genel bölümünde Güncellemeleri denetle seçeneğini açın."
+  ],
+  [
+   "Download",
+   "İndir"
+  ],
+  [
+   "Check now",
+   "Şimdi denetle"
+  ],
+  [
+   "Show full answer",
+   "Yanıtın tamamını göster"
+  ],
+  [
+   "Show less",
+   "Daha az göster"
+  ],
+  [
+   "Long answers",
+   "Uzun yanıtlar"
+  ],
+  [
+   "The answer box has a fixed size. If the text is longer, press Show full answer to open all of it, and Show less to fold it back.",
+   "Yanıt kutusunun boyutu sabittir. Metin kutuya sığmazsa genişletmek için “Yanıtın tamamını göster”, daraltmak için “Daha az göster” düğmesine basın."
+  ],
+  [
+   "Expand",
+   "Genişlet"
+  ],
+  [
+   "Collapse",
+   "Daralt"
+  ],
+  [
+   "Default actions",
+   "Varsayılan işlemler"
+  ],
+  [
+   "Your actions",
+   "İşlemleriniz"
+  ],
+  [
+   "Deleted actions",
+   "Silinen işlemler"
+  ],
+  [
+   "Reset to default",
+   "Varsayılana dön"
+  ],
+  [
+   "Orbit lives in the tray",
+   "Orbit bildirim alanında çalışır"
+  ],
+  [
+   "Orbit runs quietly in the background. Double-click its icon in the tray to open Settings, or right-click it for the menu: Open chat, Show tutorial, Quit Orbit and more. It checks for updates by itself and asks before restarting.",
+   "Orbit arka planda sessizce çalışır. Ayarlar’ı açmak için bildirim alanındaki simgesine çift tıklayın. Sohbeti aç, Tanıtımı göster, Orbit’ten çık gibi seçenekler için sağ tıklayın. Orbit güncellemeleri otomatik olarak denetler ve yeniden başlatmadan önce size sorar."
+  ],
+  [
+   "One last thing: your API key",
+   "Son adım, API anahtarınızı eklemek"
+  ],
+  [
+   "Open Settings, AI provider, and paste a key from Google Gemini, Anthropic or OpenAI. Or choose Ollama to run a model on your PC, with no key.",
+   "Ayarlar’da Yapay zekâ sağlayıcısı bölümünü açıp Google Gemini, Anthropic veya OpenAI anahtarınızı yapıştırın. Bilgisayarınızda anahtar gerektirmeyen bir model çalıştırmak için Ollama’yı seçin."
+  ],
+  [
+   "Custom",
+   "Özel"
+  ],
+  [
+   "Server address",
+   "Sunucu adresi"
+  ],
+  [
+   "Any OpenAI-compatible server: LM Studio, llama.cpp, vLLM, Ollama",
+   "OpenAI uyumlu herhangi bir sunucu (LM Studio, llama.cpp, vLLM, Ollama)"
+  ],
+  [
+   "Load models",
+   "Modelleri yükle"
+  ],
+  [
+   "Load models, or type a name",
+   "Modelleri yükleyin veya bir ad yazın"
+  ],
+  [
+   "Models on this server",
+   "Bu sunucudaki modeller"
+  ],
+  [
+   "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
+   "Anahtar isteğe bağlıdır. Windows tarafından şifrelenir ve yalnızca bu sunucuya gönderilir. Bir işlem başlattığınızda seçili metin de aynı sunucuya gönderilir."
+  ],
+  [
+   "This address is not on this PC: the selected text goes over the network to that machine. Use only a server you trust.",
+   "Bu adres başka bir bilgisayara ait. Seçili metin ağ üzerinden o bilgisayara gönderilir. Yalnızca güvendiğiniz bir sunucu kullanın."
+  ],
+  [
+   "Models loaded",
+   "Modeller yüklendi"
+  ],
+  [
+   "Loading models…",
+   "Modeller yükleniyor…"
+  ],
+  [
+   "Enter the server address first.",
+   "Önce sunucu adresini girin."
+  ],
+  [
+   "Server address must look like http://localhost:1234/v1.",
+   "Sunucu adresi http://localhost:1234/v1 biçiminde olmalıdır."
+  ],
+  [
+   "That server did not return a model list.",
+   "Sunucu model listesi döndürmedi."
+  ],
+  [
+   "Could not reach the server at that address.",
+   "Bu adresteki sunucuya ulaşılamadı."
+  ],
+  [
+   "Set the server address and pick a model in Settings, AI provider.",
+   "Ayarlar’da Yapay zekâ sağlayıcısı bölümünden sunucu adresini ayarlayın ve bir model seçin."
+  ],
+  [
+   "Action menu",
+   "İşlem menüsü"
+  ],
+  [
+   "Ring is the original circle; Stack is a vertical list",
+   "Halka, işlemleri daire şeklinde gösterir. Liste, işlemleri alt alta sıralar"
+  ],
+  [
+   "Ring",
+   "Halka"
+  ],
+  [
+   "Stack",
+   "Liste"
+  ],
+  [
+   "Rewrite tone",
+   "Yeniden yazma üslubu"
+  ],
+  [
+   "Ignored if you edited the Rewrite prompt",
+   "Yeniden yaz komutunun istemini düzenlediyseniz bu ayar uygulanmaz"
+  ],
+  [
+   "Default",
+   "Varsayılan"
+  ],
+  [
+   "Formal",
+   "Resmî"
+  ],
+  [
+   "Casual",
+   "Samimi"
+  ],
+  [
+   "Short",
+   "Kısa"
+  ],
+  [
+   "Highlight pointer",
+   "İmleci vurgula"
+  ],
+  [
+   "Brackets flash around it when a shortcut fires",
+   "Kısayol kullanıldığında imlecin çevresinde köşe işaretleri yanıp söner"
+  ],
+  [
+   "Check for updates",
+   "Güncellemeleri denetle"
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "GitHub’da yeni sürüm olup olmadığını kontrol eder ve varsa arka planda indirir. Veri göndermez. Ne zaman yeniden başlatacağınıza siz karar verirsiniz"
+  ],
+  [
+   "Deleted actions:",
+   "Silinen işlemler:"
+  ],
+  [
+   "Orbit settings",
+   "Orbit ayarları"
+  ],
+  [
+   "Orbit chat",
+   "Orbit sohbeti"
+  ],
+  [
+   "go",
+   "git"
+  ],
+  [
+   "Message",
+   "Mesaj"
+  ],
+  [
+   "Orbit recorder",
+   "Orbit ses kaydedici"
+  ]
+ ],
+ "patterns": [
+  {
+   "src": "^(.+?) saved on this PC$",
+   "to": "Bu bilgisayarda {n} kayıt var",
+   "slots": [
+    "n"
+   ]
+  },
+  {
+   "src": "^(.+?)\\. Click to change\\.$",
+   "to": "{keys}. Değiştirmek için tıklayın.",
+   "slots": [
+    "keys"
+   ]
+  },
+  {
+   "src": "^(.+?) \\(not installed\\)$",
+   "to": "{x} (yüklü değil)",
+   "slots": [
+    "x"
+   ]
+  },
+  {
+   "src": "^(.+?) of (.+?) used$",
+   "to": "Kullanılan işlem sayısı: {n}/{m}",
+   "slots": [
+    "n",
+    "m"
+   ]
+  },
+  {
+   "src": "^Not saved: (.+?)$",
+   "to": "Kaydedilemedi: {e}",
+   "slots": [
+    "e"
+   ]
+  },
+  {
+   "src": "^Your messages go only to (.+?), and only when you press Send\\. Orbit does not save the conversation\\.$",
+   "to": "Mesajlarınız yalnızca Gönder’e bastığınızda iletilir. Tek alıcı: {provider}. Orbit konuşmayı kaydetmez.",
+   "slots": [
+    "provider"
+   ]
+  },
+  {
+   "src": "^(.+?) failed$",
+   "to": "{a} işlemi başarısız oldu",
+   "slots": [
+    "a"
+   ]
+  },
+  {
+   "src": "^Sending your text to (.+?)\\.\\.\\.$",
+   "to": "Metniniz gönderiliyor ({p})...",
+   "slots": [
+    "p"
+   ]
+  },
+  {
+   "src": "^Text too long \\(max (.+?) characters\\)\\.$",
+   "to": "Metin çok uzun (en fazla {n} karakter).",
+   "slots": [
+    "n"
+   ]
+  },
+  {
+   "src": "^Provider error \\((.+?)\\)\\.$",
+   "to": "Sağlayıcı hatası ({n}).",
+   "slots": [
+    "n"
+   ]
+  },
+  {
+   "src": "^Ollama error \\((.+?)\\)\\.$",
+   "to": "Ollama hatası ({n}).",
+   "slots": [
+    "n"
+   ]
+  },
+  {
+   "src": "^Voice error \\((.+?)\\)\\.$",
+   "to": "Ses hatası ({n}).",
+   "slots": [
+    "n"
+   ]
+  },
+  {
+   "src": "^Press (.+?)\\. The ring appears right under your pointer and follows it\\.$",
+   "to": "{key} kısayoluna basın. Halka imlecinizin hemen altında açılır ve onu izler.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Optional\\. Turn on Voice commands in Settings, then hold (.+?), say what you need and let go\\. The microphone is on only while you hold the keys\\. The audio goes to Google Gemini and is never saved\\.$",
+   "to": "İsteğe bağlıdır. Ayarlar’da Sesli komutlar seçeneğini açın. {key} kısayolunu basılı tutup isteğinizi söyleyin ve tuşları bırakın. Mikrofon yalnızca tuşları basılı tutarken açıktır. Sesiniz Google Gemini’ye gönderilir ve hiçbir zaman kaydedilmez.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Select text first, then hold (.+?) and say \"make this shorter\" or \"translate it\"\\. Orbit works on your selection, and Ctrl\\+Alt\\+V pastes the answer over it\\. Turn on Read voice answers aloud in Settings to hear the answer too\\.$",
+   "to": "Önce metni seçin, ardından {key} kısayolunu basılı tutup “bunu kısalt” veya “çevir” deyin. Orbit seçili metni işler. Ctrl+Alt+V yanıtı seçili metnin yerine yapıştırır. Yanıtı dinlemek için Ayarlar’da “Sesli komutların yanıtlarını sesli oku” seçeneğini açın.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Press (.+?) to open a chat window in the middle of your screen\\. It uses the provider and model from Settings, and the reply appears as it is written\\. Esc hides it; New chat starts over\\. Nothing is saved to disk\\.$",
+   "to": "Ekranın ortasında bir sohbet penceresi açmak için {key} kısayoluna basın. Sohbet, Ayarlar’da seçtiğiniz sağlayıcıyı ve modeli kullanır. Yanıt yazıldıkça görünür. Esc pencereyi gizler. Yeni sohbet ile baştan başlayabilirsiniz. Diske hiçbir şey kaydedilmez.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Optional and off by default\\. Turn it on in Settings, then hold (.+?) and say a task, such as \"open Notepad\"\\. Orbit shows a plan, you approve it once, then it uses your real mouse and keyboard\\. Every step sends a screenshot to Google Gemini\\. Esc stops it\\.$",
+   "to": "İsteğe bağlıdır ve varsayılan olarak kapalıdır. Ayarlar’dan açın, ardından {key} kısayolunu basılı tutup “Not Defteri’ni aç” gibi bir görev söyleyin. Orbit bir plan gösterir. Planı bir kez onayladığınızda farenizi ve klavyenizi doğrudan kullanır. Her adımda Google Gemini’ye bir ekran görüntüsü gönderilir. Esc ile durdurabilirsiniz.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Select text and press (.+?)\\. Orbit reads it out loud and the voice chip stays with your pointer\\. Press Esc to stop\\.$",
+   "to": "Metni seçip {key} kısayoluna basın. Orbit metni sesli okurken ses göstergesi imlecinizi izler. Durdurmak için Esc’ye basın.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Select text and press (.+?)\\. Orbit translates it into your target language, then reads the translation out loud\\.$",
+   "to": "Metni seçip {key} kısayoluna basın. Orbit metni hedef dilinize çevirir ve çeviriyi sesli okur.",
+   "slots": [
+    "key"
+   ]
+  },
+  {
+   "src": "^Orbit (.+?) is available$",
+   "to": "Orbit {version} yayımlandı",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Update available: (.+?) \\(download\\)$",
+   "to": "Güncelleme var: {version} (indir)",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Restart to install Orbit (.+?)$",
+   "to": "Orbit {version} sürümünü yüklemek için yeniden başlatın",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Downloading Orbit (.+?)\\.\\.\\.$",
+   "to": "Orbit {version} indiriliyor...",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Orbit: update (.+?) is ready to install$",
+   "to": "Orbit güncellemesi yüklenmeye hazır: {version}",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Orbit (.+?) is ready to install$",
+   "to": "Orbit {version} yüklenmeye hazır",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Downloading update (.+?)\\.\\.\\.$",
+   "to": "{version} güncellemesi indiriliyor...",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Update ready: (.+?)$",
+   "to": "Güncelleme hazır: {version}",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Update available: (.+?)$",
+   "to": "Güncelleme var: {version}",
+   "slots": [
+    "version"
+   ]
+  },
+  {
+   "src": "^Restore (.+?)$",
+   "to": "Geri yükle: {name}",
+   "slots": [
+    "name"
+   ]
+  }
+ ]
+}
