@@ -1,7 +1,8 @@
 //! Desktop theme and locale. Dark mode is read in #28.
 
+/// The panel holding the tray. shortcut: true (Ubuntu's and GNOME's top bar are dark in both themes); #28 reads KDE's panel.
 pub fn taskbar_is_dark() -> bool {
-    false
+    true
 }
 
 pub fn apps_use_dark() -> bool {
