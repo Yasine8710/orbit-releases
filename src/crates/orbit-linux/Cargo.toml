@@ -10,3 +10,5 @@ orbit-core = { path = "../orbit-core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+# Already in the tree through GTK: D-Bus for the desktop portal (theme now; shortcuts and screenshots later).
+gio = "0.18"

@@ -1361,6 +1361,9 @@ fn probe(text: &str) {
 }
 
 fn main() {
+    // Before GTK and before any thread: Orbit's private font setup (Selawik for Segoe UI).
+    #[cfg(target_os = "linux")]
+    sys::fonts::prepare();
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--probe") {
         return probe(args.get(2).map(String::as_str).unwrap_or("Bonjour"));

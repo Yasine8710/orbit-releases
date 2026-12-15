@@ -1932,6 +1932,7 @@ dependencies = [
 name = "orbit-linux"
 version = "0.0.0"
 dependencies = [
+ "gio",
  "libc",
  "orbit-core",
 ]
