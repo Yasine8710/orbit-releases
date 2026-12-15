@@ -14,15 +14,17 @@ pub enum UiLang {
     De,
     Ar,
     Fa,
+    Tr,
 }
 
-pub const UI_LANGS: [(&str, &str); 6] = [
+pub const UI_LANGS: [(&str, &str); 7] = [
     ("en", "English"),
     ("fr", "Français"),
     ("es", "Español"),
     ("de", "Deutsch"),
     ("ar", "العربية"),
     ("fa", "فارسی"),
+    ("tr", "Türkçe"),
 ];
 
 impl UiLang {
@@ -34,6 +36,7 @@ impl UiLang {
             UiLang::De => "de",
             UiLang::Ar => "ar",
             UiLang::Fa => "fa",
+            UiLang::Tr => "tr",
         }
     }
 
@@ -45,6 +48,7 @@ impl UiLang {
             "de" => UiLang::De,
             "ar" => UiLang::Ar,
             "fa" => UiLang::Fa,
+            "tr" => UiLang::Tr,
             _ => return None,
         })
     }
@@ -110,6 +114,7 @@ pub fn table_json_for(lang: UiLang, linux: bool) -> &'static str {
                 UiLang::De,
                 UiLang::Ar,
                 UiLang::Fa,
+                UiLang::Tr,
             ]
             .into_iter()
             .map(|l| (l, with_linux_wording(base_json(l), l)))
@@ -143,6 +148,7 @@ fn base_json(lang: UiLang) -> &'static str {
         UiLang::De => include_str!("../../../../data/i18n/de.json"),
         UiLang::Ar => include_str!("../../../../data/i18n/ar.json"),
         UiLang::Fa => include_str!("../../../../data/i18n/fa.json"),
+        UiLang::Tr => include_str!("../../../../data/i18n/tr.json"),
     }
 }
 
@@ -156,6 +162,7 @@ fn table(lang: UiLang) -> &'static Table {
             UiLang::De,
             UiLang::Ar,
             UiLang::Fa,
+            UiLang::Tr,
         ]
         .into_iter()
         .map(|l| {
@@ -279,6 +286,20 @@ mod tests {
     }
 
     #[test]
+    fn turkish_covers_the_interface_and_preserves_variables() {
+        let lang = UiLang::Tr;
+        assert_eq!(resolve_ui_lang("system", "tr-TR"), lang);
+        assert_eq!(resolve_ui_lang("tr", "en-US"), lang);
+        assert!(!lang.is_rtl());
+        assert!(UI_LANGS.contains(&(lang.code(), "Türkçe")));
+        for key in table(UiLang::Fa).exact.keys() {
+            assert!(table(lang).exact.contains_key(key), "missing tr key: {key}");
+        }
+        assert_eq!(tr(lang, "Translate", &[]), "Çevir");
+        assert_eq!(tr(lang, "2 of 4 used", &[]), "Kullanılan işlem sayısı: 2/4");
+    }
+
+    #[test]
     fn locales_map_to_languages() {
         assert_eq!(locale_to_ui_lang("fr-FR"), UiLang::Fr);
         assert_eq!(locale_to_ui_lang("ar_SA"), UiLang::Ar);
@@ -308,6 +329,7 @@ mod tests {
             UiLang::De,
             UiLang::Ar,
             UiLang::Fa,
+            UiLang::Tr,
         ] {
             let v: serde_json::Value = serde_json::from_str(table_json_for(l, true)).unwrap();
             let shown: Vec<&str> = v["exact"]
