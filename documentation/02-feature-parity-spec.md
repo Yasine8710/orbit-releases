@@ -91,7 +91,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 | F-80 | Settings window | Tabs General, AI provider, Voice, Actions, History, About. The only window that edits configuration | done |
 | F-81 | History | Off by default. Entries deleted after 7 days. Search, copy, delete | done |
 | F-82 | First-run tutorial | Pointer tutorial, 27 steps, replay from Settings, About or tray | done |
-| F-83 | Interface languages | English, French, Spanish, German, Arabic. `system` follows Windows. RTL layout for Arabic | done |
+| F-83 | Interface languages | English, French, Spanish, German, Arabic, Persian. `system` follows Windows. RTL layout for Arabic and Persian | done |
 | F-84 | Themes | System, Light (pearl glass, blue accent), Dark (strict black and white) | done |
 | F-85 | Start with Windows | Opt-in | done |
 | F-86 | Update check | Startup and daily, background download, restart now or later dialog at most once a day, tray tooltip, restart from tray and About. Off means no request | done |
@@ -169,7 +169,7 @@ updater against a real release (F-86).
 - F-05: live-checked in Stack with the mouse wheel change (#8) and at 150 and 200% Windows text size (#9).
 - F-87: navigation and new windows are refused. Every permission request is denied, except the microphone on the hidden recorder
   page, which is granted without a prompt (live-checked: recording works in the app; with the same handler a test page gets the microphone and is refused the camera).
-- F-83: five languages with Arabic right to left, tables generated from Orbit's `i18n.ts`.
+- F-83: six languages with Arabic and Persian right to left. Tables come from Orbit's `i18n.ts`, except `fa.json`, which was added by hand (#50).
 - Differences from Orbit that remain: the privacy notice and the update question are plain Windows message boxes (Yes means restart
   now, No means later) instead of Orbit's styled dialogs; the installer is Orbit-RS's own (`Orbit-RS-Setup-<version>.exe`).
 
