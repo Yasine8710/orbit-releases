@@ -161,8 +161,8 @@ impl App {
                 }
             }
             Ok(Some(mut rel)) => {
-                if crate::sys::paths::portable_data().is_some() {
-                    // The installer cannot update a portable copy: only point to the release page.
+                if cfg!(target_os = "linux") || crate::sys::paths::portable_data().is_some() {
+                    // The Windows installer cannot update a portable copy or Linux: only point to the release page.
                     rel.sha256 = None;
                     rel.download = rel.page.clone();
                 }

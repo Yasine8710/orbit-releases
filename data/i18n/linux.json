@@ -51,6 +51,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "The key is optional. It is kept in your keyring and sent only to this server. When you run an action, the selected text goes to the same server."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Asks GitHub for a newer version and shows a link to it. Sends no data"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit checks GitHub for a newer version at startup and daily and shows a link to it. It sends no data, and you can turn it off in Settings."
   ]
  ],
  "fr": [
@@ -105,6 +113,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "La clé est facultative. Elle est gardée dans votre trousseau et envoyée uniquement à ce serveur. Lorsque vous lancez une action, le texte sélectionné est envoyé au même serveur."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Demande à GitHub s'il existe une version plus récente et affiche un lien. N'envoie aucune donnée"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit vérifie sur GitHub la présence d'une nouvelle version au démarrage puis chaque jour, et affiche un lien. Il n'envoie aucune donnée et vous pouvez le désactiver dans les paramètres."
   ]
  ],
  "es": [
@@ -159,6 +175,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "La clave es opcional. Se guarda en tu llavero y solo se envía a este servidor. Cuando ejecutas una acción, el texto seleccionado va al mismo servidor."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Pregunta a GitHub si hay una versión más reciente y muestra un enlace. No envía ningún dato"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit consulta GitHub por si hay una versión nueva al iniciar y cada día, y muestra un enlace. No envía datos y puedes desactivarlo en Ajustes."
   ]
  ],
  "de": [
@@ -213,6 +237,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "Der Schlüssel ist optional. Er liegt in Ihrem Schlüsselbund und wird nur an diesen Server gesendet. Wenn Sie eine Aktion ausführen, geht der markierte Text an denselben Server."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "Fragt GitHub nach einer neueren Version und zeigt einen Link dazu. Sendet keine Daten"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit fragt beim Start und täglich bei GitHub nach einer neueren Version und zeigt einen Link dazu. Es werden keine Daten gesendet; in den Einstellungen lässt es sich ausschalten."
   ]
  ],
  "ar": [
@@ -267,6 +299,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "المفتاح اختياري. يُحفظ في سلسلة مفاتيحك ولا يُرسل إلا إلى هذا الخادم. عند تشغيل إجراء، يُرسل النص المحدد إلى الخادم نفسه."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "يسأل GitHub عن إصدار أحدث ويعرض رابطًا له. لا يرسل أي بيانات"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- يتحقق أوربت من GitHub عن إصدار أحدث عند البدء ويوميًا ويعرض رابطًا له. لا يرسل أي بيانات ويمكنك إيقافه من الإعدادات."
   ]
  ],
  "fa": [
@@ -321,6 +361,14 @@
   [
    "The key is optional. It is encrypted by Windows and sent only to this server. When you run an action, the selected text goes to the same server.",
    "کلید اختیاری است؛ در دسته‌کلید (keyring) شما نگه‌داری و فقط به همین سرور ارسال می‌شود. هنگام اجرای هر اقدام، متن انتخاب‌شده به همین سرور فرستاده می‌شود."
+  ],
+  [
+   "Asks GitHub for a newer version and downloads it in the background. Sends no data. You choose when to restart",
+   "از GitHub نسخه جدیدتر را می‌پرسد و پیوند آن را نشان می‌دهد. هیچ داده‌ای ارسال نمی‌کند"
+  ],
+  [
+   "- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.",
+   "- Orbit هنگام شروع و به‌صورت روزانه نسخه جدیدتر را در GitHub بررسی می‌کند و پیوند آن را نشان می‌دهد. هیچ داده‌ای ارسال نمی‌شود و می‌توانید آن را در تنظیمات خاموش کنید."
   ]
  ]
 }

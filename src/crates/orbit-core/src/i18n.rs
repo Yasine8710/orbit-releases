@@ -251,7 +251,9 @@ mod tests {
     fn every_language_loads_with_the_same_size_tables() {
         for l in [UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar] {
             let t = table(l);
-            assert_eq!(t.exact.len(), 306, "{:?}", l);
+            // The update sentence has no translation in these four; only Linux words it (linux.json).
+            let linux = cfg!(target_os = "linux") as usize;
+            assert_eq!(t.exact.len(), 306 + linux, "{:?}", l);
             assert_eq!(t.patterns.len(), 29, "{:?}", l);
         }
     }

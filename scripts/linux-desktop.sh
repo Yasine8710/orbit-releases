@@ -37,7 +37,7 @@ start)
     env="$env PULSE_SERVER=unix:/mnt/wslg/PulseServer"
     su $U -c "$env dbus-update-activation-environment --systemd DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP PULSE_SERVER"
     su $U -c "$env gsettings set org.gnome.desktop.screensaver lock-enabled false; $env gsettings set org.gnome.desktop.session idle-delay 0"
-    su $U -c "$env nohup gnome-keyring-daemon --start --foreground --components=secrets >/tmp/keyring.log 2>&1 &"
+    su $U -c "$env sh -c 'printf orbit | gnome-keyring-daemon --unlock --foreground --components=secrets' >/tmp/keyring.log 2>&1 &"
     su $U -c "$env nohup /usr/libexec/gsd-xsettings >/tmp/xsettings.log 2>&1 &"
     su $U -c "$env nohup gnome-shell --x11 --replace >/tmp/shell.log 2>&1 &"
     for _ in $(seq 100); do su $U -c "DISPLAY=:1 wmctrl -m" 2>/dev/null | grep -q GNOME && break; sleep 0.2; done

@@ -61,13 +61,19 @@ pub fn set_view_theme(view: &WebView, window: &Window, theme: wry::Theme) {
     }
     #[cfg(target_os = "linux")]
     {
-        // WebKitGTK follows GTK's dark preference, which tao sets per window.
+        // WebKitGTK follows GTK's dark preference, which tao sets per window. GTK 3 does not read the desktop's own light or
+        // dark choice, so "System" is resolved here; the theme check calls this again when the desktop switches.
         let _ = view;
-        window.set_theme(match theme {
-            wry::Theme::Dark => Some(tao::window::Theme::Dark),
-            wry::Theme::Light => Some(tao::window::Theme::Light),
-            _ => None,
-        });
+        let dark = match theme {
+            wry::Theme::Dark => true,
+            wry::Theme::Light => false,
+            _ => crate::sys::theme::apps_use_dark(),
+        };
+        window.set_theme(Some(if dark {
+            tao::window::Theme::Dark
+        } else {
+            tao::window::Theme::Light
+        }));
     }
 }
 

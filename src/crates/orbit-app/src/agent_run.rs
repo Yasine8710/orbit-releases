@@ -94,6 +94,8 @@ impl App {
                 task: task.clone(),
                 client: reqwest::Client::new(),
             };
+            #[cfg(target_os = "linux")]
+            let _awake = crate::sys::uia::Awake::new(); // until the run ends: apps describe their fields
             let res = run_agent(&mut deps, &ctrl, SETTLE).await;
             let _ = shared
                 .proxy

@@ -5,11 +5,15 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 const ROLE_PASSWORD_TEXT: u32 = 40;
+const ROLE_DOCUMENT_WEB: u32 = 95;
 const STATE_ACTIVE: u32 = 1;
 const STATE_FOCUSED: u32 = 12;
 const STATE_SHOWING: u32 = 25;
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 const COMPONENT: &str = "org.a11y.atspi.Component";
+const COLLECTION: &str = "org.a11y.atspi.Collection";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+const A11Y_STATUS: &str = "org.a11y.Status";
 const NULL_PATH: &str = "/org/a11y/atspi/null";
 /// Screen coordinates, the only kind the agent has.
 const SCREEN: u32 = 0;
@@ -100,35 +104,42 @@ fn has(set: u64, state: u32) -> bool {
     set & (1 << state) != 0
 }
 
-fn is_password(o: &Obj) -> Option<bool> {
-    Some(
-        call(o, ACCESSIBLE, "GetRole", None, "(u)")?
-            .child_value(0)
-            .get::<u32>()?
-            == ROLE_PASSWORD_TEXT,
-    )
+fn role(o: &Obj) -> Option<u32> {
+    call(o, ACCESSIBLE, "GetRole", None, "(u)")?
+        .child_value(0)
+        .get()
 }
 
-/// Every app window on screen, the active one first.
-fn windows() -> Vec<Obj> {
+/// Every app window on screen, the active one first, with whether it is active.
+fn windows() -> Vec<(Obj, bool)> {
     let root = (
         "org.a11y.atspi.Registry".to_owned(),
         "/org/a11y/atspi/accessible/root".to_owned(),
     );
-    let mut wins: Vec<(Obj, u64)> = children(&root)
+    let mut wins: Vec<(Obj, bool)> = children(&root)
         .iter()
+        // GNOME draws the title bars of X11 apps in a process of its own, with an "active" window for each.
+        .filter(|a| name(a).as_deref() != Some("mutter-x11-frames"))
         .flat_map(children)
         .map(|w| {
             let s = states(&w);
             (w, s)
         })
         .filter(|(_, s)| has(*s, STATE_SHOWING))
+        .map(|(w, s)| (w, has(s, STATE_ACTIVE)))
         .collect();
-    wins.sort_by_key(|(_, s)| !has(*s, STATE_ACTIVE));
-    wins.into_iter().map(|(w, _)| w).collect()
+    wins.sort_by_key(|(_, active)| !active);
+    wins
 }
 
-fn deepest_at(win: &Obj, x: i32, y: i32) -> Option<Obj> {
+fn name(o: &Obj) -> Option<String> {
+    let args = (ACCESSIBLE, "Name").to_variant();
+    let v = call(o, PROPERTIES, "Get", Some(args), "(v)")?;
+    v.child_value(0).as_variant()?.get()
+}
+
+/// The objects under a point, from the window down to the deepest one.
+fn path_at(win: &Obj, x: i32, y: i32) -> Option<Vec<Obj>> {
     let inside = call(
         win,
         COMPONENT,
@@ -141,10 +152,10 @@ fn deepest_at(win: &Obj, x: i32, y: i32) -> Option<Obj> {
     if !inside {
         return None;
     }
-    let mut cur = win.clone();
+    let mut path = vec![win.clone()];
     for _ in 0..64 {
         match call(
-            &cur,
+            path.last()?,
             COMPONENT,
             "GetAccessibleAtPoint",
             Some((x, y, SCREEN).to_variant()),
@@ -152,41 +163,144 @@ fn deepest_at(win: &Obj, x: i32, y: i32) -> Option<Obj> {
         )
         .and_then(|v| obj_of(&v.child_value(0)))
         {
-            Some(next) if next != cur => cur = next,
+            Some(next) if !path.contains(&next) => path.push(next),
             _ => break,
         }
     }
-    Some(cur)
+    Some(path)
 }
 
-/// The focused object inside a window, through the Collection interface (one call, no tree walk).
-fn focused_in(win: &Obj) -> Option<Obj> {
+/// The focused object inside a window. Most toolkits answer in one call. GTK 4 cannot and Firefox leaves out its web
+/// pages, so there the tree is walked, and the objects around the focused one come along (a GTK 4 password box holds the text
+/// field that has the focus).
+fn focused_in(win: &Obj) -> Option<Vec<Obj>> {
     let set = 1u64 << STATE_FOCUSED;
+    let all = 1i32.to_variant(); // match everything listed; 0 is "invalid" and matches nothing
     let rule = Variant::tuple_from_iter([
         vec![set as i32, (set >> 32) as i32].to_variant(),
-        1i32.to_variant(), // match all listed states
+        all.clone(),
         std::collections::HashMap::<String, String>::new().to_variant(),
-        0i32.to_variant(),
+        all.clone(),
         Vec::<i32>::new().to_variant(),
-        0i32.to_variant(),
+        all.clone(),
         Vec::<String>::new().to_variant(),
-        0i32.to_variant(),
+        all,
         false.to_variant(),
     ]);
     let args = Variant::tuple_from_iter([
         rule,
-        0u32.to_variant(),
+        1u32.to_variant(), // in tree order; 0 is "invalid" here too
         1i32.to_variant(),
         true.to_variant(),
     ]);
-    let v = call(
-        win,
-        "org.a11y.atspi.Collection",
-        "GetMatches",
-        Some(args),
-        "(a(so))",
-    )?;
-    v.child_value(0).iter().find_map(|c| obj_of(&c))
+    call(win, COLLECTION, "GetMatches", Some(args), "(a(so))")
+        .and_then(|v| v.child_value(0).iter().find_map(|c| obj_of(&c)))
+        .map(|o| vec![o])
+        .or_else(|| walk(vec![win.clone()], &mut 2000))
+}
+
+/// Depth first through what is on screen, at most `left` objects.
+fn walk(path: Vec<Obj>, left: &mut usize) -> Option<Vec<Obj>> {
+    for c in children(path.last()?) {
+        if *left == 0 || path.len() > 60 {
+            return None;
+        }
+        *left -= 1;
+        let s = states(&c);
+        let mut next = path.clone();
+        next.push(c);
+        if has(s, STATE_FOCUSED) {
+            // A web page counts as focused together with the field in it.
+            return walk(next.clone(), left).or(Some(next));
+        }
+        if has(s, STATE_SHOWING) {
+            if let Some(found) = walk(next, left) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+/// Whether the path ends in a password box. None when that could not be read.
+fn any_password(path: Vec<Obj>) -> Option<bool> {
+    for o in &path {
+        if role(o)? == ROLE_PASSWORD_TEXT {
+            return Some(true);
+        }
+    }
+    let end = path.last()?;
+    // Firefox reports only the page when its field had the focus before accessibility came on: any password box in it counts.
+    if role(end)? == ROLE_DOCUMENT_WEB {
+        return holds_password(end, &mut 2000);
+    }
+    Some(false)
+}
+
+/// A password box on screen inside `o`. None when there is too much to look through.
+fn holds_password(o: &Obj, left: &mut usize) -> Option<bool> {
+    for c in children(o) {
+        *left = left.checked_sub(1)?;
+        if role(&c)? == ROLE_PASSWORD_TEXT
+            || (has(states(&c), STATE_SHOWING) && holds_password(&c, left)?)
+        {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
+/// Browsers and LibreOffice describe their windows only while the desktop says an assistive program is running. The agent
+/// holds this while it works, or it could not tell a text field from a password box there.
+pub struct Awake(bool);
+
+impl Awake {
+    pub fn new() -> Awake {
+        let was_on = status("Get", (A11Y_STATUS, "IsEnabled").to_variant())
+            .and_then(|v| v.child_value(0).as_variant()?.get::<bool>())
+            .unwrap_or(true);
+        if !was_on {
+            set_enabled(true);
+        }
+        Awake(!was_on)
+    }
+}
+
+fn set_enabled(on: bool) {
+    status(
+        "Set",
+        (A11Y_STATUS, "IsEnabled", on.to_variant()).to_variant(),
+    );
+}
+
+fn status(method: &str, args: Variant) -> Option<Variant> {
+    crate::theme::session_bus()?
+        .call_sync(
+            Some("org.a11y.Bus"),
+            "/org/a11y/bus",
+            PROPERTIES,
+            method,
+            Some(&args),
+            None,
+            gio::DBusCallFlags::NONE,
+            500,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+}
+
+impl Default for Awake {
+    fn default() -> Awake {
+        Awake::new()
+    }
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        if self.0 {
+            set_enabled(false); // the desktop keeps this setting, so it goes back to what the user had
+        }
+    }
 }
 
 impl Uia {
@@ -203,8 +317,8 @@ impl Uia {
     pub fn password_at(&self, x: i32, y: i32) -> bool {
         windows()
             .iter()
-            .find_map(|w| deepest_at(w, x, y))
-            .and_then(|o| is_password(&o))
+            .find_map(|(w, _)| path_at(w, x, y))
+            .and_then(any_password)
             .unwrap_or(true)
     }
 
@@ -212,9 +326,9 @@ impl Uia {
     pub fn password_focused(&self) -> bool {
         windows()
             .iter()
-            .take(1)
-            .find_map(focused_in)
-            .and_then(|o| is_password(&o))
+            .filter(|(_, active)| *active)
+            .find_map(|(w, _)| focused_in(w))
+            .and_then(any_password)
             .unwrap_or(true)
     }
 }

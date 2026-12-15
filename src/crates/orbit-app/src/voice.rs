@@ -69,6 +69,10 @@ pub struct VoiceState {
 pub struct RecorderWin {
     _window: Window,
     view: WebView,
+    /// WebKit registers a custom protocol once per context, and this page is rebuilt often: each gets its own, kept until
+    /// its page is gone.
+    #[cfg(target_os = "linux")]
+    _ctx: WebContext,
     loaded: bool,
     pending: Vec<String>,
 }
@@ -87,6 +91,10 @@ impl RecorderWin {
             .build(target)
             .expect("recorder window");
         let ipc = proxy.clone();
+        #[cfg(target_os = "linux")]
+        let (_, mut own) = (ctx, WebContext::new(None));
+        #[cfg(target_os = "linux")]
+        let ctx = &mut own;
         let builder = WebViewBuilder::new_with_web_context(ctx);
         // The page must be a secure context, which getUserMedia needs: https://orbit.localhost on WebView2 (see RECORDER_ORIGIN).
         #[cfg(windows)]
@@ -125,10 +133,13 @@ impl RecorderWin {
         if let Some(s) = crate::platform::webkit_settings(&view) {
             use webkit2gtk::SettingsExt;
             s.set_enable_media_stream(true);
+            crate::sys::webkit::allow_hidden_microphone(&s);
         }
         RecorderWin {
             _window: window,
             view,
+            #[cfg(target_os = "linux")]
+            _ctx: own,
             loaded: false,
             pending: vec![],
         }
@@ -217,6 +228,12 @@ impl App {
         self.voice.hold_off_until = Some(Instant::now() + HOLD_OFF_MAX);
         if !self.voice.on {
             self.voice.rec = None; // dictation can run with Voice commands off: leave no microphone page behind
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(r) = self.voice.rec.as_mut() {
+            // WebKit opens the microphone once per load of a hidden page; the next recording needs a fresh one.
+            r.loaded = false;
+            let _ = r.view.reload();
         }
         self.update_ticking();
     }
