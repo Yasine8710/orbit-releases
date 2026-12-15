@@ -36,6 +36,11 @@ pub fn cursor() -> (f64, f64) {
     })
 }
 
+/// The monitors as (bounds, primary), physical pixels.
+pub(crate) fn monitor_bounds() -> Vec<(Area, bool)> {
+    monitors()
+}
+
 /// The monitors as (bounds, primary). RandR 1.5 monitors; the whole root window when RandR is missing.
 fn monitors() -> Vec<(Area, bool)> {
     let Some(x) = x() else {
