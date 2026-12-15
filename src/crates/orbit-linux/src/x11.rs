@@ -2,6 +2,7 @@
 //! a Wayland session without XWayland, or no display at all; the callers then fall back.
 use std::sync::OnceLock;
 use x11rb::connection::Connection;
+use x11rb::protocol::xproto::AtomEnum;
 use x11rb::protocol::xproto::{Atom, ConnectionExt as _, Window};
 use x11rb::rust_connection::RustConnection;
 
@@ -34,9 +35,16 @@ impl X {
 
     /// A window's WM_CLASS ("instance class"), "" when unknown.
     pub fn class(&self, w: Window) -> String {
-        use x11rb::protocol::xproto::AtomEnum;
+        self.text(w, AtomEnum::WM_CLASS)
+    }
+
+    pub fn name(&self, w: Window) -> String {
+        self.text(w, AtomEnum::WM_NAME)
+    }
+
+    fn text(&self, w: Window, property: AtomEnum) -> String {
         self.conn
-            .get_property(false, w, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 256)
+            .get_property(false, w, property, AtomEnum::ANY, 0, 256)
             .ok()
             .and_then(|c| c.reply().ok())
             .map(|r| String::from_utf8_lossy(&r.value).replace('\0', " "))
@@ -48,14 +56,7 @@ impl X {
         let atom = self.atom(name)?;
         let r = self
             .conn
-            .get_property(
-                false,
-                self.root,
-                atom,
-                x11rb::protocol::xproto::AtomEnum::ANY,
-                0,
-                64,
-            )
+            .get_property(false, self.root, atom, AtomEnum::ANY, 0, 64)
             .ok()?
             .reply()
             .ok()?;

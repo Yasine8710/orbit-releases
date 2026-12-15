@@ -78,10 +78,16 @@ fn primary_of_front_app() -> Option<String> {
     let s = sel()?;
     let owner = s.owner(AtomEnum::PRIMARY.into())?;
     let front = keys::grab_foreground() as u32;
-    if !same_client(owner, front, s.resource_mask()) {
+    if !same_client(owner, front, s.resource_mask()) || is_chromium(&x()?.name(owner)) {
         return None;
     }
     clipboard::read_text_of(s, AtomEnum::PRIMARY.into()).filter(|t| !t.trim().is_empty())
+}
+
+/// Chrome, Edge and every Electron app own selections through a window with this name. They put a selected password in PRIMARY
+/// (other toolkits do not) but refuse to copy it, so they are always read with Ctrl+C.
+fn is_chromium(owner_name: &str) -> bool {
+    owner_name.eq_ignore_ascii_case("chromium clipboard")
 }
 
 pub(crate) fn front_is_terminal() -> bool {
@@ -116,7 +122,7 @@ fn same_client(a: u32, b: u32, mask: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_terminal, same_client};
+    use super::{is_chromium, is_terminal, same_client};
 
     #[test]
     fn terminals_are_known_by_class() {
@@ -131,6 +137,12 @@ mod tests {
         for c in ["gedit Gedit", "Navigator firefox", "libreoffice-writer", ""] {
             assert!(!is_terminal(c), "{c}");
         }
+    }
+
+    #[test]
+    fn chromium_selections_are_not_read_from_primary() {
+        assert!(is_chromium("Chromium clipboard") && is_chromium("Chromium Clipboard"));
+        assert!(!is_chromium("gedit") && !is_chromium(""));
     }
 
     #[test]
