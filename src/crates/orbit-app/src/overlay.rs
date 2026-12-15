@@ -102,7 +102,8 @@ impl Overlay {
             .with_decorations(false)
             .with_transparent(true)
             .with_always_on_top(true)
-            .with_resizable(false)
+            // GTK ignores resize() on a non-resizable window, so the card could grow but never shrink back to its text.
+            .with_resizable(cfg!(target_os = "linux"))
             .with_skip_taskbar(true)
             .with_focused(false)
             .with_visible(false);
