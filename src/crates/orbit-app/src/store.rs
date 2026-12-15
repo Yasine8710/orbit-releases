@@ -19,7 +19,7 @@ fn read_json(p: &std::path::Path) -> Option<Value> {
 
 impl Store {
     pub fn new() -> Store {
-        let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
+        let roaming = crate::sys::paths::roaming();
         let dir = std::env::var_os("ORBIT_RS_DATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| roaming.join("orbit-rs"));

@@ -1511,11 +1511,7 @@ fn main() {
         mgr: GlobalHotKeyManager::new().expect("hotkeys"),
         hk: HashMap::new(),
         keys: HashMap::new(),
-        web: WebContext::new(Some(
-            std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-                .join("orbit-rs")
-                .join("webview"),
-        )),
+        web: WebContext::new(Some(sys::paths::local().join("orbit-rs").join("webview"))),
         ring: None,
         card: None,
         settings: None,

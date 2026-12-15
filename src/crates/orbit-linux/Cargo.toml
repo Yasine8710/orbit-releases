@@ -12,3 +12,6 @@ orbit-core = { path = "../orbit-core" }
 libc = "0.2"
 # Already in the tree through GTK: D-Bus for the desktop portal (theme now; shortcuts and screenshots later).
 gio = "0.18"
+gtk = "0.18"
+# Secret Service (GNOME Keyring, KWallet) over the D-Bus library already in the tree; the session is encrypted.
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }

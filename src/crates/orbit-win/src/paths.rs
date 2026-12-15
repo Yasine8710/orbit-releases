@@ -13,3 +13,13 @@ pub fn pictures() -> Option<PathBuf> {
         s.map(PathBuf::from)
     }
 }
+
+/// Base folder for settings and keys: `%APPDATA%`.
+pub fn roaming() -> PathBuf {
+    PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
+}
+
+/// Base folder for the web view's own data: `%LOCALAPPDATA%`.
+pub fn local() -> PathBuf {
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+}
