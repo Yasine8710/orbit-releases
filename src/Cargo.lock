@@ -2282,6 +2282,7 @@ dependencies = [
  "keyring",
  "libc",
  "orbit-core",
+ "x11rb",
 ]
 
 [[package]]

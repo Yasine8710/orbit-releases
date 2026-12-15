@@ -7,6 +7,7 @@ pub mod capture;
 pub mod clipboard;
 pub mod dialog;
 pub mod fonts;
+pub mod hotkeys;
 pub mod input;
 pub mod instance;
 pub mod keys;

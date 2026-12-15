@@ -66,7 +66,7 @@ fn keysyms(vk: u16) -> &'static [u32] {
 
 /// keysym -> keycodes of the layout at start. shortcut: a layout switch while Orbit runs keeps the old map; letters,
 /// digits and modifiers sit on the same keys in common layouts, so restart Orbit only for exotic switches.
-fn keycodes() -> &'static HashMap<u32, Vec<Keycode>> {
+pub(crate) fn keycodes() -> &'static HashMap<u32, Vec<Keycode>> {
     static MAP: OnceLock<HashMap<u32, Vec<Keycode>>> = OnceLock::new();
     MAP.get_or_init(|| {
         let mut map: HashMap<u32, Vec<Keycode>> = HashMap::new();

@@ -15,6 +15,7 @@ mod updater;
 mod voice;
 
 use global_hotkey::hotkey::HotKey;
+#[cfg(windows)]
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{classify_selection, order_action_ids};
@@ -200,6 +201,7 @@ impl Default for CardState {
 struct App {
     shared: Arc<Shared>,
     rt: tokio::runtime::Handle,
+    #[cfg(windows)]
     mgr: GlobalHotKeyManager,
     hk: HashMap<u32, Target>,
     keys: HashMap<u32, HotKey>,
@@ -252,7 +254,13 @@ impl App {
 
     fn reg(&mut self, accel: &str, target: Target) -> Option<u32> {
         let hot = keymap::parse(accel)?;
+        #[cfg(windows)]
         self.mgr.register(hot).ok()?;
+        #[cfg(target_os = "linux")]
+        {
+            let (mods, keysym) = keymap::x11(&hot)?;
+            sys::hotkeys::register(hot.id(), mods, keysym).ok()?;
+        }
         self.keys.insert(hot.id(), hot);
         self.hk.insert(hot.id(), target);
         Some(hot.id())
@@ -260,7 +268,10 @@ impl App {
 
     fn unregister(&mut self, id: u32) {
         if let Some(h) = self.keys.remove(&id) {
+            #[cfg(windows)]
             let _ = self.mgr.unregister(h);
+            #[cfg(target_os = "linux")]
+            sys::hotkeys::unregister(h.id());
         }
         self.hk.remove(&id);
     }
@@ -1489,11 +1500,16 @@ fn main() {
 
     // Hotkeys and ticks reach the loop as events.
     let p = proxy.clone();
+    #[cfg(windows)]
     GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
         if e.state == HotKeyState::Pressed {
             let _ = p.send_event(Ev::Hotkey(e.id));
         }
     }));
+    #[cfg(target_os = "linux")]
+    sys::hotkeys::start(move |id| {
+        let _ = p.send_event(Ev::Hotkey(id));
+    });
     let ticking = Arc::new(AtomicBool::new(false));
     {
         let (p, t) = (proxy.clone(), ticking.clone());
@@ -1508,6 +1524,7 @@ fn main() {
     let mut app = App {
         shared: shared.clone(),
         rt: rt.handle().clone(),
+        #[cfg(windows)]
         mgr: GlobalHotKeyManager::new().expect("hotkeys"),
         hk: HashMap::new(),
         keys: HashMap::new(),
