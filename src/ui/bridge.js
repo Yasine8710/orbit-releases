@@ -21,6 +21,10 @@
   };
   window.orbit = {
     onState: on("menu-state"),
+    onBadge: on("badge-show"),
+    badgeOpen: () => send("badge-open"),
+    badgeTranslate: () => send("badge-translate"),
+    badgeHover: (inside) => send("badge-hover", inside),
     onPopup: on("popup-state"),
     onPopupPartial: on("popup-partial"),
     onPopupEdit: on("popup-edit"),
@@ -78,6 +82,24 @@
     submitManual: (t) => send("manual-submit", t),
     cancelManual: () => send("manual-cancel"),
   };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const badgeBtn = document.getElementById("orbit-badge-btn");
+    if (!badgeBtn) return;
+    badgeBtn.addEventListener("click", () => window.orbit.badgeOpen());
+    badgeBtn.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      window.orbit.badgeTranslate();
+    });
+    badgeBtn.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
+    badgeBtn.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.orbit.onBadge(() => {
+      badgeBtn.classList.remove("in");
+      badgeBtn.getBoundingClientRect();
+      badgeBtn.classList.add("in");
+    });
+  });
 
   // Interface translation, as Orbit's preload did it: exact English text first, then "{x}" patterns.
   // English (and anything unknown) is left exactly as written.

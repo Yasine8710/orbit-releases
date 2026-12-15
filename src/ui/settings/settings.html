@@ -260,6 +260,14 @@
           <div class="ctl"><select id="menustyle" style="width:160px"><option value="ring">Ring</option><option value="list">Stack</option></select></div>
         </div>
         <div class="row">
+          <label class="name" for="selbtn">Floating selection button<small>Show a small Orbit button near text you select. Click opens the menu; right-click translates</small></label>
+          <div class="ctl"><input id="selbtn" class="switch" type="checkbox" role="switch" aria-checked="false" /></div>
+        </div>
+        <div class="row">
+          <label class="name" for="mousetrig">Mouse shortcut<small>Open the action menu from anywhere with the mouse</small></label>
+          <div class="ctl"><select id="mousetrig" style="width:190px"><option value="off">Off</option><option value="alt-right">Alt + Right-click</option><option value="ctrl-right">Ctrl + Right-click</option><option value="middle">Middle-click</option></select></div>
+        </div>
+        <div class="row">
           <label class="name" for="rewritetone">Rewrite tone<small>Ignored if you edited the Rewrite prompt</small></label>
           <div class="ctl"><select id="rewritetone" style="width:160px"><option value="default">Default</option><option value="formal">Formal</option><option value="casual">Casual</option><option value="short">Short</option></select></div>
         </div>
@@ -523,7 +531,7 @@
     for (const l of all) { const o = document.createElement("option"); o.value = l.name; o.textContent = langLabel(l); sel.appendChild(o); }
     sel.value = hit ? hit.name : current;
   }
-  for (const id of ["language", "uilang", "theme", "tts", "voice"]) enhanceSelect($(id));
+  for (const id of ["language", "uilang", "theme", "tts", "voice", "mousetrig"]) enhanceSelect($(id));
   function fillUiLanguages(list, current) {
     const sel = $("uilang");
     sel.textContent = "";
@@ -740,6 +748,9 @@
     $("theme").value = d.settings.theme;
     $("popupfollow").checked = d.settings.popupFollowPointer;
     $("menustyle").value = d.settings.menuStyle;
+    $("selbtn").checked = d.settings.selectionButton;
+    $("selbtn").setAttribute("aria-checked", String(d.settings.selectionButton));
+    $("mousetrig").value = d.settings.mouseTrigger;
     $("rewritetone").value = d.settings.rewriteTone;
     $("hlpointer").checked = d.settings.highlightPointer;
     $("savedshots").checked = d.settings.saveScreenshots;
@@ -941,6 +952,8 @@
       theme: $("theme").value,
       popupFollowPointer: $("popupfollow").checked,
       menuStyle: $("menustyle").value,
+      selectionButton: $("selbtn").checked,
+      mouseTrigger: $("mousetrig").value,
       rewriteTone: $("rewritetone").value,
       highlightPointer: $("hlpointer").checked,
       saveScreenshots: $("savedshots").checked,
@@ -993,6 +1006,11 @@
   $("theme").onchange = save;
   $("popupfollow").onchange = save;
   $("menustyle").onchange = save;
+  $("selbtn").onchange = () => {
+    $("selbtn").setAttribute("aria-checked", String($("selbtn").checked));
+    save();
+  };
+  $("mousetrig").onchange = save;
   $("rewritetone").onchange = save;
   const UPD = (s) => ({
     checking: "Checking...",

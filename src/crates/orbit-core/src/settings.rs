@@ -95,6 +95,15 @@ pub enum MenuStyle {
     List,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MouseTrigger {
+    Off,
+    AltRight,
+    CtrlRight,
+    Middle,
+}
+
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -130,6 +139,8 @@ pub struct Settings {
     pub voice_read_answer: bool,
     pub agent_shortcut: String,
     pub agent_control: bool,
+    pub selection_button: bool,
+    pub mouse_trigger: MouseTrigger,
 }
 
 impl Default for Settings {
@@ -164,6 +175,8 @@ impl Default for Settings {
             voice_read_answer: false,
             agent_shortcut: "Control+Alt+A".into(),
             agent_control: false,
+            selection_button: false,
+            mouse_trigger: MouseTrigger::Off,
         }
     }
 }
@@ -617,6 +630,11 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         .get("ttsProvider")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or(d.tts_provider);
+    let mouse_trigger = match o.get("mouseTrigger") {
+        None => d.mouse_trigger,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Mouse shortcut is not valid.".to_string())?,
+    };
 
     Ok(Settings {
         language,
@@ -648,6 +666,8 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         voice_read_answer: flag("voiceReadAnswer", false),
         agent_shortcut: agent_sc,
         agent_control: flag("agentControl", false),
+        selection_button: flag("selectionButton", d.selection_button),
+        mouse_trigger,
     })
 }
 
@@ -971,5 +991,37 @@ mod tests {
         let mut v = serde_json::to_value(Settings::default()).unwrap();
         v["model"] = json!("meta-llama/Llama-3.1-8B-Instruct");
         assert!(validate_settings(&v).is_ok());
+    }
+
+    #[test]
+    fn mouse_trigger_and_selection_button_validate_opt_in() {
+        let def = Settings::default();
+        assert!(!def.selection_button);
+        assert_eq!(def.mouse_trigger, MouseTrigger::Off);
+
+        for (raw, expected) in [
+            ("off", MouseTrigger::Off),
+            ("alt-right", MouseTrigger::AltRight),
+            ("ctrl-right", MouseTrigger::CtrlRight),
+            ("middle", MouseTrigger::Middle),
+        ] {
+            let mut v = valid();
+            v["mouseTrigger"] = json!(raw);
+            v["selectionButton"] = json!(true);
+            let s = validate_settings(&v).unwrap();
+            assert_eq!(s.mouse_trigger, expected);
+            assert!(s.selection_button);
+        }
+
+        let mut bad = valid();
+        bad["mouseTrigger"] = json!("bogus");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Mouse shortcut is not valid."
+        );
+
+        let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert!(!migrated.selection_button);
+        assert_eq!(migrated.mouse_trigger, MouseTrigger::Off);
     }
 }

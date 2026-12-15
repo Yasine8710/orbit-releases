@@ -9,6 +9,14 @@ const UIA_TIMEOUT: Duration = Duration::from_millis(400);
 /// Let the target app read the clipboard before it is restored.
 const PASTE_SETTLE: Duration = Duration::from_millis(150);
 
+/// Outcome of checking the pointer location for selected text via UIA only (never sends keys).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectionProbe {
+    Password,
+    Text(String),
+    Empty,
+}
+
 #[derive(Default)]
 pub struct Capture {
     pub uia: Uia,
@@ -22,6 +30,20 @@ impl Capture {
     /// Starts the automation engine now so the first capture does not pay for it.
     pub fn warm_up(&self) {
         let _ = self.uia.read(Duration::from_secs(2));
+    }
+
+    /// Probes selection near `(x, y)` using UIA only (no clipboard or simulated key presses).
+    /// Treats unknown password state as protected via `Uia::password_at`.
+    pub fn probe_selection_at(&self, x: i32, y: i32) -> SelectionProbe {
+        if self.uia.password_at(x, y) {
+            return SelectionProbe::Password;
+        }
+        let read = self.uia.read_at(x, y, Duration::from_millis(260));
+        if read.trim().is_empty() {
+            SelectionProbe::Empty
+        } else {
+            SelectionProbe::Text(read)
+        }
     }
 
     /// Returns the selected text, or "" if nothing could be captured.
