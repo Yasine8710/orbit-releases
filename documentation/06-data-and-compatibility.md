@@ -36,6 +36,7 @@ Either way, the Rust build writes its own format: per-user DPAPI with fixed entr
 
 - Per-user install under `%LOCALAPPDATA%\Programs`, no admin, uninstall keeps user data.
 - Release flow unchanged in spirit: build, create a release tagged `rs-v<version>` in the public `Yasine8710/orbit` (formerly `orbit-releases`) with `Orbit-RS-Setup-<version>.exe`; GitHub publishes its SHA-256. That repo also holds this source.
+- Portable copy: `Orbit-Portable-<version>.zip` holds `orbit.exe` and `portable.txt`. That marker file next to the exe moves settings, keys, history, `crash.log` and the WebView2 profile to `data` beside it. `%APPDATA%\orbit` and `%APPDATA%\orbit-rs` are not read, the Run key is not touched, and updates only link to the release page. Keys stay DPAPI-encrypted, so they do not move to another account or PC. `scripts/portable_zip.py` builds the zip; attach it to the same release as the installer.
 - Version scheme stays `x.y.z`. The Rust build starts its own line (`0.1.0`) and the update check watches the releases repo for a higher version of the correct product. To stop Orbit 0.0.x users from being offered the Rust installer by accident, release assets for the Rust build carry a distinct file prefix and the Electron updater's `latest.yml` is never touched by the Rust release flow.
 - The installer is unsigned like Orbit's, so SmartScreen may warn. Code signing is a separate owner decision.
 

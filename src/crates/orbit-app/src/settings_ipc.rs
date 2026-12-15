@@ -135,6 +135,7 @@ impl App {
             "defaults": Settings::default(),
             "builtins": builtins,
             "version": VERSION,
+            "portable": orbit_win::paths::portable_data().is_some(),
             "languages": serde_json::from_str::<Value>(LANGUAGES).unwrap_or(json!([])),
             "uiLanguages": orbit_core::i18n::UI_LANGS.iter().map(|(code, native)| json!({"code": code, "native": native})).collect::<Vec<_>>(),
             "historyCount": self.shared.store.history_list().len(),
