@@ -9,6 +9,12 @@ pub const RECORDER_ORIGIN: &str = "https://orbit.localhost/";
 #[cfg(target_os = "linux")]
 pub const RECORDER_ORIGIN: &str = "orbit://localhost/";
 
+/// Script added after the bridge in every page: Linux pages get system voices through Speech Dispatcher.
+#[cfg(windows)]
+pub const BRIDGE_EXTRA: &str = "";
+#[cfg(target_os = "linux")]
+pub const BRIDGE_EXTRA: &str = include_str!("../../../ui/bridge-linux-speech.js");
+
 pub trait BuildIn {
     /// Builds the web view into the window: WebView2 with Orbit's browser switches, or WebKitGTK in tao's GTK box.
     fn build_in(self, window: &Window) -> wry::Result<WebView>;

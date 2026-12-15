@@ -11,6 +11,8 @@ mod settings_ipc;
 mod settings_win;
 mod speech;
 mod store;
+#[cfg(target_os = "linux")]
+mod tts;
 mod updater;
 mod voice;
 
@@ -64,6 +66,9 @@ pub enum Ev {
     SpeakText(String, bool),
     SpeakAnswer(String),
     SpeakTest(String, f64),
+    /// Linux system voices: a script for a page, answering its speechSynthesis call.
+    #[cfg(target_os = "linux")]
+    Tts(Win, String),
     CaptureDone,
     Transcript(u64, Result<String, orbit_providers::ProviderError>),
     VoiceEnable(bool),
@@ -1672,7 +1677,15 @@ fn main() {
             }
             _ => return,
         };
+        #[cfg(target_os = "linux")]
+        if let Ev::Ipc(win, body) = &ev {
+            if app.tts_ipc(*win, body) {
+                return;
+            }
+        }
         match ev {
+            #[cfg(target_os = "linux")]
+            Ev::Tts(win, js) => app.tts_eval(win, &js),
             Ev::Tick => app.tick(target),
             Ev::Quit => *flow = ControlFlow::Exit,
             Ev::OpenSettings => app.open_settings(target),

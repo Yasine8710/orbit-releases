@@ -60,9 +60,11 @@ pub fn set_ui_lang(lang: orbit_core::i18n::UiLang) {
 pub fn bridge_script() -> String {
     format!(
         "{}
+{}
 {}",
         UI_PRELUDE.read().unwrap(),
-        BRIDGE
+        BRIDGE,
+        crate::platform::BRIDGE_EXTRA
     )
 }
 

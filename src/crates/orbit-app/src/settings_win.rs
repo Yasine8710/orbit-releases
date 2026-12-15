@@ -96,6 +96,11 @@ impl SettingsWin {
         SettingsWin { window, view }
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn eval(&self, js: &str) {
+        let _ = self.view.evaluate_script(js);
+    }
+
     pub fn id(&self) -> WindowId {
         self.window.id()
     }
