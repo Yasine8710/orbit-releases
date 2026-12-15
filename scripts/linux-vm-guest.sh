@@ -10,7 +10,7 @@ grep -q '^WaylandEnable=false' "$conf" || sed -i 's/^\[daemon\]/[daemon]\nWaylan
 grep -q '^AutomaticLogin=orbit' "$conf" || sed -i 's/^\[daemon\]/[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=orbit/' "$conf"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -yq libwebkit2gtk-4.1-0 libayatana-appindicator3-1 tesseract-ocr speech-dispatcher gnome-keyring xdotool wmctrl x11-utils
+apt-get install -yq libwebkit2gtk-4.1-0 libayatana-appindicator3-1 tesseract-ocr speech-dispatcher gnome-keyring xdotool wmctrl x11-utils python3-tk python3-psutil python3-pil
 usermod -aG vboxsf orbit
 # Never lock the screen or blank it during checks.
 sudo -u orbit dbus-run-session gsettings set org.gnome.desktop.screensaver lock-enabled false || true
