@@ -109,6 +109,7 @@ impl App {
             return "The chat shortcut is unavailable (another app may use it).".into();
         }
         self.apply_theme(next);
+        self.sync_mouse_hook(next);
         let _ = self.proxy.send_event(Ev::VoiceEnable(next.voice_commands));
         // Only an installed build may register itself to start with Windows; a dev build would point at its target folder.
         if orbit_win::autostart::is_installed_build() {

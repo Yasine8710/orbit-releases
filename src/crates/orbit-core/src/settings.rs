@@ -95,6 +95,36 @@ pub enum MenuStyle {
     List,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MouseTrigger {
+    Off,
+    AltRight,
+    CtrlRight,
+    Middle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PopupTextAlign {
+    Start,
+    Right,
+    Left,
+    Justify,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PopupTextDir {
+    Auto,
+    Rtl,
+    Ltr,
+}
+
+pub const MIN_POPUP_FONT_SIZE: u8 = 12;
+pub const MAX_POPUP_FONT_SIZE: u8 = 24;
+pub const DEFAULT_POPUP_FONT_SIZE: u8 = 15;
+
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -130,6 +160,12 @@ pub struct Settings {
     pub voice_read_answer: bool,
     pub agent_shortcut: String,
     pub agent_control: bool,
+    pub selection_button: bool,
+    pub selection_button_clipboard: bool,
+    pub mouse_trigger: MouseTrigger,
+    pub popup_font_size: u8,
+    pub popup_text_align: PopupTextAlign,
+    pub popup_text_dir: PopupTextDir,
 }
 
 impl Default for Settings {
@@ -164,6 +200,12 @@ impl Default for Settings {
             voice_read_answer: false,
             agent_shortcut: "Control+Alt+A".into(),
             agent_control: false,
+            selection_button: true,
+            selection_button_clipboard: true,
+            mouse_trigger: MouseTrigger::AltRight,
+            popup_font_size: DEFAULT_POPUP_FONT_SIZE,
+            popup_text_align: PopupTextAlign::Start,
+            popup_text_dir: PopupTextDir::Auto,
         }
     }
 }
@@ -617,6 +659,37 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         .get("ttsProvider")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or(d.tts_provider);
+    let mouse_trigger = match o.get("mouseTrigger") {
+        None => d.mouse_trigger,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Mouse shortcut is not valid.".to_string())?,
+    };
+    let popup_font_size = match o.get("popupFontSize") {
+        None => d.popup_font_size,
+        Some(v) => match v
+            .as_i64()
+            .or_else(|| v.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+        {
+            Some(n) if (MIN_POPUP_FONT_SIZE as i64..=MAX_POPUP_FONT_SIZE as i64).contains(&n) => {
+                n as u8
+            }
+            _ => {
+                return Err(format!(
+                    "Font size must be between {MIN_POPUP_FONT_SIZE} and {MAX_POPUP_FONT_SIZE}."
+                ))
+            }
+        },
+    };
+    let popup_text_align = match o.get("popupTextAlign") {
+        None => d.popup_text_align,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Text alignment is not valid.".to_string())?,
+    };
+    let popup_text_dir = match o.get("popupTextDir") {
+        None => d.popup_text_dir,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Text direction is not valid.".to_string())?,
+    };
 
     Ok(Settings {
         language,
@@ -648,6 +721,12 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         voice_read_answer: flag("voiceReadAnswer", false),
         agent_shortcut: agent_sc,
         agent_control: flag("agentControl", false),
+        selection_button: flag("selectionButton", d.selection_button),
+        selection_button_clipboard: flag("selectionButtonClipboard", d.selection_button_clipboard),
+        mouse_trigger,
+        popup_font_size,
+        popup_text_align,
+        popup_text_dir,
     })
 }
 
@@ -971,5 +1050,72 @@ mod tests {
         let mut v = serde_json::to_value(Settings::default()).unwrap();
         v["model"] = json!("meta-llama/Llama-3.1-8B-Instruct");
         assert!(validate_settings(&v).is_ok());
+    }
+    #[test]
+    fn mouse_trigger_and_selection_button_validate() {
+        let def = Settings::default();
+        assert!(def.selection_button);
+        assert_eq!(def.mouse_trigger, MouseTrigger::AltRight);
+
+        for (raw, expected) in [
+            ("off", MouseTrigger::Off),
+            ("alt-right", MouseTrigger::AltRight),
+            ("ctrl-right", MouseTrigger::CtrlRight),
+            ("middle", MouseTrigger::Middle),
+        ] {
+            let mut v = valid();
+            v["mouseTrigger"] = json!(raw);
+            v["selectionButton"] = json!(false);
+            let s = validate_settings(&v).unwrap();
+            assert_eq!(s.mouse_trigger, expected);
+            assert!(!s.selection_button);
+        }
+
+        let mut bad = valid();
+        bad["mouseTrigger"] = json!("bogus");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Mouse shortcut is not valid."
+        );
+
+        let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert!(migrated.selection_button);
+        assert!(migrated.selection_button_clipboard);
+        assert_eq!(migrated.mouse_trigger, MouseTrigger::AltRight);
+        assert_eq!(migrated.popup_font_size, DEFAULT_POPUP_FONT_SIZE);
+        assert_eq!(migrated.popup_text_align, PopupTextAlign::Start);
+        assert_eq!(migrated.popup_text_dir, PopupTextDir::Auto);
+    }
+
+    #[test]
+    fn popup_text_style_validates_and_rejects_bad_bounds() {
+        let mut v = valid();
+        v["selectionButtonClipboard"] = json!(false);
+        v["popupFontSize"] = json!(18);
+        v["popupTextAlign"] = json!("justify");
+        v["popupTextDir"] = json!("rtl");
+        let s = validate_settings(&v).unwrap();
+        assert!(!s.selection_button_clipboard);
+        assert_eq!(s.popup_font_size, 18);
+        assert_eq!(s.popup_text_align, PopupTextAlign::Justify);
+        assert_eq!(s.popup_text_dir, PopupTextDir::Rtl);
+
+        for bad_size in [11, 25] {
+            let mut bad = valid();
+            bad["popupFontSize"] = json!(bad_size);
+            assert!(validate_settings(&bad).is_err());
+        }
+        let mut bad_align = valid();
+        bad_align["popupTextAlign"] = json!("middle");
+        assert_eq!(
+            validate_settings(&bad_align).unwrap_err(),
+            "Text alignment is not valid."
+        );
+        let mut bad_dir = valid();
+        bad_dir["popupTextDir"] = json!("top");
+        assert_eq!(
+            validate_settings(&bad_dir).unwrap_err(),
+            "Text direction is not valid."
+        );
     }
 }

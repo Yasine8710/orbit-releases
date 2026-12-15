@@ -30,10 +30,30 @@ impl Capture {
         if !read.trim().is_empty() {
             return read;
         }
+        self.copy_with_restore(TIMEOUT)
+    }
+
+    /// Reads selection near `(x, y)` for the floating badge: tries UIA first, then falls back to a quick Ctrl+C when allowed.
+    pub fn capture_selection_at(&self, x: i32, y: i32, allow_clipboard: bool) -> String {
+        let read = self.uia.read_at(x, y, Duration::from_millis(260));
+        if !read.trim().is_empty() {
+            return read;
+        }
+        if !allow_clipboard
+            || self
+                .uia
+                .is_explicitly_password(x, y, Duration::from_millis(80))
+        {
+            return String::new();
+        }
+        self.copy_with_restore(Duration::from_millis(220))
+    }
+
+    fn copy_with_restore(&self, timeout: Duration) -> String {
         let saved = clipboard::snapshot();
         clipboard::clear();
         keys::send_copy();
-        let deadline = Instant::now() + TIMEOUT;
+        let deadline = Instant::now() + timeout;
         let mut out = String::new();
         while Instant::now() < deadline {
             if let Some(t) = clipboard::read_text() {

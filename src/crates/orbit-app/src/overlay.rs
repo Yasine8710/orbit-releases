@@ -15,6 +15,7 @@ use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 pub enum Win {
     Ring,
     Card,
+    Badge,
     Settings,
     Flash,
     Manual,

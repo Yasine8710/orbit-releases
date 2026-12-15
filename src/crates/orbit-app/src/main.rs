@@ -17,11 +17,14 @@ use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{classify_selection, order_action_ids};
-use orbit_core::layout::{menu_size, LIST_OFFSET, RING};
+use orbit_core::layout::{menu_size, BADGE_OFFSET, BADGE_SIZE, LIST_OFFSET, RING};
 use orbit_core::place::{place_popup, Pt, Rect};
-use orbit_core::settings::MenuStyle;
+use orbit_core::settings::{
+    MenuStyle, MouseTrigger, PopupTextAlign, PopupTextDir, Settings, MAX_POPUP_FONT_SIZE,
+    MIN_POPUP_FONT_SIZE,
+};
 use orbit_providers::CancellationToken;
-use orbit_win::{capture::Capture, clipboard, keys, screen};
+use orbit_win::{capture::Capture, clipboard, keys, screen, wheel};
 use overlay::{Overlay, Win};
 use pipeline::{Popup, Shared};
 use serde_json::{json, Value};
@@ -37,7 +40,11 @@ use wry::{WebContext, WebViewExtWindows};
 pub enum Ev {
     Tick,
     Wheel(i32),
-    RingClick,
+    DismissRing,
+    DismissBadge,
+    QuickOpen(i32, i32),
+    SelectionCandidate(i32, i32, bool),
+    ShowBadge(u64, i32, i32, String),
     Hotkey(u32),
     Ipc(Win, String),
     Loaded(Win),
@@ -114,6 +121,12 @@ enum Target {
     Nav(Nav),
     Popup(PopupKey),
     Esc,
+}
+
+enum RingSource {
+    Capture,
+    PreCaptured(String),
+    ScreenText(String),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -201,6 +214,11 @@ struct App {
     web: WebContext,
     ring: Option<Overlay>,
     card: Option<Overlay>,
+    badge: Option<Overlay>,
+    badge_text: Option<String>,
+    badge_hide_at: Option<Instant>,
+    badge_hovered: bool,
+    badge_gen: u64,
     settings: Option<settings_win::SettingsWin>,
     flash: Option<Overlay>,
     flash_hide: Option<Instant>,
@@ -310,8 +328,30 @@ impl App {
             || self.region.is_some()
             || self.agent.finish_pending()
             || self.ring.as_ref().is_some_and(|r| r.visible)
+            || self.badge.as_ref().is_some_and(|b| b.visible)
             || self.card.as_ref().is_some_and(|c| c.visible);
         self.ticking.store(on, Ordering::SeqCst);
+    }
+
+    fn sync_mouse_hook(&self, cfg: &Settings) {
+        let mode = match cfg.mouse_trigger {
+            MouseTrigger::Off => wheel::TriggerMode::Off,
+            MouseTrigger::AltRight => wheel::TriggerMode::AltRight,
+            MouseTrigger::CtrlRight => wheel::TriggerMode::CtrlRight,
+            MouseTrigger::Middle => wheel::TriggerMode::Middle,
+        };
+        let proxy = self.proxy.clone();
+        wheel::configure(cfg.selection_button, mode, move |e| {
+            let _ = proxy.send_event(match e {
+                wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
+                wheel::MouseEv::DismissRing => Ev::DismissRing,
+                wheel::MouseEv::DismissBadge => Ev::DismissBadge,
+                wheel::MouseEv::QuickOpen(x, y) => Ev::QuickOpen(x, y),
+                wheel::MouseEv::SelectionCandidate(x, y, text_cur) => {
+                    Ev::SelectionCandidate(x, y, text_cur)
+                }
+            });
+        });
     }
 
     // ---- ring ----------------------------------------------------------------------------------
@@ -331,7 +371,8 @@ impl App {
         if self.ring_open() {
             self.ring_hide();
         } else {
-            self.ring_show(target, None);
+            self.badge_hide();
+            self.ring_show(target, RingSource::Capture);
             self.flash(target); // after the ring, so the brackets sit above it
         }
     }
@@ -435,18 +476,22 @@ impl App {
         }
     }
 
-    /// Opens the menu. With `screen_text` (read from the screen by OCR) it offers only the text actions, ordered for that text,
-    /// and nothing is captured from the focused app; otherwise the screen tools follow the text actions.
-    fn ring_show(&mut self, target: &EventLoopWindowTarget<Ev>, screen_text: Option<String>) {
+    /// Opens the menu anchored at the pointer so items can be hovered and clicked with the mouse.
+    fn ring_show(&mut self, target: &EventLoopWindowTarget<Ev>, source: RingSource) {
         let cfg = self.shared.store.load_settings();
         let mut items = ring_actions(&cfg.custom_actions, &cfg.builtin_overrides);
-        let from_screen = screen_text.is_some();
+        let (from_screen, known_text) = match source {
+            RingSource::Capture => (false, None),
+            RingSource::PreCaptured(t) => (false, Some(t)),
+            RingSource::ScreenText(t) => (true, Some(t)),
+        };
         if !from_screen {
             items.extend(TOOLS.iter().map(|(id, label)| Action {
                 id: (*id).into(),
                 label: (*label).into(),
             }));
-        } else if let Some(t) = &screen_text {
+        }
+        if let Some(t) = &known_text {
             let ids: Vec<String> = items.iter().map(|a| a.id.clone()).collect();
             let order = order_action_ids(&ids, classify_selection(Some(t))); // only the kind is derived; the text is never logged
             let mut by_id: HashMap<String, Action> =
@@ -461,25 +506,19 @@ impl App {
         self.rs.from_screen = from_screen;
         self.rs.open_id += 1;
         let id = self.rs.open_id;
-        self.ring_follow();
+        let bounds = self.ring_place();
         self.ring_send(true);
         if let Some(r) = self.ring.as_mut() {
             r.show();
         }
+        wheel::set_ring_rect(bounds);
         self.bind_nav_keys();
         self.rs.wheel = Default::default();
-        let proxy = self.proxy.clone();
-        orbit_win::wheel::start(move |e| {
-            let _ = proxy.send_event(match e {
-                orbit_win::wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
-                orbit_win::wheel::MouseEv::Click => Ev::RingClick,
-            });
-        });
         self.claim_escape(EscOwner::Menu);
         self.rs.hide_at = Some(Instant::now() + AUTO_HIDE);
         let (tx, rx) = watch::channel(None);
         self.rs.cap = Some(rx);
-        if let Some(t) = screen_text {
+        if let Some(t) = known_text {
             let _ = tx.send(Some(t)); // the text is already known
         } else {
             // Capture the selection once the ring is up, then move the relevant actions first.
@@ -514,7 +553,6 @@ impl App {
                 html,
                 (w, h),
             );
-            r.click_through(); // the ring is keyboard-driven; clicks go to the app underneath
             self.ring = Some(r);
             self.rs.style = Some(style);
         }
@@ -526,6 +564,7 @@ impl App {
         let count = ring_actions(&cfg.custom_actions, &cfg.builtin_overrides).len() + TOOLS.len();
         self.ensure_ring(target, cfg.menu_style, count);
         self.ensure_card(target);
+        self.ensure_badge(target);
         self.apply_theme(&cfg);
     }
 
@@ -546,7 +585,7 @@ impl App {
         self.rs.open_id += 1; // a capture still in flight must not reorder a closed ring
         self.rs.hide_at = None;
         self.unbind_nav_keys();
-        orbit_win::wheel::stop();
+        wheel::set_ring_rect(None);
         self.release_escape(EscOwner::Menu);
         if let Some(r) = self.ring.as_mut() {
             r.hide();
@@ -567,8 +606,8 @@ impl App {
         self.ring_send(false);
     }
 
-    fn ring_follow(&mut self) {
-        let Some(style) = self.rs.style else { return };
+    fn ring_place(&mut self) -> Option<wheel::RectI> {
+        let style = self.rs.style?;
         let (cx, cy) = screen::cursor();
         let m = screen::monitor_at(cx, cy);
         let s = m.scale;
@@ -589,8 +628,203 @@ impl App {
                 (clamp(cy - RING * s / 2.0, m.work.y, m.work.y + m.work.h - ph)).round(),
             )
         };
+        let (bx, by, bw, bh) = (x as i32, y as i32, pw.round() as u32, ph.round() as u32);
         if let Some(r) = self.ring.as_ref() {
-            r.set_bounds(x as i32, y as i32, pw.round() as u32, ph.round() as u32);
+            r.set_bounds(bx, by, bw, bh);
+        }
+        Some(wheel::RectI {
+            x: bx,
+            y: by,
+            w: bw as i32,
+            h: bh as i32,
+        })
+    }
+
+    fn ring_ipc(&mut self, v: &Value) {
+        if !self.ring_open() {
+            return;
+        }
+        let ch = v["ch"].as_str().unwrap_or("");
+        let idx = v["a"][0].as_u64().map(|n| n as usize);
+        match ch {
+            "ring-hover" => {
+                if let Some(i) = idx.filter(|&i| i < self.rs.items.len()) {
+                    self.rs.touched = true;
+                    self.rs.index = i;
+                    self.rs.hide_at = Some(Instant::now() + AUTO_HIDE);
+                }
+            }
+            "ring-pick" => {
+                if let Some(i) = idx.filter(|&i| i < self.rs.items.len()) {
+                    self.rs.touched = true;
+                    self.pick(i);
+                }
+            }
+            "ring-dismiss" => self.ring_hide(),
+            _ => {}
+        }
+    }
+
+    // ---- floating selection badge --------------------------------------------------------------
+
+    fn ensure_badge(&mut self, target: &EventLoopWindowTarget<Ev>) {
+        if self.badge.is_none() {
+            let html = include_str!("../../../ui/selection-badge/badge.html");
+            self.badge = Some(Overlay::new(
+                target,
+                self.proxy.clone(),
+                &mut self.web,
+                Win::Badge,
+                html,
+                (BADGE_SIZE, BADGE_SIZE),
+            ));
+        }
+    }
+
+    fn badge_hide(&mut self) {
+        self.badge_hide_at = None;
+        self.badge_hovered = false;
+        self.badge_text = None;
+        wheel::set_badge_rect(None);
+        if let Some(b) = self.badge.as_mut() {
+            b.hide();
+        }
+        self.update_ticking();
+    }
+
+    fn on_selection_candidate(&mut self, x: i32, y: i32, is_text_cursor: bool) {
+        let cfg = self.shared.store.load_settings();
+        if self.ring_open()
+            || self.card.as_ref().is_some_and(|c| c.visible)
+            || self.tutorial.as_ref().is_some_and(|t| t.visible)
+            || self.manual.is_some()
+            || self.screen_tool
+            || self.capturing
+            || self.region.is_some()
+            || self.voice_busy()
+            || self.agent_busy()
+            || keys::foreground_is_self()
+            || !cfg.selection_button
+        {
+            return;
+        }
+        self.badge_gen = self.badge_gen.wrapping_add(1);
+        let gen = self.badge_gen;
+        let allow_clip = cfg.selection_button_clipboard && is_text_cursor;
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            // Let the source app finish committing the drag/double-click selection to UIA.
+            std::thread::sleep(Duration::from_millis(90));
+            let text = shared.capture.capture_selection_at(x, y, allow_clip);
+            if !text.trim().is_empty() {
+                shared.send(Ev::ShowBadge(gen, x, y, text));
+            }
+        });
+    }
+
+    fn show_badge(
+        &mut self,
+        target: &EventLoopWindowTarget<Ev>,
+        gen: u64,
+        x: i32,
+        y: i32,
+        text: String,
+    ) {
+        if gen != self.badge_gen
+            || self.ring_open()
+            || self.card.as_ref().is_some_and(|c| c.visible)
+            || self.tutorial.as_ref().is_some_and(|t| t.visible)
+            || self.manual.is_some()
+            || self.screen_tool
+            || self.capturing
+            || self.region.is_some()
+            || self.voice_busy()
+            || self.agent_busy()
+            || keys::foreground_is_self()
+            || !self.shared.store.load_settings().selection_button
+        {
+            return;
+        }
+        self.ensure_badge(target);
+        let m = screen::monitor_at(x as f64, y as f64);
+        let s = m.scale;
+        let (pw, ph) = (BADGE_SIZE * s, BADGE_SIZE * s);
+        let area = Rect {
+            x: m.work.x,
+            y: m.work.y,
+            width: m.work.w,
+            height: m.work.h,
+        };
+        let p = place_popup(
+            Pt {
+                x: x as f64,
+                y: y as f64,
+            },
+            area,
+            pw,
+            ph,
+            0.0,
+            BADGE_OFFSET * s,
+        );
+        let (bx, by, bw, bh) = (
+            p.x.round() as i32,
+            p.y.round() as i32,
+            pw.round() as u32,
+            ph.round() as u32,
+        );
+        self.badge_text = Some(text);
+        self.badge_hovered = false;
+        self.badge_hide_at = Some(Instant::now() + Duration::from_secs(4));
+        if let Some(b) = self.badge.as_mut() {
+            b.set_bounds(bx, by, bw, bh);
+            b.emit("badge-show", &Value::Null);
+            b.show();
+        }
+        wheel::set_badge_rect(Some(wheel::RectI {
+            x: bx,
+            y: by,
+            w: bw as i32,
+            h: bh as i32,
+        }));
+        self.update_ticking();
+    }
+
+    fn badge_ipc(&mut self, target: &EventLoopWindowTarget<Ev>, v: &Value) {
+        match v["ch"].as_str().unwrap_or("") {
+            "badge-open" => {
+                let text = self.badge_text.take();
+                self.badge_hide();
+                self.stop_speaking();
+                let source = match text {
+                    Some(t) if !t.trim().is_empty() => RingSource::PreCaptured(t),
+                    _ => RingSource::Capture,
+                };
+                self.ring_show(target, source);
+                self.flash(target);
+            }
+            "badge-translate" => {
+                let text = self.badge_text.take();
+                self.badge_hide();
+                self.stop_speaking();
+                if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
+                    let (_tx, rx) = watch::channel(Some(t));
+                    let shared = self.shared.clone();
+                    self.rt.spawn(pipeline::run_pick(
+                        shared,
+                        "translate".into(),
+                        Some(rx),
+                        false,
+                    ));
+                }
+            }
+            "badge-hover" => {
+                let inside = v["a"][0].as_bool().unwrap_or(false);
+                self.badge_hovered = inside;
+                if !inside && self.badge.as_ref().is_some_and(|b| b.visible) {
+                    self.badge_hide_at = Some(Instant::now() + Duration::from_millis(2500));
+                }
+            }
+            _ => {}
         }
     }
 
@@ -644,7 +878,7 @@ impl App {
         }
     }
 
-    /// Wheel up moves back, wheel down moves on, one action per notch. After the first step a click runs the action.
+    /// Wheel up moves back, wheel down moves on, one action per notch.
     fn wheel(&mut self, delta: i32) {
         if !self.ring_open() {
             return;
@@ -655,7 +889,7 @@ impl App {
             self.nav(nav);
         }
         if steps != 0 {
-            orbit_win::wheel::capture_clicks();
+            self.rs.hide_at = Some(Instant::now() + AUTO_HIDE);
         }
     }
 
@@ -768,6 +1002,9 @@ impl App {
         let mut payload = popup.json();
         payload["autoCloseSeconds"] = json!(seconds);
         payload["fixedHeight"] = json!(FIXED_H - 2.0 * M);
+        payload["fontSize"] = json!(cfg.popup_font_size);
+        payload["textAlign"] = json!(cfg.popup_text_align);
+        payload["textDir"] = json!(cfg.popup_text_dir);
         let visible = self.card.as_ref().is_some_and(|c| c.visible);
         if let Some(c) = self.card.as_mut() {
             c.emit("popup-state", &payload);
@@ -964,6 +1201,33 @@ impl App {
             "popup-expand" => {
                 if let Some(open) = a.as_bool() {
                     self.cs.expanded = open; // the page re-measures right after and sends popup-size
+                }
+            }
+            "popup-style" => {
+                if let Some(obj) = a.as_object() {
+                    let mut cfg = self.shared.store.load_settings();
+                    if let Some(sz) = obj.get("fontSize").and_then(Value::as_u64) {
+                        cfg.popup_font_size =
+                            (sz as u8).clamp(MIN_POPUP_FONT_SIZE, MAX_POPUP_FONT_SIZE);
+                    }
+                    if let Some(align) = obj
+                        .get("textAlign")
+                        .and_then(|v| serde_json::from_value::<PopupTextAlign>(v.clone()).ok())
+                    {
+                        cfg.popup_text_align = align;
+                    }
+                    if let Some(dir) = obj
+                        .get("textDir")
+                        .and_then(|v| serde_json::from_value::<PopupTextDir>(v.clone()).ok())
+                    {
+                        cfg.popup_text_dir = dir;
+                    }
+                    self.cs.pinned = true;
+                    if self.cs.following {
+                        self.cs.anchor = screen::cursor();
+                        self.cs.following = false;
+                    }
+                    let _ = self.shared.store.save_settings(&cfg);
                 }
             }
             "popup-settings" => {
@@ -1229,10 +1493,12 @@ impl App {
         self.tray_quit
             .set_text(orbit_core::i18n::tr(next, "Quit Orbit", &[]));
         self.ring_hide();
+        self.badge_hide();
         self.close_popup();
         self.rs.style = None;
         self.ring = None;
         self.card = None;
+        self.badge = None;
         self.flash = None;
         let reopen = self.settings.take().is_some();
         self.warm_up(target);
@@ -1270,12 +1536,14 @@ impl App {
             }
             self.update_ticking();
         }
-        if self.ring_open() {
-            if self.rs.hide_at.is_some_and(|t| now >= t) {
-                self.ring_hide();
-            } else {
-                self.ring_follow();
-            }
+        if self.ring_open() && self.rs.hide_at.is_some_and(|t| now >= t) {
+            self.ring_hide();
+        }
+        if self.badge.as_ref().is_some_and(|b| b.visible)
+            && !self.badge_hovered
+            && self.badge_hide_at.is_some_and(|t| now >= t)
+        {
+            self.badge_hide();
         }
         if self.card.as_ref().is_some_and(|c| c.visible) {
             if self.cs.close_at.is_some_and(|t| now >= t) {
@@ -1514,6 +1782,11 @@ fn main() {
         )),
         ring: None,
         card: None,
+        badge: None,
+        badge_text: None,
+        badge_hide_at: None,
+        badge_hovered: false,
+        badge_gen: 0,
         settings: None,
         flash: None,
         flash_hide: None,
@@ -1585,6 +1858,7 @@ fn main() {
         first_error = true;
     }
     app.shortcut_error = first_error;
+    app.sync_mouse_hook(&cfg);
     let _ = app.proxy.send_event(Ev::VoiceEnable(cfg.voice_commands));
     if orbit_win::autostart::is_installed_build() {
         orbit_win::autostart::set(cfg.auto_start);
@@ -1663,7 +1937,10 @@ fn main() {
         };
         match ev {
             Ev::Tick => app.tick(target),
-            Ev::Quit => *flow = ControlFlow::Exit,
+            Ev::Quit => {
+                wheel::stop();
+                *flow = ControlFlow::Exit;
+            }
             Ev::OpenSettings => app.open_settings(target),
             Ev::ToggleChat => app.toggle_chat(target),
             // First launch: the tour opens immediately; the privacy notice follows it (its dialog would sit under the overlay).
@@ -1765,7 +2042,8 @@ fn main() {
             Ev::Ipc(Win::Agent, _) => {}
             Ev::ShowRingWithText(t) => {
                 app.close_popup();
-                app.ring_show(target, Some(t));
+                app.badge_hide();
+                app.ring_show(target, RingSource::ScreenText(t));
             }
             Ev::Loaded(Win::Speech) => {
                 if let Some(c) = app.speech.win.as_mut() {
@@ -1869,10 +2147,32 @@ fn main() {
                     app.card_ipc(&v);
                 }
             }
-            Ev::Ipc(Win::Ring, _) => {} // the ring takes no input and has no channels
+            Ev::Loaded(Win::Badge) => {
+                if let Some(b) = app.badge.as_mut() {
+                    b.on_loaded();
+                }
+            }
+            Ev::Ipc(Win::Badge, body) => {
+                if let Ok(v) = serde_json::from_str::<Value>(&body) {
+                    app.badge_ipc(target, &v);
+                }
+            }
+            Ev::Ipc(Win::Ring, body) => {
+                if let Ok(v) = serde_json::from_str::<Value>(&body) {
+                    app.ring_ipc(&v);
+                }
+            }
             Ev::Captured(id, text) => app.on_captured(id, text),
             Ev::Wheel(d) => app.wheel(d),
-            Ev::RingClick => app.nav(Nav::Enter),
+            Ev::DismissRing => app.ring_hide(),
+            Ev::DismissBadge => app.badge_hide(),
+            Ev::QuickOpen(_x, _y) => {
+                keys::cancel_alt_menu();
+                app.badge_hide();
+                app.toggle_ring(target);
+            }
+            Ev::SelectionCandidate(x, y, text_cur) => app.on_selection_candidate(x, y, text_cur),
+            Ev::ShowBadge(gen, x, y, text) => app.show_badge(target, gen, x, y, text),
             Ev::ShowPopup(p, cancel) => app.show_popup(target, p, cancel),
             Ev::Partial(t) => {
                 if app.cs.kind == "loading" {
