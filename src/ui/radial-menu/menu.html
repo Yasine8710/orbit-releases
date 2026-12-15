@@ -55,7 +55,7 @@
   .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(90% 55% at 30% 0%, var(--hi-soft), transparent 62%); }
 
   #stage { position: relative; width: 320px; height: 364px; }
-  #dial { left: 36px; top: 36px; width: 248px; height: 248px; border-radius: 50%; }
+  #dial { left: 36px; top: 36px; width: 248px; height: 248px; border-radius: 50%; cursor: pointer; }
   #well {
     position: absolute; left: 72px; top: 72px; width: 104px; height: 104px; border-radius: 50%;
     background: var(--well);
@@ -128,8 +128,8 @@
   const bead = document.getElementById("bead");
   const clabel = document.getElementById("clabel");
   const ckey = document.getElementById("ckey");
-  const C = 124, R = 90;
-  let angle = 0, shown = -1, items = [], built = "";
+  const C = 124, R = 90, TAU = 2 * Math.PI;
+  let angle = 0, shown = -1, items = [], built = "", lastActions = [], lastPtr = null;
 
   const ICONS = {
     translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
@@ -197,7 +197,49 @@
     }
   }
 
+  function sectorAt(clientX, clientY) {
+    const r = dial.getBoundingClientRect();
+    const dx = clientX - (r.left + C);
+    const dy = clientY - (r.top + C);
+    const dist = Math.hypot(dx, dy);
+    const n = lastActions.length;
+    if (!n) return { kind: "outside", idx: -1 };
+    if (dist < 44) return { kind: "center", idx: Math.max(shown, 0) };
+    if (dist <= 130) {
+      const theta = ((Math.atan2(dy, dx) + Math.PI / 2) % TAU + TAU) % TAU;
+      const idx = Math.floor((((theta + Math.PI / n) % TAU) / TAU) * n) % n;
+      return { kind: "sector", idx };
+    }
+    return { kind: "outside", idx: -1 };
+  }
+
+  dial.addEventListener("pointermove", (e) => {
+    if (lastPtr === null) {
+      lastPtr = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (Math.hypot(e.clientX - lastPtr.x, e.clientY - lastPtr.y) < 4) return;
+    lastPtr = { x: e.clientX, y: e.clientY };
+    const hit = sectorAt(e.clientX, e.clientY);
+    if (hit.kind === "sector" && hit.idx !== shown) {
+      select(lastActions, hit.idx);
+      window.orbit.ringHover(hit.idx);
+    }
+  });
+  stage.addEventListener("click", (e) => {
+    if (e.button !== 0 || e.target.closest("#hint")) return;
+    const hit = sectorAt(e.clientX, e.clientY);
+    if (hit.kind === "sector" || hit.kind === "center") {
+      window.orbit.ringPick(hit.idx);
+    } else {
+      window.orbit.ringDismiss();
+    }
+  });
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+
   window.orbit.onState(({ actions, index, reveal }) => {
+    lastActions = actions;
+    lastPtr = null;
     const sig = JSON.stringify(actions.map((x) => x.id + ":" + x.label).sort());
     if (sig !== built) { // a custom action was added, renamed or removed: rebuild
       items.forEach((el) => el.remove());
