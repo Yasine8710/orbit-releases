@@ -206,7 +206,7 @@ mod tests {
     fn every_language_loads_with_the_same_size_tables() {
         for l in [UiLang::Fr, UiLang::Es, UiLang::De, UiLang::Ar] {
             let t = table(l);
-            assert_eq!(t.exact.len(), 306, "{:?}", l);
+            assert_eq!(t.exact.len(), 314, "{:?}", l);
             assert_eq!(t.patterns.len(), 29, "{:?}", l);
         }
     }
@@ -215,7 +215,7 @@ mod tests {
     fn persian_table_covers_all_base_keys_and_extras() {
         let ar = table(UiLang::Ar);
         let fa = table(UiLang::Fa);
-        assert_eq!(fa.exact.len(), 324);
+        assert_eq!(fa.exact.len(), 332);
         assert_eq!(fa.patterns.len(), 29);
         for key in ar.exact.keys() {
             assert!(fa.exact.contains_key(key), "missing base key in fa: {key}");

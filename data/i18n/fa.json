@@ -323,7 +323,15 @@
     ["Deleted actions:", "اقدام‌های حذف‌شده:"],
     ["Orbit settings", "تنظیمات Orbit"],
     ["Orbit chat", "گفت‌وگوی Orbit"],
-    ["go", "اجرا"]
+    ["go", "اجرا"],
+    ["Text formatting", "قالب‌بندی متن"],
+    ["Smaller text", "کوچک‌تر کردن متن"],
+    ["Larger text", "بزرگ‌تر کردن متن"],
+    ["Align right", "راست‌چین"],
+    ["Justify", "هم‌تراز"],
+    ["Align left", "چپ‌چین"],
+    ["Text direction", "جهت متن"],
+    ["Auto", "خودکار"]
   ],
   "patterns": [
     {"src": "^(.+?) saved on this PC$", "to": "{n} مورد روی این رایانه ذخیره شده", "slots": ["n"]},
