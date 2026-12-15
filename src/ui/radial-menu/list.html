@@ -40,7 +40,7 @@
   #stage { position: absolute; left: 0; top: 0; width: 248px; }
   #list { position: relative; padding: 8px; }
   #pill { position: absolute; left: 8px; top: 8px; right: 8px; height: 38px; border-radius: 10px; background: var(--pill); transition: transform 300ms var(--spring); }
-  .row { position: relative; height: 38px; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-radius: 10px; color: var(--ink-2); transition: color 160ms var(--ease-out); }
+  .row { position: relative; height: 38px; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-radius: 10px; color: var(--ink-2); transition: color 160ms var(--ease-out); cursor: pointer; }
   .row.on { color: var(--accent); }
   .row svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
@@ -71,7 +71,7 @@
   const list = document.getElementById("list");
   const pill = document.getElementById("pill");
   const ROW = 38;
-  let rows = [], built = "";
+  let rows = [], built = "", current = -1, lastPtr = null;
 
   const ICONS = {
     translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
@@ -101,12 +101,29 @@
       el.style.setProperty("--i", i);
       el.setAttribute("role", "menuitem");
       fill(el, a, i);
+      const hover = (e) => {
+        if (lastPtr === null) {
+          lastPtr = { x: e.clientX, y: e.clientY };
+          return;
+        }
+        if (Math.hypot(e.clientX - lastPtr.x, e.clientY - lastPtr.y) < 4) return;
+        lastPtr = { x: e.clientX, y: e.clientY };
+        if (i !== current) {
+          select(i);
+          window.orbit.ringHover(i);
+        }
+      };
+      el.addEventListener("pointermove", hover);
+      el.addEventListener("click", (e) => {
+        if (e.button === 0) window.orbit.ringPick(i);
+      });
       list.appendChild(el);
       return el;
     });
   }
 
   function select(index) {
+    current = index;
     pill.style.transform = "translateY(" + index * ROW + "px)";
     rows.forEach((el, i) => {
       el.classList.toggle("on", i === index);
@@ -115,7 +132,10 @@
     });
   }
 
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+
   window.orbit.onState(({ actions, index, reveal }) => {
+    lastPtr = null;
     const sig = JSON.stringify(actions.map((x) => x.id + ":" + x.label).sort());
     if (sig !== built) { // a custom action was added, renamed or removed: rebuild
       rows.forEach((el) => el.remove());

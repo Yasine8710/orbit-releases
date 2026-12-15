@@ -63,7 +63,7 @@ You're reading an email in French. A stack trace you don't get. A sentence you w
     <td width="50%" valign="top"><img src="media/screenshots/step-answer.webp" alt="The answer streams in beside the pointer"></td>
   </tr>
   <tr>
-    <td valign="top"><b>A ring at your pointer</b><br>Eight built-in actions: Translate, Explain, Examples, Synonyms, Rewrite, Summarize, Fix, Simplify. The best ones come first, depending on whether you picked a word, a sentence, code or a link. Pick with <code>1</code>–<code>9</code>, the arrows, or the mouse wheel.</td>
+    <td valign="top"><b>A ring at your pointer</b><br>Eight built-in actions: Translate, Explain, Examples, Synonyms, Rewrite, Summarize, Fix, Simplify. The best ones come first, depending on whether you picked a word, a sentence, code or a link. Pick by hovering and clicking, or with <code>1</code>–<code>9</code>, the arrows, or the mouse wheel.</td>
     <td valign="top"><b>Answers right where you look</b><br>The reply streams into a card next to your pointer. Copy it with <code>Ctrl+Alt+C</code>, or ask a follow-up with <code>Ctrl+Alt+F</code>.</td>
   </tr>
   <tr>
@@ -120,7 +120,7 @@ Settings → **AI provider** → pick one → **Test connection**. For Custom, e
 | What | Keys |
 |---|---|
 | Open the ring for the selected text | **Ctrl + Alt + Space** |
-| Pick an action | **1** to **9**, arrows + **Enter**, or mouse wheel + click |
+| Pick an action | Hover + **click**, **1** to **9**, arrows + **Enter**, or mouse wheel + click |
 | Follow up on the answer | **Ctrl + Alt + F** |
 | Copy the answer | **Ctrl + Alt + C** |
 | Replace your selection with the answer | **Ctrl + Alt + V** |

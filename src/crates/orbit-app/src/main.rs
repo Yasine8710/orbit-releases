@@ -38,6 +38,7 @@ pub enum Ev {
     Tick,
     Wheel(i32),
     RingClick,
+    DismissRing,
     Hotkey(u32),
     Ipc(Win, String),
     Loaded(Win),
@@ -461,7 +462,7 @@ impl App {
         self.rs.from_screen = from_screen;
         self.rs.open_id += 1;
         let id = self.rs.open_id;
-        self.ring_follow();
+        let bounds = self.ring_place();
         self.ring_send(true);
         if let Some(r) = self.ring.as_mut() {
             r.show();
@@ -469,10 +470,11 @@ impl App {
         self.bind_nav_keys();
         self.rs.wheel = Default::default();
         let proxy = self.proxy.clone();
-        orbit_win::wheel::start(move |e| {
+        orbit_win::wheel::start(bounds, move |e| {
             let _ = proxy.send_event(match e {
                 orbit_win::wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
                 orbit_win::wheel::MouseEv::Click => Ev::RingClick,
+                orbit_win::wheel::MouseEv::Dismiss => Ev::DismissRing,
             });
         });
         self.claim_escape(EscOwner::Menu);
@@ -514,7 +516,6 @@ impl App {
                 html,
                 (w, h),
             );
-            r.click_through(); // the ring is keyboard-driven; clicks go to the app underneath
             self.ring = Some(r);
             self.rs.style = Some(style);
         }
@@ -567,8 +568,8 @@ impl App {
         self.ring_send(false);
     }
 
-    fn ring_follow(&mut self) {
-        let Some(style) = self.rs.style else { return };
+    fn ring_place(&mut self) -> Option<orbit_win::wheel::RectI> {
+        let style = self.rs.style?;
         let (cx, cy) = screen::cursor();
         let m = screen::monitor_at(cx, cy);
         let s = m.scale;
@@ -589,8 +590,42 @@ impl App {
                 (clamp(cy - RING * s / 2.0, m.work.y, m.work.y + m.work.h - ph)).round(),
             )
         };
+        let (bx, by, bw, bh) = (x as i32, y as i32, pw.round() as u32, ph.round() as u32);
         if let Some(r) = self.ring.as_ref() {
-            r.set_bounds(x as i32, y as i32, pw.round() as u32, ph.round() as u32);
+            r.set_bounds(bx, by, bw, bh);
+        }
+        Some(orbit_win::wheel::RectI {
+            x: bx,
+            y: by,
+            w: bw as i32,
+            h: bh as i32,
+        })
+    }
+
+    fn ring_ipc(&mut self, v: &Value) {
+        if !self.ring_open() {
+            return;
+        }
+        let ch = v["ch"].as_str().unwrap_or("");
+        let idx = v["a"][0].as_u64().map(|n| n as usize);
+        match ch {
+            "ring-hover" => {
+                if let Some(i) = idx.filter(|&i| i < self.rs.items.len()) {
+                    orbit_win::wheel::disarm_click();
+                    self.rs.touched = true;
+                    self.rs.index = i;
+                    self.rs.hide_at = Some(Instant::now() + AUTO_HIDE);
+                }
+            }
+            "ring-pick" => {
+                if let Some(i) = idx.filter(|&i| i < self.rs.items.len()) {
+                    orbit_win::wheel::disarm_click();
+                    self.rs.touched = true;
+                    self.pick(i);
+                }
+            }
+            "ring-dismiss" => self.ring_hide(),
+            _ => {}
         }
     }
 
@@ -644,7 +679,8 @@ impl App {
         }
     }
 
-    /// Wheel up moves back, wheel down moves on, one action per notch. After the first step a click runs the action.
+    /// Wheel up moves back, wheel down moves on, one action per notch.
+    /// After a wheel step, clicking anywhere runs the highlighted action until the pointer moves onto another action.
     fn wheel(&mut self, delta: i32) {
         if !self.ring_open() {
             return;
@@ -655,7 +691,7 @@ impl App {
             self.nav(nav);
         }
         if steps != 0 {
-            orbit_win::wheel::capture_clicks();
+            orbit_win::wheel::arm_click();
         }
     }
 
@@ -1283,12 +1319,8 @@ impl App {
             }
             self.update_ticking();
         }
-        if self.ring_open() {
-            if self.rs.hide_at.is_some_and(|t| now >= t) {
-                self.ring_hide();
-            } else {
-                self.ring_follow();
-            }
+        if self.ring_open() && self.rs.hide_at.is_some_and(|t| now >= t) {
+            self.ring_hide();
         }
         if self.card.as_ref().is_some_and(|c| c.visible) {
             if self.cs.close_at.is_some_and(|t| now >= t) {
@@ -1896,10 +1928,15 @@ fn main() {
                     app.card_ipc(&v);
                 }
             }
-            Ev::Ipc(Win::Ring, _) => {} // the ring takes no input and has no channels
+            Ev::Ipc(Win::Ring, body) => {
+                if let Ok(v) = serde_json::from_str::<Value>(&body) {
+                    app.ring_ipc(&v);
+                }
+            }
             Ev::Captured(id, text) => app.on_captured(id, text),
             Ev::Wheel(d) => app.wheel(d),
             Ev::RingClick => app.nav(Nav::Enter),
+            Ev::DismissRing => app.ring_hide(),
             Ev::ShowPopup(p, cancel) => app.show_popup(target, p, cancel),
             Ev::Partial(t) => {
                 if app.cs.kind == "loading" {
