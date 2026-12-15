@@ -21,7 +21,7 @@ pub fn apps_use_dark() -> bool {
         .unwrap_or_else(|| gtk_theme_is_dark(&std::env::var("GTK_THEME").unwrap_or_default()))
 }
 
-fn session_bus() -> Option<&'static gio::DBusConnection> {
+pub(crate) fn session_bus() -> Option<&'static gio::DBusConnection> {
     static BUS: OnceLock<Option<gio::DBusConnection>> = OnceLock::new();
     BUS.get_or_init(|| gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok())
         .as_ref()
