@@ -196,5 +196,8 @@ mod tests {
         let fr = build_steps(&keys(), UiLang::Fr);
         assert_ne!(fr[0].title, "Select text anywhere");
         assert!(fr[1].body.contains("Control+Alt+Space"));
+        let fa = build_steps(&keys(), UiLang::Fa);
+        assert_ne!(fa[0].title, "Select text anywhere");
+        assert!(fa[1].body.contains("Control+Alt+Space"));
     }
 }

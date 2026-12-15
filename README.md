@@ -90,7 +90,7 @@ You're reading an email in French. A stack trace you don't get. A sentence you w
 - 🎙️ **Voice (optional).** Hold `Ctrl+Alt+M` and say what you need. Answers can be read aloud with Gemini, OpenAI or the offline Windows voices.
 - 🖱️ **Computer control (experimental, off by default).** Hold `Ctrl+Alt+A`, say *"open Notepad and type hello"*, approve the plan, and Orbit drives your mouse and keyboard. `Esc` stops it at any time.
 - 🎯 **Two menu looks.** **Ring** around your pointer, or **Stack**, a list beside it.
-- 🌗 **Light and dark themes** that follow Windows. Menus in English, French, Spanish, German and Arabic.
+- 🌗 **Light and dark themes** that follow Windows. Menus in English, French, Spanish, German, Arabic and Persian.
 - 🕓 **History (optional, off by default).** Keeps recent results on your PC for 7 days, then deletes them.
 
 <details>
@@ -143,13 +143,15 @@ Every shortcut can be changed in Settings.
 > [!NOTE]
 > **Windows says "Windows protected your PC"?** The installer isn't code-signed yet. Click **More info**, then **Run anyway**.
 
+**Prefer no installer?** Download `Orbit-Portable-<version>.zip` from the [same page](../../releases/latest), unzip it anywhere and run `orbit.exe`. Settings, history and keys stay in its `data` folder. Keys are encrypted for your Windows account, so enter them again on another PC. *Start with Windows* is off in this version, and it needs the WebView2 runtime (already in Windows 11 and most Windows 10).
+
 **Works on:** Windows 10 and 11, 64-bit.
 
-**Updating:** Orbit tells you when a new version is out, downloads it in the background, then asks whether to restart now or later. Later installs when you quit Orbit. Turn off *Check for updates* in Settings to stop all update traffic.
+**Updating:** Orbit tells you when a new version is out, downloads it in the background, then asks whether to restart now or later. Later installs when you quit Orbit. The portable version only links to the new release: quit Orbit and replace `orbit.exe`. Turn off *Check for updates* in Settings to stop all update traffic.
 
 **Coming from Orbit 0.0.18?** That build doesn't offer this update. Uninstall it in *Apps & features*, then install the new one. Same shortcuts.
 
-**Uninstall:** *Apps & features* → Orbit → Uninstall. Your settings are kept in case you come back.
+**Uninstall:** *Apps & features* → Orbit → Uninstall. Your settings are kept in case you come back. Portable: quit Orbit and delete its folder.
 
 ## 🔒 Privacy
 
@@ -197,7 +199,7 @@ Settings → About. Mention it when you open an <a href="../../issues">issue</a>
 <details>
 <summary><b>Is everything translated?</b></summary>
 <br>
-Menus are in English, French, Spanish, German and Arabic. Some error messages and screen-reader labels stay in English.
+Menus are in English, French, Spanish, German, Arabic and Persian. Some error messages and screen-reader labels stay in English.
 </details>
 
 ## 🛠️ Build from source
@@ -211,7 +213,7 @@ cargo build --release -p orbit-app
 cargo build --release -p orbit-setup
 ```
 
-The installer lands in `src/target/release/Orbit-RS-Setup.exe`. Engineering docs are in [documentation/](documentation/README.md), rules for contributors in [CLAUDE.md](CLAUDE.md).
+The installer lands in `src/target/release/Orbit-RS-Setup.exe`. For the portable zip, run `python scripts/portable_zip.py` from the repository root after building `orbit-app`. Engineering docs are in [documentation/](documentation/README.md), rules for contributors in [CLAUDE.md](CLAUDE.md).
 
 ## 💬 Help and feedback
 

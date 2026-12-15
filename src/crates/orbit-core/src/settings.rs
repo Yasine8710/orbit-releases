@@ -458,8 +458,6 @@ fn shortcut_field(o: &Map<String, Value>, name: &str, default: &str) -> String {
     }
 }
 
-const UI_LANGS: [&str; 5] = ["en", "fr", "es", "de", "ar"];
-
 pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     let empty = Map::new();
     let o = input.as_object().unwrap_or(&empty);
@@ -567,7 +565,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     let ui_language = match o.get("uiLanguage") {
         None => d.ui_language.clone(),
         Some(v) => match v.as_str() {
-            Some(s) if s == "system" || UI_LANGS.contains(&s) => s.to_string(),
+            Some(s) if s == "system" || crate::i18n::UiLang::parse(s).is_some() => s.to_string(),
             _ => return Err("Interface language is not supported.".into()),
         },
     };
@@ -971,5 +969,19 @@ mod tests {
         let mut v = serde_json::to_value(Settings::default()).unwrap();
         v["model"] = json!("meta-llama/Llama-3.1-8B-Instruct");
         assert!(validate_settings(&v).is_ok());
+    }
+
+    #[test]
+    fn persian_ui_language_validates() {
+        let mut v = valid();
+        v["uiLanguage"] = json!("fa");
+        assert_eq!(validate_settings(&v).unwrap().ui_language, "fa");
+
+        let mut bad = valid();
+        bad["uiLanguage"] = json!("xx");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Interface language is not supported."
+        );
     }
 }

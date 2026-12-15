@@ -1122,6 +1122,7 @@ impl App {
                 self.proxy.clone(),
                 &mut self.web,
                 dark,
+                self.ui_lang,
             ));
         }
         let Some(c) = self.chat.as_mut() else { return };
@@ -1251,6 +1252,12 @@ impl App {
         self.ring = None;
         self.card = None;
         self.flash = None;
+        if self.manual.as_ref().is_some_and(|m| !m.visible) {
+            self.manual = None;
+        }
+        if self.tutorial.as_ref().is_some_and(|t| !t.visible) {
+            self.tutorial = None;
+        }
         let reopen = self.settings.take().is_some();
         self.warm_up(target);
         if reopen {
@@ -1265,7 +1272,13 @@ impl App {
         }
         let cfg = self.shared.store.load_settings();
         let dark = self.dark(&cfg).unwrap_or_else(sys::theme::apps_use_dark);
-        let s = settings_win::SettingsWin::new(target, self.proxy.clone(), &mut self.web, dark);
+        let s = settings_win::SettingsWin::new(
+            target,
+            self.proxy.clone(),
+            &mut self.web,
+            dark,
+            self.ui_lang,
+        );
         s.set_theme(self.theme, dark);
         self.settings = Some(s);
     }
@@ -1416,6 +1429,18 @@ fn main() {
     if !sys::instance::claim() {
         return; // a second launch opens Settings in the running instance once Settings exists
     }
+    // The installer adds WebView2 when it is missing; a portable copy has no installer, so it says what is needed.
+    #[cfg(windows)]
+    if wry::webview_version().is_err() {
+        if sys::dialog::ask_yes_no(
+            "Orbit",
+            "Orbit needs the Microsoft WebView2 runtime, which is missing on this PC.",
+            "Open Microsoft's download page? Start Orbit again once it is installed.",
+        ) {
+            sys::shell::open_url("https://developer.microsoft.com/microsoft-edge/webview2/");
+        }
+        return;
+    }
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -1533,7 +1558,11 @@ fn main() {
         mgr: GlobalHotKeyManager::new().expect("hotkeys"),
         hk: HashMap::new(),
         keys: HashMap::new(),
-        web: WebContext::new(Some(sys::paths::local().join("orbit-rs").join("webview"))),
+        web: WebContext::new(Some(
+            sys::paths::portable_data()
+                .unwrap_or_else(|| sys::paths::local().join("orbit-rs"))
+                .join("webview"),
+        )),
         ring: None,
         card: None,
         settings: None,

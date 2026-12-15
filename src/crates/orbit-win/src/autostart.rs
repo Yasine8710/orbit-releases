@@ -45,9 +45,11 @@ pub fn set(enabled: bool) -> bool {
     }
 }
 
-/// A development build must never register itself: it would point at a throwaway target folder.
+/// A development build must never register itself: it would point at a throwaway target folder. A portable copy leaves
+/// the registry alone, also because the value may belong to an installed Orbit.
 pub fn is_installed_build() -> bool {
-    std::env::current_exe()
-        .map(|p| !p.components().any(|c| c.as_os_str() == "target"))
-        .unwrap_or(false)
+    crate::paths::portable_data().is_none()
+        && std::env::current_exe()
+            .map(|p| !p.components().any(|c| c.as_os_str() == "target"))
+            .unwrap_or(false)
 }

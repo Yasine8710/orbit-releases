@@ -1,7 +1,22 @@
 //! Known folders.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+
+/// Ships in the portable zip next to `orbit.exe`; its presence makes the build portable.
+const PORTABLE_MARKER: &str = "portable.txt";
+
+/// The data folder of a portable copy (`data` next to the executable), or None for an installed or development build.
+pub fn portable_data() -> Option<PathBuf> {
+    portable_data_in(std::env::current_exe().ok()?.parent()?)
+}
+
+fn portable_data_in(exe_dir: &Path) -> Option<PathBuf> {
+    exe_dir
+        .join(PORTABLE_MARKER)
+        .is_file()
+        .then(|| exe_dir.join("data"))
+}
 
 /// The user's Pictures folder (it may have been moved by the user).
 pub fn pictures() -> Option<PathBuf> {
@@ -22,4 +37,19 @@ pub fn roaming() -> PathBuf {
 /// Base folder for the web view's own data: `%LOCALAPPDATA%`.
 pub fn local() -> PathBuf {
     PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_folder_with_the_marker_is_portable() {
+        let dir = std::env::temp_dir().join(format!("orbit-portable-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(portable_data_in(&dir), None);
+        std::fs::write(dir.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_data_in(&dir), Some(dir.join("data")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

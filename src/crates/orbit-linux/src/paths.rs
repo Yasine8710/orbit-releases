@@ -11,6 +11,11 @@ pub fn pictures() -> Option<PathBuf> {
     Some(pictures_from(&dirs, &home))
 }
 
+/// The portable zip is a Windows package; on Linux the AppImage runs without installing.
+pub fn portable_data() -> Option<PathBuf> {
+    None
+}
+
 /// Base folder for settings and keys (Windows: `%APPDATA%`): `$XDG_CONFIG_HOME`, else `~/.config`.
 pub fn roaming() -> PathBuf {
     xdg("XDG_CONFIG_HOME", ".config")
