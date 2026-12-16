@@ -74,14 +74,18 @@ curl -sSfL -o "$tool" https://github.com/AppImage/appimagetool/releases/download
 echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c --quiet
 chmod +x "$tool"
 app=$work/Orbit.AppDir; cp -a "$root" "$app"
-cp "$repo/data/linux/$name.desktop" "$app/"
+{ cat "$repo/data/linux/$name.desktop"; printf 'X-AppImage-Name=Orbit\nX-AppImage-Version=%s\nX-AppImage-Arch=x86_64\nX-AppImage-Homepage=https://github.com/Yasine8710/orbit\nX-AppImage-UpdateURL=https://github.com/Yasine8710/orbit\n' "$version"; } > "$app/$name.desktop"
 cp "$root/usr/share/icons/hicolor/256x256/apps/$name.png" "$app/$name.png"
 printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/%s" "$@"\n' "$name" > "$app/AppRun"; chmod +x "$app/AppRun"
-ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream "$app" "$out/Orbit-$version-x86_64.AppImage" >/dev/null 2>&1
+# Update information for AppImageUpdate and AppImage managers (#79). latest-all: the Linux beta is a pre-release,
+# and plain `latest` skips pre-releases. appimagetool writes the .zsync next to the AppImage; upload both.
+update="gh-releases-zsync|Yasine8710|orbit|latest-all|Orbit-*-x86_64.AppImage.zsync"
+(cd "$out" && ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream -u "$update" "$app" "Orbit-$version-x86_64.AppImage" >/dev/null 2>&1)
+test -s "$out/Orbit-$version-x86_64.AppImage.zsync"
 
 # .tar.gz
 tgz=$work/$name-$version-x86_64; mkdir -p "$tgz"; cp -a "$root/usr" "$tgz/"
 tar -C "$work" -czf "$out/$name-$version-x86_64.tar.gz" "$name-$version-x86_64"
 
-cd "$out" && sha256sum ./*.deb ./*.rpm ./*.AppImage ./*.tar.gz | sed 's| \./| |' > SHA256SUMS
+cd "$out" && sha256sum ./*.deb ./*.rpm ./*.AppImage ./*.zsync ./*.tar.gz | sed 's| \./| |' > SHA256SUMS
 ls -l "$out"
