@@ -1,0 +1,87 @@
+#!/bin/bash
+# Builds the Linux release files from one release binary: .deb (Ubuntu, Debian, Mint), .rpm (Fedora, openSUSE), AppImage
+# (any distro with WebKitGTK 4.1) and a .tar.gz, plus SHA256SUMS. Build the binary on Ubuntu 22.04 (glibc 2.35) so the
+# files run on 22.04 and newer.
+# usage: scripts/linux-package.sh <orbit binary> <out dir>     (needs dpkg-deb, rpmbuild, ImageMagick, curl)
+set -euo pipefail
+bin=$(realpath "$1"); out=$(realpath -m "$2")
+repo=$(cd "$(dirname "$0")/.." && pwd)
+version=$(tr -d '\r' < "$repo/src/crates/orbit-app/Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
+name=orbit-rs
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+mkdir -p "$out"
+
+# The installed tree, shared by every format.
+root=$work/root
+install -Dm755 "$bin" "$root/usr/bin/$name"
+install -Dm644 "$repo/data/linux/$name.desktop" "$root/usr/share/applications/$name.desktop"
+install -Dm644 "$repo/data/linux/$name.metainfo.xml" "$root/usr/share/metainfo/$name.metainfo.xml"
+install -Dm644 "$repo/LICENSE" "$root/usr/share/doc/$name/copyright"
+for s in 16 24 32 48 64 128 256; do
+    mkdir -p "$root/usr/share/icons/hicolor/${s}x$s/apps"
+    convert "$repo/src/ui/assets/icon.png" -resize "${s}x$s" "$root/usr/share/icons/hicolor/${s}x$s/apps/$name.png"
+done
+kb=$(du -sk "$root/usr" | cut -f1)
+
+# .deb
+deb=$work/deb; cp -a "$root" "$deb"; mkdir -p "$deb/DEBIAN"
+cat > "$deb/DEBIAN/control" <<EOF
+Package: $name
+Version: $version
+Architecture: amd64
+Maintainer: Orbit <https://github.com/Yasine8710/orbit/issues>
+Installed-Size: $kb
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1
+Recommends: tesseract-ocr, speech-dispatcher, gnome-shell-extension-appindicator | plasma-workspace
+Section: utils
+Priority: optional
+Homepage: https://github.com/Yasine8710/orbit
+Description: AI at your cursor
+ Select text in any app, press a shortcut and pick an action from a ring at
+ your cursor: translate, explain, rewrite, summarize and more.
+EOF
+dpkg-deb --root-owner-group -Zxz --build "$deb" "$out/${name}_${version}_amd64.deb" >/dev/null
+
+# .rpm (the files are already built: the spec only lists them)
+rpm=$work/rpm; mkdir -p "$rpm"/{BUILD,RPMS,SPECS}
+cat > "$rpm/SPECS/$name.spec" <<EOF
+Name: $name
+Version: $version
+Release: 1
+Summary: AI at your cursor
+License: MIT
+URL: https://github.com/Yasine8710/orbit
+Requires: webkit2gtk4.1, gtk3, libayatana-appindicator-gtk3
+Recommends: tesseract, speech-dispatcher
+AutoReqProv: no
+%description
+Select text in any app, press a shortcut and pick an action from a ring at your cursor.
+%install
+cp -a $root/. %{buildroot}/
+%files
+/usr/bin/$name
+/usr/share/applications/$name.desktop
+/usr/share/metainfo/$name.metainfo.xml
+/usr/share/doc/$name
+/usr/share/icons/hicolor/*/apps/$name.png
+EOF
+rpmbuild -bb --quiet --define "_topdir $rpm" --define "_build_id_links none" --target x86_64 "$rpm/SPECS/$name.spec" >/dev/null 2>&1
+cp "$rpm"/RPMS/x86_64/*.rpm "$out/$name-$version-1.x86_64.rpm"
+
+# AppImage: WebKitGTK and GTK come from the system, like the .deb. appimagetool is pinned by version and checksum.
+tool=$work/appimagetool
+curl -sSfL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c --quiet
+chmod +x "$tool"
+app=$work/Orbit.AppDir; cp -a "$root" "$app"
+cp "$repo/data/linux/$name.desktop" "$app/"
+cp "$root/usr/share/icons/hicolor/256x256/apps/$name.png" "$app/$name.png"
+printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/%s" "$@"\n' "$name" > "$app/AppRun"; chmod +x "$app/AppRun"
+ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream "$app" "$out/Orbit-$version-x86_64.AppImage" >/dev/null 2>&1
+
+# .tar.gz
+tgz=$work/$name-$version-x86_64; mkdir -p "$tgz"; cp -a "$root/usr" "$tgz/"
+tar -C "$work" -czf "$out/$name-$version-x86_64.tar.gz" "$name-$version-x86_64"
+
+cd "$out" && sha256sum ./*.deb ./*.rpm ./*.AppImage ./*.tar.gz | sed 's| \./| |' > SHA256SUMS
+ls -l "$out"
