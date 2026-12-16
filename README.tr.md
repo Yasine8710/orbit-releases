@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/download-dark.png"><img src="media/readme/download-light.png" height="68" alt="Windows için Orbit’i indir"></picture></a>
+  <a href="../../releases/latest/download/Orbit-RS-Setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/download-dark.png"><img src="media/readme/download-light.png" height="68" alt="Windows için Orbit’i indir"></picture></a>
   &nbsp;
   <a href="https://orbit-sandy-two-36.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/website-dark.png"><img src="media/readme/website-light.png" height="68" alt="Orbit’in web sitesine git"></picture></a>
 </p>
@@ -59,7 +59,7 @@ Ayrıca <img src="media/readme/icon-summarize.svg" width="18" alt=""> **Özetle*
 
 ## Kurulum
 
-1. **[Orbit’i indirin](../../releases/latest)** ve dosyayı açın. Dosya boyutu 5 MB’tan küçüktür.
+1. **[Orbit’i indirin](../../releases/latest/download/Orbit-RS-Setup.exe)** ve dosyayı açın. Dosya boyutu 5 MB’tan küçüktür.
 2. Yükleyici henüz dijital olarak imzalanmadığı için Windows “Windows bilgisayarınızı korudu” uyarısı gösterebilir. Dosyanın kaynağına güveniyorsanız **Ek bilgi** seçeneğine, ardından **Yine de çalıştır** düğmesine tıklayın.
 3. Saatin yanındaki Orbit simgesine çift tıklayın. **Yapay zekâ sağlayıcısı** (AI provider) bölümünü açıp bir sağlayıcı seçin.
 

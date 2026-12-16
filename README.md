@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/download-dark.png"><img src="media/readme/download-light.png" height="68" alt="Download Orbit for Windows"></picture></a>
+  <a href="../../releases/latest/download/Orbit-RS-Setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/download-dark.png"><img src="media/readme/download-light.png" height="68" alt="Download Orbit for Windows"></picture></a>
   &nbsp;
   <a href="https://orbit-sandy-two-36.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="media/readme/website-dark.png"><img src="media/readme/website-light.png" height="68" alt="Visit the Orbit website"></picture></a>
 </p>
@@ -59,7 +59,7 @@ There are also <img src="media/readme/icon-summarize.svg" width="18" alt=""> **S
 
 ## Install
 
-1. **[Download Orbit](../../releases/latest)** and open the file. It is under 5 MB.
+1. **[Download Orbit](../../releases/latest/download/Orbit-RS-Setup.exe)** and open the file. It is under 5 MB.
 2. If Windows says it "protected your PC", click **More info**, then **Run anyway**. The installer is not signed yet.
 3. Double-click the Orbit icon next to the clock, open **AI provider**, and connect an AI:
 
