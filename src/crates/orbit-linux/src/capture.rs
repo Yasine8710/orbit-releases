@@ -1,4 +1,4 @@
-//! Selection capture and replace on X11 (Wayland: #37).
+//! Selection capture and replace on X11, and on Wayland through XWayland (the desktop shares the selections with it).
 //! First the PRIMARY selection, which holds the selected text without touching the clipboard, but only when the app in
 //! front owns it (else it is an old selection from another app). Else Ctrl+C with the clipboard saved and restored, as on
 //! Windows. PRIMARY first also keeps Ctrl+C away from terminals, where it stops the running program.
@@ -35,12 +35,19 @@ impl Capture {
 
     /// Returns the selected text, or "" if nothing could be captured.
     pub fn capture_selection(&self) -> String {
-        if let Some(t) = primary_of_front_app() {
-            return t;
+        // A Wayland app's PRIMARY reaches X through the desktop, which owns it for every such app: it may be another app's.
+        let wayland_app = crate::wayland::active() && crate::wayland::front_window() == 0;
+        if !wayland_app {
+            if let Some(t) = primary_of_front_app() {
+                return t;
+            }
         }
-        // Every terminal puts its selection in PRIMARY, so nothing is selected here, and Ctrl+C would stop the running program.
+        // Every terminal puts its selection in PRIMARY, and Ctrl+C would stop the running program.
         if front_is_terminal() {
-            return String::new();
+            return match wayland_app {
+                true => primary_text().unwrap_or_default(),
+                false => String::new(), // it owned PRIMARY if anything were selected
+            };
         }
         let saved = clipboard::snapshot();
         clipboard::clear();
@@ -77,11 +84,23 @@ impl Capture {
 fn primary_of_front_app() -> Option<String> {
     let s = sel()?;
     let owner = s.owner(AtomEnum::PRIMARY.into())?;
-    let front = keys::grab_foreground() as u32;
-    if !same_client(owner, front, s.resource_mask()) || is_chromium(&x()?.name(owner)) {
+    if !same_client(owner, front(), s.resource_mask()) || is_chromium(&x()?.name(owner)) {
         return None;
     }
-    clipboard::read_text_of(s, AtomEnum::PRIMARY.into()).filter(|t| !t.trim().is_empty())
+    primary_text()
+}
+
+fn primary_text() -> Option<String> {
+    clipboard::read_text_of(sel()?, AtomEnum::PRIMARY.into()).filter(|t| !t.trim().is_empty())
+}
+
+/// The app window the user was in. On Wayland Orbit may hold the keyboard by now, so it is the one noted at the shortcut.
+fn front() -> u32 {
+    if crate::wayland::active() {
+        crate::wayland::front_window()
+    } else {
+        keys::grab_foreground() as u32
+    }
 }
 
 /// Chrome, Edge and every Electron app own selections through a window with this name. They put a selected password in PRIMARY
@@ -91,7 +110,10 @@ fn is_chromium(owner_name: &str) -> bool {
 }
 
 pub(crate) fn front_is_terminal() -> bool {
-    x().is_some_and(|x| is_terminal(&x.class(keys::grab_foreground() as u32)))
+    if crate::wayland::active() && crate::wayland::front_window() == 0 {
+        return crate::wayland::front_app().is_some_and(|a| is_terminal(&a));
+    }
+    x().is_some_and(|x| is_terminal(&x.class(front())))
 }
 
 /// A terminal by its window class (`gnome-terminal-server`, `xterm`, `org.kde.konsole`, `org.gnome.Console`...).

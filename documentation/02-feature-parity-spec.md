@@ -180,60 +180,60 @@ Status values as above. A Wayland cell that cannot reach `done` because the desk
 
 | ID | Feature | X11 | Wayland | Issues |
 |---|---|---|---|---|
-| F-01 | Tray app, single instance | done | todo | #27 |
-| F-02 | Global ring shortcut | done | todo | #30, #35 |
-| F-03 | Selection capture | done | todo | #31, #37 |
-| F-04 | Ring menu | done | todo | #30, #36 |
-| F-05 | Stack menu | done | todo | #30, #36 |
-| F-06 | Action ordering | done | todo | #30 |
-| F-07 | Result card | done | todo | #34 |
-| F-08 | Popup follow and auto-close | done | todo | #34 |
-| F-09 | Follow-up | done | todo | #34 |
-| F-10 | Copy | done | todo | #31, #37 |
-| F-11 | Replace in place | done | todo | #31, #37 |
-| F-12 | Close | done | todo | #34 |
-| F-13 | Paste box | done | todo | #31 |
-| F-14 | Pointer highlight | done | todo | #30 |
-| F-20 | Built-in actions | done | todo | #34 |
-| F-21 | Edit built-ins | done | todo | #34 |
-| F-22 | Custom actions | done | todo | #34 |
-| F-23 | Per-action provider and model | done | todo | #34 |
-| F-24 | Rewrite tone | done | todo | #34 |
-| F-25 | Translate target | done | todo | #34 |
-| F-30 | Anthropic | done | todo | #34 |
-| F-31 | Google Gemini | done | todo | #34 |
-| F-32 | OpenAI | done | todo | #34 |
-| F-33 | Ollama | done | todo | #34 |
-| F-34 | Test connection | done | todo | #34 |
-| F-35 | Key storage | done | todo | #29 |
-| F-36 | Dev key fallback | done | todo | #34 |
-| F-40 | Chat window | done | todo | #34 |
-| F-41 | Chat behavior | done | todo | #34 |
-| F-42 | Chat persistence | done | todo | #34 |
-| F-50 | Read aloud | done | todo | #33 |
-| F-51 | Translate and read | done | todo | #33 |
-| F-52 | TTS engines | done | todo | #33 |
-| F-53 | Voice commands | done | todo | #33 |
-| F-54 | Mic chip and recorder | done | todo | #33 |
-| F-55 | Read voice answers aloud | done | todo | #33 |
-| F-56 | Voice-first Esc | done | todo | #33 |
-| F-60 | Screenshot | done | todo | #32, #37 |
-| F-61 | Screen text | done | todo | #32, #37 |
+| F-01 | Tray app, single instance | done | done | #27 |
+| F-02 | Global ring shortcut | done | done | #30, #35 |
+| F-03 | Selection capture | done | done | #31, #37 |
+| F-04 | Ring menu | done | done | #30, #36 |
+| F-05 | Stack menu | done | done | #30, #36 |
+| F-06 | Action ordering | done | done | #30 |
+| F-07 | Result card | done | done | #34 |
+| F-08 | Popup follow and auto-close | done | done | #34 |
+| F-09 | Follow-up | done | done | #34 |
+| F-10 | Copy | done | done | #31, #37 |
+| F-11 | Replace in place | done | done | #31, #37 |
+| F-12 | Close | done | done | #34 |
+| F-13 | Paste box | done | done | #31 |
+| F-14 | Pointer highlight | done | done | #30 |
+| F-20 | Built-in actions | done | done | #34 |
+| F-21 | Edit built-ins | done | done | #34 |
+| F-22 | Custom actions | done | done | #34 |
+| F-23 | Per-action provider and model | done | done | #34 |
+| F-24 | Rewrite tone | done | done | #34 |
+| F-25 | Translate target | done | done | #34 |
+| F-30 | Anthropic | done | done | #34 |
+| F-31 | Google Gemini | done | done | #34 |
+| F-32 | OpenAI | done | done | #34 |
+| F-33 | Ollama | done | done | #34 |
+| F-34 | Test connection | done | done | #34 |
+| F-35 | Key storage | done | done | #29 |
+| F-36 | Dev key fallback | done | done | #34 |
+| F-40 | Chat window | done | done | #34 |
+| F-41 | Chat behavior | done | done | #34 |
+| F-42 | Chat persistence | done | done | #34 |
+| F-50 | Read aloud | done | done | #33 |
+| F-51 | Translate and read | done | done | #33 |
+| F-52 | TTS engines | done | done | #33 |
+| F-53 | Voice commands | done | done | #33 |
+| F-54 | Mic chip and recorder | done | done | #33 |
+| F-55 | Read voice answers aloud | done | done | #33 |
+| F-56 | Voice-first Esc | done | done | #33 |
+| F-60 | Screenshot | done | done | #32, #37 |
+| F-61 | Screen text | done | done | #32, #37 |
 | F-70 | Trigger | done | todo | #38 |
 | F-71 | Plan and approval | done | todo | #38 |
 | F-72 | Execution loop | done | todo | #38 |
 | F-73 | Safety | done | todo | #38 |
 | F-74 | Gemini vision | done | todo | #38 |
 | F-75 | Visuals | done | todo | #38 |
-| F-80 | Settings window | done | todo | #34 |
-| F-81 | History | done | todo | #34 |
-| F-82 | First-run tutorial | done | todo | #34 |
-| F-83 | Interface languages | done | todo | #34 |
-| F-84 | Themes | done | todo | #28 |
-| F-85 | Start with Windows | done | todo | #29 |
-| F-86 | Update check | done | todo | #29 |
-| F-87 | Navigation and permission lock | done | todo | #33 |
-| F-88 | Logs | done | todo | #29 |
+| F-80 | Settings window | done | done | #34 |
+| F-81 | History | done | done | #34 |
+| F-82 | First-run tutorial | done | done | #34 |
+| F-83 | Interface languages | done | done | #34 |
+| F-84 | Themes | done | done | #28 |
+| F-85 | Start with Windows | done | done | #29 |
+| F-86 | Update check | done | done | #29 |
+| F-87 | Navigation and permission lock | done | done | #33 |
+| F-88 | Logs | done | done | #29 |
 
 Notes on the X11 column (Ubuntu 24.04, GNOME 46 on X11, live runs on 2026-12-15):
 
@@ -248,3 +248,16 @@ Notes on the X11 column (Ubuntu 24.04, GNOME 46 on X11, live runs on 2026-12-15)
 - F-73: Orbit refuses to type where it cannot tell what has the focus. xterm describes nothing to assistive programs, so computer
   control does not type there. In Firefox a page that had the focus before the run counts as protected if it holds a password box.
 - F-35 without a keyring service: keys are not saved and Settings says so; a key from the environment (F-36) still works.
+
+Notes on the Wayland column (Ubuntu 24.04, GNOME 46 on Wayland, live runs on 2026-12-16):
+
+- Orbit's own windows run on XWayland, so they are placed, sized and drawn as on X11; the rest of each row is the X11 code.
+- What Wayland changes, and how Orbit gets it: the global shortcuts become GNOME custom shortcuts that run `orbit --key <id>`
+  (Settings, Keyboard lists them as "Orbit"); a see-through window gives the pointer's position and the ring's wheel and
+  clicks; a 1-pixel window holds the keyboard while the ring, a card or Esc is active; Ctrl+C and Ctrl+V reach Wayland apps
+  through GNOME's remote input; screenshots come from the Screenshot portal.
+- Driven with real keys and clicks in gedit, GNOME Terminal and Chrome (native Wayland): ring at the pointer, wheel, keys, Esc,
+  click away, capture, answer card, replace in place, typing while a card is open, paste box, chat, read aloud with the
+  system voice, push to talk, Screenshot (F-60). A password box in Chrome gives the paste box, as on Windows.
+- F-70 to F-75 (computer control) are `todo`: its mouse and keys use XTest, which reaches X11 apps only.
+- Not checked: KDE and other Wayland desktops, Screen text (F-61) OCR on Wayland, fractional scaling, more than one monitor.

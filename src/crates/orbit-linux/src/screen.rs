@@ -1,4 +1,4 @@
-//! Pointer and monitors on X11 (Wayland: #36). Coordinates are X root pixels, which are physical pixels, as on Windows.
+//! Pointer and monitors on X11; on Wayland the pointer comes from the shield (wayland.rs). Coordinates are X root pixels, which are physical pixels, as on Windows.
 use crate::x11::x;
 use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
@@ -26,6 +26,13 @@ const FALLBACK: Area = Area {
 };
 
 pub fn cursor() -> (f64, f64) {
+    // Over a Wayland app X11 still reports where the pointer last was over an X11 window.
+    if let Some(p) = crate::wayland::active()
+        .then(crate::wayland::pointer)
+        .flatten()
+    {
+        return p;
+    }
     x().and_then(|x| {
         let r = x.conn.query_pointer(x.root).ok()?.reply().ok()?;
         Some((r.root_x as f64, r.root_y as f64))

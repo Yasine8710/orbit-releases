@@ -20,7 +20,7 @@ pub fn set(enabled: bool) -> bool {
 }
 
 /// The file to start: an AppImage is mounted at a new path on every run, so its own path (`$APPIMAGE`) is used instead.
-fn program() -> Option<PathBuf> {
+pub(crate) fn program() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())

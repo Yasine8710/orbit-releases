@@ -1,4 +1,4 @@
-//! Key sending and key state on X11 (Wayland: #35, #37). Shortcut specs from `orbit-core` hold Windows virtual-key codes;
+//! Key sending and key state on X11; to Wayland apps keys go through portal.rs. Shortcut specs from `orbit-core` hold Windows virtual-key codes;
 //! they are mapped here to X keysyms and then to the keycodes of the current keyboard layout.
 use crate::x11::x;
 use std::collections::HashMap;
@@ -112,12 +112,12 @@ pub(crate) fn codes_for(vk: u16) -> Vec<Keycode> {
 }
 
 /// The keys down right now, as a 256-bit keycode map. None without X.
-fn keymap() -> Option<[u8; 32]> {
+pub(crate) fn keymap() -> Option<[u8; 32]> {
     let x = x()?;
     Some(x.conn.query_keymap().ok()?.reply().ok()?.keys)
 }
 
-fn down_in(map: &[u8; 32], code: Keycode) -> bool {
+pub(crate) fn down_in(map: &[u8; 32], code: Keycode) -> bool {
     map[(code / 8) as usize] & (1 << (code % 8)) != 0
 }
 
@@ -128,6 +128,13 @@ pub fn is_down(vk: u16) -> bool {
 /// True only if every key group has at least one key down. A group is a list of alternatives
 /// (for example left or right Ctrl). An empty spec reads as "not held", so a push-to-talk recording ends.
 pub fn held(groups: &[&[u16]]) -> bool {
+    if crate::wayland::active() {
+        match crate::wayland::keyboard_known() {
+            None => return true, // the keyboard is on its way to Orbit: still held until X can tell
+            Some(false) => return false,
+            Some(true) => {}
+        }
+    }
     let Some(m) = keymap() else { return false };
     !groups.is_empty()
         && groups.iter().all(|g| {
@@ -147,9 +154,61 @@ fn fake(code: Keycode, press: bool) {
     }
 }
 
-/// Sends Ctrl+key, with Shift too when `shift`. Alt and Shift are released first, but only if still held (the shortcut that opened Orbit may still be
-/// down), as on Windows.
+/// Modifier keysyms: Shift, Control, Caps Lock, Shift Lock, Meta, Alt, Super, Hyper (left and right), and AltGr.
+fn is_modifier_sym(sym: u32) -> bool {
+    (0xffe1..=0xffee).contains(&sym) || sym == 0xfe03
+}
+
+/// The keysym a key gives, with Shift or without (the first two columns of the layout).
+pub(crate) fn keysym_of(code: Keycode, shift: bool) -> Option<u32> {
+    let r = x()?.conn.get_keyboard_mapping(code, 1).ok()?.reply().ok()?;
+    let col = |i: usize| r.keysyms.get(i).copied().filter(|s| *s != 0);
+    if shift {
+        col(1).or_else(|| col(0))
+    } else {
+        col(0)
+    }
+}
+
+pub(crate) fn is_modifier(code: Keycode) -> bool {
+    keycodes()
+        .iter()
+        .any(|(sym, codes)| is_modifier_sym(*sym) && codes.contains(&code))
+}
+
+pub(crate) fn any_modifier_down() -> bool {
+    keymap().is_some_and(|m| {
+        keycodes()
+            .iter()
+            .filter(|(sym, _)| is_modifier_sym(**sym))
+            .any(|(_, codes)| codes.iter().any(|c| down_in(&m, *c)))
+    })
+}
+
+/// Sends Ctrl+key, with Shift too when `shift`. On Wayland the keys go to the app the user was in: through the desktop portal
+/// to a Wayland app, which X11 cannot reach.
 fn send_ctrl(vk: u16, shift: bool) {
+    if !crate::wayland::active() {
+        return send_ctrl_x(vk, shift);
+    }
+    crate::wayland::in_app(|| {
+        if crate::wayland::front_window() != 0 {
+            return send_ctrl_x(vk, shift);
+        }
+        let Some(&key) = keysyms(vk).first() else {
+            return;
+        };
+        let keys: &[u32] = if shift {
+            &[0xffe3, 0xffe1, key]
+        } else {
+            &[0xffe3, key]
+        };
+        crate::portal::press(keys);
+    });
+}
+
+/// Alt and Shift are released first, but only if still held (the shortcut that opened Orbit may still be down), as on Windows.
+fn send_ctrl_x(vk: u16, shift: bool) {
     let Some(x) = x() else { return };
     let map = keymap().unwrap_or([0; 32]);
     for m in [0x12u16, 0x10] {
@@ -255,6 +314,16 @@ mod tests {
                     .all(|g| g.iter().all(|vk| !keysyms(*vk).is_empty())),
                 "{k}"
             );
+        }
+    }
+
+    #[test]
+    fn modifier_keysyms() {
+        for s in [0xffe1, 0xffe3, 0xffe9, 0xffeb, 0xfe03] {
+            assert!(is_modifier_sym(s), "{s:x}");
+        }
+        for s in [0x63, 0xff1b, 0xffbe, 0x20] {
+            assert!(!is_modifier_sym(s), "{s:x}");
         }
     }
 

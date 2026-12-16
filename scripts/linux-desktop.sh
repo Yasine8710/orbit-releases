@@ -44,6 +44,44 @@ start)
     su $U -c "DISPLAY=:1 wmctrl -m" | head -1
     exec sleep infinity
     ;;
+wayland)
+    # The same desktop as a GNOME Wayland session (Ubuntu's default): headless Mutter with one virtual monitor and XWayland
+    # on :0. Apps run with "run-wl"; screenshots and input go through Mutter's own D-Bus APIs (scripts/linux-wl.py).
+    [ "$(id -u)" = 0 ] || { echo "wayland needs root"; exit 1; }
+    uid=$(id -u $U)
+    systemctl start user@$uid
+    env="XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus"
+    env="$env XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME GNOME_SHELL_SESSION_MODE=ubuntu"
+    env="$env PULSE_SERVER=unix:/mnt/wslg/PulseServer WAYLAND_DISPLAY=wayland-orbit DISPLAY=:0"
+    su $U -c "$env dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP PULSE_SERVER"
+    su $U -c "$env gsettings set org.gnome.desktop.screensaver lock-enabled false; $env gsettings set org.gnome.desktop.session idle-delay 0"
+    su $U -c "$env sh -c 'printf orbit | gnome-keyring-daemon --unlock --foreground --components=secrets' >/tmp/keyring.log 2>&1 &"
+    # WSLg mounts its own read-only /tmp/.X11-unix without the sticky bit, which XWayland refuses.
+    if mount | grep -q " /tmp/.X11-unix type tmpfs (ro"; then umount /tmp/.X11-unix; fi
+    mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+    su $U -c "$env nohup gnome-shell --wayland --headless --virtual-monitor ${W}x${H} --wayland-display=wayland-orbit \
+        >/tmp/shell.log 2>&1 &"
+    for _ in $(seq 100); do [ -S /run/user/$uid/wayland-orbit ] && break; sleep 0.2; done
+    # No gnome-session here, so systemd never reaches graphical-session.target and refuses the GNOME portal: start it by
+    # hand, then the portal front end that finds it on the bus.
+    su $U -c "$env systemctl --user stop xdg-desktop-portal xdg-desktop-portal-gtk" || true
+    su $U -c "$env nohup /usr/libexec/xdg-desktop-portal-gnome >/tmp/portal-gnome.log 2>&1 &"
+    sleep 1
+    su $U -c "$env nohup /usr/libexec/xdg-desktop-portal -r >/tmp/portal.log 2>&1 &"
+    # Runs the custom shortcuts (Settings, Keyboard), which Orbit uses for its global keys on Wayland.
+    su $U -c "$env nohup /usr/libexec/gsd-media-keys >/tmp/media-keys.log 2>&1 &"
+    ls /run/user/$uid/wayland-orbit /tmp/.X11-unix/
+    exec sleep infinity
+    ;;
+run-wl)
+    [ "$(id -u)" = 0 ] || { echo "run-wl needs root"; exit 1; }
+    uid=$(id -u $U)
+    cd /tmp
+    xa=$(ls /run/user/$uid/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
+    exec runuser -u $U -- env HOME=/home/$U USER=$U LANG=C.UTF-8 WAYLAND_DISPLAY=wayland-orbit DISPLAY=:0 XAUTHORITY=$xa \
+        XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus XDG_SESSION_TYPE=wayland \
+        XDG_CURRENT_DESKTOP=ubuntu:GNOME PULSE_SERVER=unix:/mnt/wslg/PulseServer bash -c "$2"
+    ;;
 stop)
     pkill -u $U -f "gnome-shell|gsd-xsettings|gnome-keyring-daemon" || true
     pkill -f "Xvfb :1" || true

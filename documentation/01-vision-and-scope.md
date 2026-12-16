@@ -60,7 +60,7 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | Linux: no Mica; the same solid background Windows 10 gets | Mica is a Windows 11 effect |
 | Linux: computer control does not type in an app that tells assistive programs nothing (xterm) | Orbit cannot rule out a password box there, and unknown counts as one |
 | Linux: in a terminal, Orbit reads the selection without Ctrl+C and replaces with Ctrl+Shift+V | Ctrl+C would stop the running program |
-| Linux on Wayland: a permission prompt the first time for the shortcut, screenshots and sending keys, and a one-time helper (GNOME extension or KWin script) for the cursor position | Wayland only allows these through the desktop's own channels. Any case that still cannot match Windows is listed in the README with what the user gets instead |
+| Linux on Wayland (GNOME): Orbit's shortcuts are GNOME custom shortcuts; GNOME asks once before the first screenshot; its remote-control sign shows for a moment when Orbit sends Ctrl+C or Ctrl+V; while the ring or a card is open Orbit holds the keyboard, and the first key typed into the app is passed on; after a click into another app the ring and card keys stop until Orbit is opened again | Wayland lets apps grab keys, see the pointer and send keys only through the desktop's own channels |
 
 Anything else that differs is a bug.
 
