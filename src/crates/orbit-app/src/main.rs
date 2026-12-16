@@ -127,6 +127,22 @@ enum Target {
     Esc,
 }
 
+impl Target {
+    /// Bound for as long as Orbit runs, heard in every app; the others only while Orbit shows something.
+    #[cfg(target_os = "linux")]
+    fn global(self) -> bool {
+        matches!(
+            self,
+            Target::Ring
+                | Target::Chat
+                | Target::Speak
+                | Target::Translate
+                | Target::Voice
+                | Target::Agent
+        )
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum EscOwner {
     Menu,
@@ -264,7 +280,7 @@ impl App {
         #[cfg(target_os = "linux")]
         {
             let (mods, keysym) = keymap::x11(&hot)?;
-            sys::hotkeys::register(hot.id(), mods, keysym).ok()?;
+            sys::hotkeys::register(hot.id(), mods, keysym, target.global()).ok()?;
         }
         self.keys.insert(hot.id(), hot);
         self.hk.insert(hot.id(), target);
@@ -276,7 +292,7 @@ impl App {
             #[cfg(windows)]
             let _ = self.mgr.unregister(h);
             #[cfg(target_os = "linux")]
-            sys::hotkeys::unregister(h.id());
+            sys::hotkeys::unregister(h.id(), self.hk.get(&id).is_some_and(|t| t.global()));
         }
         self.hk.remove(&id);
     }
@@ -1448,6 +1464,8 @@ fn main() {
         }
         return;
     }
+    #[cfg(target_os = "linux")]
+    sys::wayland::prepare(); // before any other thread and before GTK
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

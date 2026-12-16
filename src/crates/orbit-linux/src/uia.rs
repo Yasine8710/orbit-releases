@@ -308,7 +308,15 @@ impl Uia {
         Uia
     }
 
-    /// Selections come from PRIMARY on X11; AT-SPI selection reads arrive with Wayland (#36).
+    /// The name of the app whose window is active ("gnome-terminal-server", "gedit"). None when accessibility is off.
+    pub fn active_app(&self) -> Option<String> {
+        let (win, _) = windows().into_iter().find(|(_, active)| *active)?;
+        let app = call(&win, ACCESSIBLE, "GetApplication", None, "((so))")
+            .and_then(|v| obj_of(&v.child_value(0)))?;
+        name(&app)
+    }
+
+    /// Selections come from PRIMARY or the clipboard, on X11 and Wayland alike.
     pub fn read(&self, _timeout: Duration) -> String {
         String::new()
     }

@@ -140,6 +140,16 @@ impl Overlay {
             gw.set_focus_on_map(false);
             // Window managers never focus a utility window when it appears.
             gw.set_type_hint(gtk::gdk::WindowTypeHint::Utility);
+            gtk::prelude::WidgetExt::connect_realize(gw, |w| {
+                use gtk::prelude::{Cast, WidgetExt};
+                let xid = w
+                    .window()
+                    .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())
+                    .map(|g| g.xid() as u32);
+                if let Some(xid) = xid {
+                    crate::sys::wayland::never_take_focus(xid);
+                }
+            });
         }
         let ipc = proxy.clone();
         let load = proxy;

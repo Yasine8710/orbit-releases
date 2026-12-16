@@ -1,4 +1,4 @@
-//! Clipboard on X11 (Wayland: #37). Formats are X atoms, so a snapshot keeps every format the copying app offered.
+//! Clipboard on X11; Wayland apps share it with X11 through the desktop. Formats are X atoms, so a snapshot keeps every format the copying app offered.
 use crate::xsel::{sel, snapshot as snap, Items};
 
 /// The format id `text_to_item` uses (X: the UTF8_STRING atom). Kept for the same shape as Windows.

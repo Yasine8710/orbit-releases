@@ -1,4 +1,4 @@
-//! Mouse wheel (and, once armed, left click) for the ring while it is open, on X11 (Wayland: the ring takes input itself, #36).
+//! Mouse wheel (and, once armed, left click) for the ring while it is open, on X11 and, through the Wayland shield, on Wayland.
 //! The ring window is click-through, so it never sees the mouse. A passive grab on the root window for the wheel buttons
 //! (4 and 5) delivers them to Orbit, not to the app under the pointer, only while the ring is open: the same rule as the
 //! Windows hook. The grab lives on its own connection, read by one thread; it ends when the ring closes or Orbit exits.
@@ -90,6 +90,7 @@ pub fn start(sink: impl Fn(MouseEv) + Send + 'static) {
     stop();
     let Some(g) = grab() else { return }; // no X: no wheel; the keys still work
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(sink));
+    crate::wayland::catch_mouse(crate::wayland::active()); // over a Wayland app the grab hears nothing
     set_grab(g, ButtonIndex::M4, true);
     set_grab(g, ButtonIndex::M5, true);
     let _ = g.conn.flush();
@@ -113,6 +114,7 @@ pub fn stop() {
         }
         let _ = g.conn.flush();
     }
+    crate::wayland::catch_mouse(false);
     CLICKS.store(false, Ordering::SeqCst);
     DOWN.store(false, Ordering::SeqCst);
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = None;

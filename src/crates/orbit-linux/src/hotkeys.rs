@@ -64,6 +64,9 @@ pub fn start(sink: impl Fn(u32) + Send + Sync + 'static) {
     if SINK.set(Box::new(sink)).is_err() {
         return;
     }
+    if crate::wayland::active() && crate::gnome::available() {
+        crate::gnome::clear(); // what an Orbit that did not end properly left behind
+    }
     let Some(k) = keys() else { return };
     std::thread::spawn(move || {
         while let Ok(ev) = k.conn.wait_for_event() {
@@ -84,12 +87,29 @@ pub fn start(sink: impl Fn(u32) + Send + Sync + 'static) {
                 }
                 _ => None,
             };
-            if let (Some(id), Some(sink)) = (fire, SINK.get()) {
-                sink(id);
+            if let Some(id) = fire {
+                self::fire(id);
             }
         }
     });
 }
+
+pub(crate) fn fire(id: u32) {
+    if let Some(sink) = SINK.get() {
+        sink(id);
+    }
+}
+
+/// A shortcut pressed while a Wayland app had the keyboard, passed on by `orbit --key <id>` (the desktop runs it).
+pub(crate) fn remote(id: u32) {
+    if GNOME.lock().unwrap().contains(&id) {
+        crate::wayland::before_action();
+        fire(id);
+    }
+}
+
+/// Shortcuts the desktop holds for Orbit (GNOME on Wayland); the rest are X key grabs.
+static GNOME: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 /// The shortcut a press belongs to, once per press (a held key does not repeat it).
 fn press(entries: &mut [Entry], code: Keycode, mods: u16) -> Option<u32> {
@@ -104,7 +124,23 @@ fn press(entries: &mut [Entry], code: Keycode, mods: u16) -> Option<u32> {
 }
 
 /// Grabs `keysym` with `mods` (X modifier bits) for Orbit. Err when the key is not on the keyboard or another app holds it.
-pub fn register(id: u32, mods: u16, keysym: u32) -> Result<(), String> {
+/// `global` keys work in every app at any time; the others only while Orbit shows something (ring, card, Esc). On Wayland
+/// an X grab only hears keys while an X window has the keyboard: global keys become desktop shortcuts there, and Orbit takes
+/// the keyboard while it shows something.
+pub fn register(id: u32, mods: u16, keysym: u32, global: bool) -> Result<(), String> {
+    if crate::wayland::active() && global && crate::gnome::available() {
+        crate::gnome::bind(id, mods, keysym)?;
+        GNOME.lock().unwrap().push(id);
+        return Ok(());
+    }
+    grab(id, mods, keysym)?;
+    if crate::wayland::active() && !global {
+        crate::wayland::key_added(id, keysym);
+    }
+    Ok(())
+}
+
+fn grab(id: u32, mods: u16, keysym: u32) -> Result<(), String> {
     let k = keys().ok_or("No X display.")?;
     let code = *crate::keys::keycodes()
         .get(&keysym)
@@ -140,7 +176,17 @@ pub fn register(id: u32, mods: u16, keysym: u32) -> Result<(), String> {
     Ok(())
 }
 
-pub fn unregister(id: u32) {
+pub fn unregister(id: u32, global: bool) {
+    {
+        let mut gnome = GNOME.lock().unwrap();
+        if let Some(i) = gnome.iter().position(|g| *g == id) {
+            gnome.remove(i);
+            return crate::gnome::unbind(id);
+        }
+    }
+    if crate::wayland::active() && !global && ENTRIES.lock().unwrap().iter().any(|e| e.id == id) {
+        crate::wayland::key_removed();
+    }
     let mut entries = ENTRIES.lock().unwrap();
     let Some(i) = entries.iter().position(|e| e.id == id) else {
         return;

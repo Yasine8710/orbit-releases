@@ -1,4 +1,5 @@
-//! One running Orbit. A second launch asks the first to open Settings, then exits.
+//! One running Orbit. A second launch asks the first to open Settings, then exits. `orbit --key <id>` (a desktop shortcut on
+//! Wayland) passes a shortcut press to it instead.
 //! An abstract Unix socket (Linux only) per user: binding it is the lock, so two launches cannot both win, and the kernel
 //! frees it when Orbit exits, even after a crash (no stale file to clean up).
 use std::io::{BufRead, BufReader, Write};
@@ -8,6 +9,12 @@ use std::sync::OnceLock;
 
 static LISTENER: OnceLock<UnixListener> = OnceLock::new();
 const OPEN_SETTINGS: &str = "open-settings";
+const KEY: &str = "key ";
+
+fn key_arg(args: &[String]) -> Option<u32> {
+    let i = args.iter().position(|a| a == "--key")?;
+    args.get(i + 1)?.parse().ok()
+}
 
 fn name() -> String {
     // SAFETY: getuid has no arguments and cannot fail.
@@ -16,6 +23,16 @@ fn name() -> String {
 
 /// True when this process is the only Orbit. When another is running it is asked to open Settings and false is returned.
 pub fn claim() -> bool {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(id) = key_arg(&args) {
+        // Only a running Orbit can act on a shortcut; a left-over desktop shortcut must not start a new one.
+        if let Ok(addr) = SocketAddr::from_abstract_name(name()) {
+            if let Ok(mut s) = UnixStream::connect_addr(&addr) {
+                let _ = writeln!(s, "{KEY}{id}");
+            }
+        }
+        return false;
+    }
     match claim_named(&name()) {
         Claim::Owner(l) => {
             let _ = LISTENER.set(l);
@@ -63,8 +80,14 @@ fn serve_on(l: &'static UnixListener, on_ask: impl Fn() + Send + 'static) {
             if !same_user(&conn) {
                 continue;
             }
-            if BufReader::new(conn).read_line(&mut line).is_ok() && line.trim() == OPEN_SETTINGS {
+            if BufReader::new(conn).read_line(&mut line).is_err() {
+                continue;
+            }
+            let line = line.trim();
+            if line == OPEN_SETTINGS {
                 on_ask();
+            } else if let Some(id) = line.strip_prefix(KEY).and_then(|n| n.parse().ok()) {
+                crate::hotkeys::remote(id);
             }
         }
     });
@@ -97,6 +120,15 @@ mod tests {
     use super::*;
     use std::sync::mpsc;
     use std::time::Duration;
+
+    #[test]
+    fn a_shortcut_press_is_read_from_the_arguments() {
+        let a = |v: &[&str]| key_arg(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(a(&["--key", "42"]), Some(42));
+        assert_eq!(a(&["--key"]), None);
+        assert_eq!(a(&["--key", "x"]), None);
+        assert_eq!(a(&[]), None);
+    }
 
     #[test]
     fn the_second_launch_asks_the_first_to_open_settings() {

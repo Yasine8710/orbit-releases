@@ -1,4 +1,5 @@
-//! Screen capture on X11 (Wayland: the Screenshot portal, #37): one picture per monitor, taken before any overlay shows.
+//! Screen capture: one picture per monitor, taken before any overlay shows. On X11 straight from the X server; on Wayland,
+//! where X11 sees only its own windows, one picture of the whole desktop from the Screenshot portal, cut per monitor.
 use crate::screen;
 use crate::x11::x;
 pub use orbit_core::shot::Shot;
@@ -6,16 +7,45 @@ use x11rb::protocol::xproto::{ConnectionExt as _, ImageFormat};
 
 /// One picture per monitor, physical pixels.
 pub fn capture_all() -> Vec<Shot> {
+    let desktop = desktop();
     screen::monitor_bounds()
         .into_iter()
-        .filter_map(|(a, _)| grab(a.x as i32, a.y as i32, a.w as u32, a.h as u32))
+        .filter_map(|(a, _)| match &desktop {
+            Some(d) => cut(d, a),
+            None => grab(a.x as i32, a.y as i32, a.w as u32, a.h as u32),
+        })
         .collect()
 }
 
 /// The primary monitor, whole.
 pub fn capture_primary() -> Option<Shot> {
     let (a, _) = screen::primary();
-    grab(a.x as i32, a.y as i32, a.w as u32, a.h as u32)
+    match desktop() {
+        Some(d) => cut(&d, a),
+        None => grab(a.x as i32, a.y as i32, a.w as u32, a.h as u32),
+    }
+}
+
+/// The whole desktop from the portal, on Wayland only.
+fn desktop() -> Option<Shot> {
+    if !crate::wayland::active() {
+        return None;
+    }
+    let (width, height, rgba) = crate::portal::screenshot()?;
+    Some(Shot {
+        x: 0,
+        y: 0,
+        width,
+        height,
+        scale: 1.0,
+        rgba,
+    })
+}
+
+fn cut(d: &Shot, a: screen::Area) -> Option<Shot> {
+    let mut s = d.crop(a.x as u32, a.y as u32, a.w as u32, a.h as u32)?;
+    s.scale = screen::monitor_at(a.x + 1.0, a.y + 1.0).scale;
+    Some(s)
 }
 
 fn grab(x0: i32, y0: i32, w: u32, h: u32) -> Option<Shot> {
