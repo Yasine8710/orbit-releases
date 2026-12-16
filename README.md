@@ -71,6 +71,10 @@ There are also <img src="media/readme/icon-summarize.svg" width="18" alt=""> **S
 
 Orbit itself is free, with no account.
 
+### Linux (pre-release)
+
+Orbit also runs on Linux: Ubuntu 22.04 or newer, Debian 12, Linux Mint 21 and Fedora 40, and other distros through the AppImage. Download the `.deb`, `.rpm` or AppImage from the [1.0.3 pre-release](../../releases/tag/rs-v1.0.3-pre). Its notes show how to install it and what differs from Windows. Computer control works on X11 only for now.
+
 ## Shortcuts
 
 | Keys | What they do |
