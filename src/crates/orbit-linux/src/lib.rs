@@ -15,6 +15,7 @@ pub mod keys;
 pub mod ocr;
 pub mod paths;
 mod portal;
+mod remote;
 pub mod screen;
 pub mod secrets;
 pub mod shell;

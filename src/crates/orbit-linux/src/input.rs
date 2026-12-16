@@ -1,6 +1,8 @@
-//! Real mouse and keyboard for computer control on X11, through XTest, in physical pixels (Wayland: #38 RemoteDesktop portal).
+//! Real mouse and keyboard for computer control, in physical pixels: XTest on X11, GNOME's remote input on Wayland (XTest
+//! there reaches XWayland apps only, so it stays the fallback where GNOME's is missing).
 //! Same commands, timings and refusals as Windows; every command validates its input again here.
 use crate::keys::{codes_for, keysyms};
+use crate::remote::Session;
 use crate::x11::x;
 use std::time::{Duration, Instant};
 use x11rb::connection::Connection;
@@ -25,14 +27,30 @@ fn flush() {
     }
 }
 
-fn move_to(px: i32, py: i32) {
-    fake(MOTION_NOTIFY_EVENT, 0, px, py);
-    flush();
+/// GNOME's remote input when this is a Wayland session that has it.
+fn remote() -> Option<Session> {
+    crate::wayland::active().then(Session::open).flatten()
+}
+
+/// False when GNOME could not put the pointer there (a point on no monitor).
+fn move_to(r: &Option<Session>, px: i32, py: i32) -> bool {
+    match r {
+        Some(s) => s.move_to(px as f64, py as f64),
+        None => {
+            fake(MOTION_NOTIFY_EVENT, 0, px, py);
+            flush();
+            true
+        }
+    }
 }
 
 /// Moves the real pointer in an eased glide the user can watch: 350-900 ms by distance.
 pub fn glide(px: i32, py: i32) {
-    let (sx, sy) = crate::screen::cursor();
+    let r = remote();
+    let (sx, sy) = r
+        .as_ref()
+        .and_then(|_| crate::remote::last())
+        .unwrap_or_else(crate::screen::cursor);
     let (dx, dy) = (px as f64 - sx, py as f64 - sy);
     let ms = (250.0 + (dx * dx + dy * dy).sqrt() * 0.5).clamp(350.0, 900.0);
     let start = Instant::now();
@@ -43,20 +61,28 @@ pub fn glide(px: i32, py: i32) {
         } else {
             1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
         };
-        move_to((sx + dx * e) as i32, (sy + dy * e) as i32);
+        let _ = move_to(&r, (sx + dx * e) as i32, (sy + dy * e) as i32);
         std::thread::sleep(Duration::from_millis(8));
     }
-    move_to(px, py);
+    let _ = move_to(&r, px, py);
 }
 
 pub fn click(px: i32, py: i32, right: bool, count: u32) {
-    move_to(px, py);
+    let r = remote();
+    if !move_to(&r, px, py) {
+        return; // never click wherever the pointer happens to be
+    }
     std::thread::sleep(Duration::from_millis(40));
     let button = if right { 3 } else { 1 };
     for i in 0..count {
-        fake(BUTTON_PRESS_EVENT, button, 0, 0);
-        fake(BUTTON_RELEASE_EVENT, button, 0, 0);
-        flush();
+        if let Some(s) = &r {
+            s.button(right, true);
+            s.button(right, false);
+        } else {
+            fake(BUTTON_PRESS_EVENT, button, 0, 0);
+            fake(BUTTON_RELEASE_EVENT, button, 0, 0);
+            flush();
+        }
         if i + 1 < count {
             std::thread::sleep(Duration::from_millis(60));
         }
@@ -65,6 +91,9 @@ pub fn click(px: i32, py: i32, right: bool, count: u32) {
 
 /// Positive `n` scrolls down (toward the user), as on Windows: X button 5 per notch, 4 for up.
 pub fn scroll(n: i32) {
+    if let Some(s) = remote() {
+        return s.scroll(n);
+    }
     let button = if n > 0 { 5 } else { 4 };
     for _ in 0..n.unsigned_abs() {
         fake(BUTTON_PRESS_EVENT, button, 0, 0);
@@ -106,6 +135,17 @@ fn spare_keycode() -> Option<Keycode> {
 
 /// Types text as key presses, any script, never through the clipboard.
 pub fn type_text(text: &str) {
+    if let Some(s) = remote() {
+        // GNOME finds the key and the Shift level for each keysym itself.
+        // shortcut: GNOME drops characters that are not on the keyboard layout (é on a US layout), unlike Windows; add a
+        // clipboard or input-method route if testers type such text with the agent.
+        for sym in text.chars().filter_map(char_keysym) {
+            s.key(sym, true);
+            s.key(sym, false);
+            std::thread::sleep(Duration::from_millis(12));
+        }
+        return;
+    }
     let (Some(x), Some(spare)) = (x(), spare_keycode()) else {
         return;
     };
@@ -190,6 +230,18 @@ fn combo_keys(combo: &str) -> Result<Vec<u16>, String> {
 
 pub fn press_key(combo: &str) -> Result<(), String> {
     let vks = combo_keys(combo)?;
+    if let Some(s) = remote() {
+        let syms: Option<Vec<u32>> = vks.iter().map(|vk| keysyms(*vk).first().copied()).collect();
+        let syms = syms.ok_or("That key is not on this keyboard layout.")?;
+        for k in &syms {
+            s.key(*k, true);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for k in syms.iter().rev() {
+            s.key(*k, false);
+        }
+        return Ok(());
+    }
     let codes: Option<Vec<Keycode>> = vks
         .iter()
         .map(|vk| codes_for(*vk).first().copied())
@@ -217,7 +269,11 @@ pub fn foreground() -> Option<(String, bool)> {
         .copied()
         .unwrap_or(0);
     if win == 0 {
-        return Some((String::new(), true));
+        // A Wayland app has the keyboard: X11 knows nothing of it, the accessibility bus does.
+        let pid = crate::wayland::active()
+            .then(|| crate::uia::Uia.active_pid())
+            .flatten();
+        return Some(pid_program(pid));
     }
     let pid_atom = x.atom("_NET_WM_PID")?;
     let pid = x
@@ -235,12 +291,14 @@ pub fn foreground() -> Option<(String, bool)> {
         .ok()?
         .value32()
         .and_then(|mut v| v.next());
-    let Some(pid) = pid else {
-        return Some((String::new(), true));
-    };
-    match std::fs::read_link(format!("/proc/{pid}/exe")) {
-        Ok(path) => Some((program_name(&path), false)),
-        Err(_) => Some((String::new(), true)),
+    Some(pid_program(pid))
+}
+
+/// The program name of a process, and whether Orbit may not look into it (unknown, another user's or root's).
+fn pid_program(pid: Option<u32>) -> (String, bool) {
+    match pid.map(|p| std::fs::read_link(format!("/proc/{p}/exe"))) {
+        Some(Ok(path)) => (program_name(&path), false),
+        _ => (String::new(), true),
     }
 }
 
