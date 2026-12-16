@@ -316,6 +316,26 @@ impl Uia {
         name(&app)
     }
 
+    /// The process of the app whose window is active, from its connection to the accessibility bus.
+    pub fn active_pid(&self) -> Option<u32> {
+        let (win, _) = windows().into_iter().find(|(_, active)| *active)?;
+        bus()?
+            .call_sync(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "GetConnectionUnixProcessID",
+                Some(&(win.0.as_str(),).to_variant()),
+                Some(VariantTy::new("(u)").ok()?),
+                gio::DBusCallFlags::NONE,
+                500,
+                gio::Cancellable::NONE,
+            )
+            .ok()?
+            .child_value(0)
+            .get::<u32>()
+    }
+
     /// Selections come from PRIMARY or the clipboard, on X11 and Wayland alike.
     pub fn read(&self, _timeout: Duration) -> String {
         String::new()
