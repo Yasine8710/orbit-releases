@@ -161,8 +161,14 @@ impl App {
                 }
             }
             Ok(Some(mut rel)) => {
-                if cfg!(target_os = "linux") || crate::sys::paths::portable_data().is_some() {
-                    // The Windows installer cannot update a portable copy or Linux: only point to the release page.
+                #[cfg(target_os = "linux")]
+                {
+                    // Linux updates through the user's own package tool: point to the file Orbit was installed from.
+                    rel.sha256 = None;
+                    rel.download = orbit_core::update::linux_download(&rel, linux_package());
+                }
+                if crate::sys::paths::portable_data().is_some() {
+                    // The Windows installer cannot update a portable copy: only point to the release page.
                     rel.sha256 = None;
                     rel.download = rel.page.clone();
                 }
@@ -296,6 +302,24 @@ impl App {
     fn finish_tray_tip(&mut self, tip: &str) {
         let _ = self.tray.set_tooltip(Some(tip));
     }
+}
+
+/// How this copy was installed: an AppImage sets APPIMAGE, the packages put the binary in /usr/bin and dpkg lists its files.
+#[cfg(target_os = "linux")]
+fn linux_package() -> Option<orbit_core::update::LinuxPackage> {
+    use orbit_core::update::LinuxPackage;
+    use std::path::Path;
+    if std::env::var_os("APPIMAGE").is_some() {
+        return Some(LinuxPackage::AppImage);
+    }
+    if std::env::current_exe().ok()? != Path::new("/usr/bin/orbit-rs") {
+        return None; // the .tar.gz or a build: the release page
+    }
+    Some(if Path::new("/var/lib/dpkg/info/orbit-rs.list").exists() {
+        LinuxPackage::Deb
+    } else {
+        LinuxPackage::Rpm
+    })
 }
 
 fn now_ms() -> i64 {
