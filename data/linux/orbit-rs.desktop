@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Orbit
+GenericName=AI assistant
+Comment=AI at your cursor: select text, press a shortcut, pick an action
+Exec=orbit-rs
+Icon=orbit-rs
+Terminal=false
+Categories=Utility;TextTools;
+Keywords=AI;assistant;translate;rewrite;chat;
+StartupNotify=false

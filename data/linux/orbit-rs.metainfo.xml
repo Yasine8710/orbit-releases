@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>orbit-rs</id>
+  <name>Orbit</name>
+  <summary>AI at your cursor</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Select text in any app, press a shortcut, and pick an action from a ring at your cursor: translate, explain, rewrite,
+    summarize, fix grammar and more. Orbit also reads text aloud, takes voice commands, reads text from the screen and
+    chats with the AI provider you choose (Anthropic, Google Gemini, OpenAI, Ollama or any OpenAI-compatible server).</p>
+  </description>
+  <launchable type="desktop-id">orbit-rs.desktop</launchable>
+  <url type="homepage">https://github.com/Yasine8710/orbit</url>
+  <url type="bugtracker">https://github.com/Yasine8710/orbit/issues</url>
+  <content_rating type="oars-1.1"/>
+</component>
