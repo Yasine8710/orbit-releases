@@ -34,12 +34,19 @@ pub enum LinuxPackage {
 }
 
 impl LinuxPackage {
-    /// The file name `scripts/linux-package.sh` gives this package.
-    pub fn file(self, version: &str) -> String {
+    /// The file name `scripts/linux-package.sh` gives this package. `arch` is Rust's name (`x86_64`, `aarch64`).
+    pub fn file(self, version: &str, arch: &str) -> String {
         match self {
-            LinuxPackage::Deb => format!("orbit-rs_{version}_amd64.deb"),
-            LinuxPackage::Rpm => format!("orbit-rs-{version}-1.x86_64.rpm"),
-            LinuxPackage::AppImage => format!("Orbit-{version}-x86_64.AppImage"),
+            LinuxPackage::Deb => {
+                let deb = match arch {
+                    "x86_64" => "amd64",
+                    "aarch64" => "arm64",
+                    a => a,
+                };
+                format!("orbit-rs_{version}_{deb}.deb")
+            }
+            LinuxPackage::Rpm => format!("orbit-rs-{version}-1.{arch}.rpm"),
+            LinuxPackage::AppImage => format!("Orbit-{version}-{arch}.AppImage"),
         }
     }
 }
@@ -47,7 +54,7 @@ impl LinuxPackage {
 /// The link to this package's file in the release, or the release page when the release does not carry it.
 pub fn linux_download(r: &Release, package: Option<LinuxPackage>) -> String {
     package
-        .map(|p| format!("/{}", p.file(&r.version)))
+        .map(|p| format!("/{}", p.file(&r.version, std::env::consts::ARCH)))
         .and_then(|end| r.files.iter().find(|u| u.ends_with(&end)))
         .unwrap_or(&r.page)
         .clone()
@@ -279,25 +286,49 @@ mod tests {
     #[test]
     fn linux_links_the_file_it_was_installed_from() {
         let mut o = release("rs-v1.1.0", false, None);
-        for name in ["orbit-rs_1.1.0_amd64.deb", "Orbit-1.1.0-x86_64.AppImage"] {
+        let arch = std::env::consts::ARCH;
+        let deb = LinuxPackage::Deb.file("1.1.0", arch);
+        let app = LinuxPackage::AppImage.file("1.1.0", arch);
+        let rpm = LinuxPackage::Rpm.file("1.1.0", arch);
+        for name in [&deb, &app] {
             let url = format!("{REPO}releases/download/rs-v1.1.0/{name}");
             o["assets"]
                 .as_array_mut()
                 .unwrap()
                 .push(json!({"name": name, "browser_download_url": url}));
         }
-        o["assets"].as_array_mut().unwrap().push(json!({"name": "orbit-rs-1.1.0-1.x86_64.rpm", "browser_download_url": "https://evil.example/orbit-rs-1.1.0-1.x86_64.rpm"}));
+        o["assets"].as_array_mut().unwrap().push(
+            json!({"name": rpm, "browser_download_url": format!("https://evil.example/{rpm}")}),
+        );
         let r = parse_release(&o).unwrap();
-        assert!(linux_download(&r, Some(LinuxPackage::Deb))
-            .ends_with("/rs-v1.1.0/orbit-rs_1.1.0_amd64.deb"));
-        assert!(linux_download(&r, Some(LinuxPackage::AppImage))
-            .ends_with("/Orbit-1.1.0-x86_64.AppImage"));
+        assert!(linux_download(&r, Some(LinuxPackage::Deb)).ends_with(&format!("/rs-v1.1.0/{deb}")));
+        assert!(linux_download(&r, Some(LinuxPackage::AppImage)).ends_with(&format!("/{app}")));
         assert_eq!(
             linux_download(&r, Some(LinuxPackage::Rpm)),
             r.page,
             "a link outside the repo is never offered"
         );
         assert_eq!(linux_download(&r, None), r.page);
+    }
+
+    #[test]
+    fn linux_file_names_follow_the_arch() {
+        assert_eq!(
+            LinuxPackage::Deb.file("1.0.4", "x86_64"),
+            "orbit-rs_1.0.4_amd64.deb"
+        );
+        assert_eq!(
+            LinuxPackage::Deb.file("1.0.4", "aarch64"),
+            "orbit-rs_1.0.4_arm64.deb"
+        );
+        assert_eq!(
+            LinuxPackage::Rpm.file("1.0.4", "aarch64"),
+            "orbit-rs-1.0.4-1.aarch64.rpm"
+        );
+        assert_eq!(
+            LinuxPackage::AppImage.file("1.0.4", "aarch64"),
+            "Orbit-1.0.4-aarch64.AppImage"
+        );
     }
 
     #[test]
