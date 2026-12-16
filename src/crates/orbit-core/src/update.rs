@@ -21,6 +21,36 @@ pub struct Release {
     pub download: String,
     /// Lower-case hex SHA-256 of the installer, when GitHub published one.
     pub sha256: Option<String>,
+    /// Download links of every file of the release, all inside the repo.
+    pub files: Vec<String>,
+}
+
+/// How Orbit was installed on Linux, so an update notice can link the file that updates it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinuxPackage {
+    Deb,
+    Rpm,
+    AppImage,
+}
+
+impl LinuxPackage {
+    /// The file name `scripts/linux-package.sh` gives this package.
+    pub fn file(self, version: &str) -> String {
+        match self {
+            LinuxPackage::Deb => format!("orbit-rs_{version}_amd64.deb"),
+            LinuxPackage::Rpm => format!("orbit-rs-{version}-1.x86_64.rpm"),
+            LinuxPackage::AppImage => format!("Orbit-{version}-x86_64.AppImage"),
+        }
+    }
+}
+
+/// The link to this package's file in the release, or the release page when the release does not carry it.
+pub fn linux_download(r: &Release, package: Option<LinuxPackage>) -> String {
+    package
+        .map(|p| format!("/{}", p.file(&r.version)))
+        .and_then(|end| r.files.iter().find(|u| u.ends_with(&end)))
+        .unwrap_or(&r.page)
+        .clone()
 }
 
 fn version_re() -> &'static Regex {
@@ -54,14 +84,24 @@ pub fn parse_release(o: &Value) -> Option<Release> {
         return None;
     }
     let want = format!("Orbit-RS-Setup-{version}.exe");
-    let asset = o["assets"].as_array().and_then(|a| {
-        a.iter().find(|a| {
-            a["name"] == want.as_str()
-                && a["browser_download_url"]
-                    .as_str()
-                    .is_some_and(|u| u.starts_with(&format!("{REPO}releases/download/")))
-        })
-    });
+    let inside = |a: &&Value| {
+        a["browser_download_url"]
+            .as_str()
+            .is_some_and(|u| u.starts_with(&format!("{REPO}releases/download/")))
+    };
+    let assets = o["assets"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let asset = assets
+        .iter()
+        .filter(inside)
+        .find(|a| a["name"] == want.as_str());
+    let files = assets
+        .iter()
+        .filter(inside)
+        .filter_map(|a| a["browser_download_url"].as_str().map(String::from))
+        .collect();
     let sha256 = asset
         .and_then(|a| a["digest"].as_str())
         .and_then(|d| d.strip_prefix("sha256:"))
@@ -75,6 +115,7 @@ pub fn parse_release(o: &Value) -> Option<Release> {
             .unwrap_or(page)
             .into(),
         sha256,
+        files,
     })
 }
 
@@ -233,6 +274,30 @@ mod tests {
             .unwrap()
             .sha256
             .is_none());
+    }
+
+    #[test]
+    fn linux_links_the_file_it_was_installed_from() {
+        let mut o = release("rs-v1.1.0", false, None);
+        for name in ["orbit-rs_1.1.0_amd64.deb", "Orbit-1.1.0-x86_64.AppImage"] {
+            let url = format!("{REPO}releases/download/rs-v1.1.0/{name}");
+            o["assets"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"name": name, "browser_download_url": url}));
+        }
+        o["assets"].as_array_mut().unwrap().push(json!({"name": "orbit-rs-1.1.0-1.x86_64.rpm", "browser_download_url": "https://evil.example/orbit-rs-1.1.0-1.x86_64.rpm"}));
+        let r = parse_release(&o).unwrap();
+        assert!(linux_download(&r, Some(LinuxPackage::Deb))
+            .ends_with("/rs-v1.1.0/orbit-rs_1.1.0_amd64.deb"));
+        assert!(linux_download(&r, Some(LinuxPackage::AppImage))
+            .ends_with("/Orbit-1.1.0-x86_64.AppImage"));
+        assert_eq!(
+            linux_download(&r, Some(LinuxPackage::Rpm)),
+            r.page,
+            "a link outside the repo is never offered"
+        );
+        assert_eq!(linux_download(&r, None), r.page);
     }
 
     #[test]
