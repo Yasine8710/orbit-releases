@@ -32,14 +32,14 @@ fn remote() -> Option<Session> {
     crate::wayland::active().then(Session::open).flatten()
 }
 
-fn move_to(r: &Option<Session>, px: i32, py: i32) {
+/// False when GNOME could not put the pointer there (a point on no monitor).
+fn move_to(r: &Option<Session>, px: i32, py: i32) -> bool {
     match r {
-        Some(s) => {
-            s.move_to(px as f64, py as f64);
-        }
+        Some(s) => s.move_to(px as f64, py as f64),
         None => {
             fake(MOTION_NOTIFY_EVENT, 0, px, py);
             flush();
+            true
         }
     }
 }
@@ -61,15 +61,17 @@ pub fn glide(px: i32, py: i32) {
         } else {
             1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
         };
-        move_to(&r, (sx + dx * e) as i32, (sy + dy * e) as i32);
+        let _ = move_to(&r, (sx + dx * e) as i32, (sy + dy * e) as i32);
         std::thread::sleep(Duration::from_millis(8));
     }
-    move_to(&r, px, py);
+    let _ = move_to(&r, px, py);
 }
 
 pub fn click(px: i32, py: i32, right: bool, count: u32) {
     let r = remote();
-    move_to(&r, px, py);
+    if !move_to(&r, px, py) {
+        return; // never click wherever the pointer happens to be
+    }
     std::thread::sleep(Duration::from_millis(40));
     let button = if right { 3 } else { 1 };
     for i in 0..count {

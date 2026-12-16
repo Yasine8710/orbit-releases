@@ -178,6 +178,9 @@ impl Session {
         .str()?
         .to_owned();
         s.mons = monitors(&s.bus);
+        if s.mons.is_empty() {
+            return None; // no point could be reached: XTest then
+        }
         for m in &s.mons {
             let args =
                 Variant::tuple_from_iter([m.connector.to_variant(), VariantDict::new(None).end()]);
