@@ -40,6 +40,7 @@ pub enum TriggerMode {
     AltRight,
     CtrlRight,
     Middle,
+    RightHold,
 }
 
 type Sink = Box<dyn Fn(MouseEv) + Send>;
