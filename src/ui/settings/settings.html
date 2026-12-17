@@ -315,6 +315,10 @@
           <label class="name" for="model">Model<small id="modelhint">Empty uses the default</small></label>
           <div class="ctl"><select id="msel" data-notr hidden aria-label="Models on this server"></select><input id="model" dir="ltr" maxlength="200" autocomplete="off" spellcheck="false" /></div>
         </div>
+        <div class="row" id="keeprow" hidden>
+          <label class="name" for="keepalive">Keep model loaded<small>How long Ollama holds the model in memory after an answer. Orbit always frees it when you quit</small></label>
+          <div class="ctl"><select id="keepalive" style="width:180px"><option value="">Ollama default</option><option value="0">Free it right away</option><option value="15m">15 minutes</option><option value="1h">1 hour</option></select></div>
+        </div>
         <div class="row" id="keyrow">
           <label class="name" for="key">API key <span id="keystate" class="state"></span></label>
           <div class="ctl"><input id="key" dir="ltr" type="password" autocomplete="off" placeholder="Paste key" /><button id="setkey" class="pill primary" type="button">Save</button></div>
@@ -642,6 +646,7 @@
     $("keyrow").hidden = local;
     $("keynote").hidden = local || custom;
     $("localnote").hidden = !local;
+    $("keeprow").hidden = !local;
     $("urlrow").hidden = !custom;
     $("modelhint").hidden = custom; // Custom has no default model
     $("customnote").hidden = !custom;
@@ -740,6 +745,7 @@
     for (const k of Object.keys(sc)) { sc[k].last = d.settings[k]; renderKeys(k); }
     $("model").value = d.settings.model;
     $("curl").value = savedUrl = d.settings.customUrl || "";
+    $("keepalive").value = d.settings.ollamaKeepAlive;
     $("autostart").checked = d.settings.autoStart && !d.portable;
     $("autostart").disabled = d.portable;
     $("history").checked = d.settings.history;
@@ -942,6 +948,7 @@
       provider,
       model: $("model").value,
       customUrl: urlToSave(),
+      ollamaKeepAlive: $("keepalive").value,
       autoStart: $("autostart").checked,
       history: $("history").checked,
       theme: $("theme").value,
@@ -999,6 +1006,7 @@
   $("theme").onchange = save;
   $("popupfollow").onchange = save;
   $("menustyle").onchange = save;
+  $("keepalive").onchange = save;
   $("rewritetone").onchange = save;
   const UPD = (s) => ({
     checking: "Checking...",

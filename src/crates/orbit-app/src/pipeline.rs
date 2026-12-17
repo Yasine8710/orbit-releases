@@ -156,7 +156,11 @@ fn build_provider(
         ProviderId::Gemini => Box::new(Gemini::new(store.key("gemini"), &model)),
         ProviderId::Openai => Box::new(OpenAi::new(store.key("openai"), &model)),
         ProviderId::Anthropic => Box::new(Anthropic::new(store.key("anthropic"), &model)),
-        ProviderId::Ollama => Box::new(Ollama::new(&model)), // local, no key
+        ProviderId::Ollama => {
+            let mut o = Ollama::new(&model); // local, no key
+            o.keep_alive = store.load_settings().ollama_keep_alive;
+            Box::new(o)
+        }
         ProviderId::Custom => {
             let base = store.load_settings().custom_url;
             if base.is_empty() || model.is_empty() {

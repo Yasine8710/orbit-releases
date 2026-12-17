@@ -4,15 +4,24 @@ use async_trait::async_trait;
 use orbit_core::chat::{message_parts, AttachmentKind, ChatMessage, Role};
 use orbit_core::prompts::CompletionRequest;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 use std::time::Duration;
 
 pub const DEFAULT_URL: &str = "http://127.0.0.1:11434";
 /// Local models can be slow, especially on first load.
 const TIMEOUT: Duration = Duration::from_secs(120);
 
+/// Quitting Orbit waits at most this long for Ollama.
+const UNLOAD_TIMEOUT: Duration = Duration::from_secs(2);
+/// Every (server, model) Orbit asked for since it started: only these are unloaded at exit.
+static USED: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+
 pub struct Ollama {
     pub model: String,
     pub base: String,
+    /// How long Ollama keeps the model loaded after an answer (`15m`); empty leaves it to Ollama.
+    pub keep_alive: String,
     client: reqwest::Client,
 }
 
@@ -38,20 +47,48 @@ pub fn is_loopback_url(url: &str) -> bool {
     matches!(host.as_str(), "127.0.0.1" | "localhost" | "[::1]")
 }
 
+fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("client")
+}
+
+/// Frees the memory of the models Orbit used, for when Orbit quits. The Ollama server keeps running: other apps may use it.
+pub async fn unload_used() {
+    let used = std::mem::take(&mut *USED.lock().unwrap());
+    unload(used).await;
+}
+
+async fn unload(used: BTreeSet<(String, String)>) {
+    if used.is_empty() {
+        return;
+    }
+    let client = client();
+    // No prompt and keep_alive 0: Ollama unloads the model, and never loads one for this.
+    let all = async {
+        for (base, model) in used {
+            let _ = client
+                .post(format!("{base}/api/generate"))
+                .json(&json!({ "model": model, "keep_alive": 0 }))
+                .send()
+                .await;
+        }
+    };
+    let _ = tokio::time::timeout(UNLOAD_TIMEOUT, all).await;
+}
+
 impl Ollama {
     pub fn new(model: &str) -> Self {
         Self::with_base(model, DEFAULT_URL)
     }
 
     pub fn with_base(model: &str, base: &str) -> Self {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .expect("client");
         Ollama {
             model: model.into(),
             base: base.trim_end_matches('/').into(),
-            client,
+            keep_alive: String::new(),
+            client: client(),
         }
     }
 
@@ -61,15 +98,22 @@ impl Ollama {
         on_delta: Option<OnDelta<'_>>,
     ) -> Result<String, ProviderError> {
         let streaming = on_delta.is_some();
+        let mut body = json!({
+            "model": self.model,
+            "stream": streaming,
+            "options": { "num_predict": crate::max_tokens(req) },
+            "messages": messages(req),
+        });
+        if !self.keep_alive.is_empty() {
+            body["keep_alive"] = json!(self.keep_alive);
+        }
+        USED.lock()
+            .unwrap()
+            .insert((self.base.clone(), self.model.clone()));
         let res = self
             .client
             .post(format!("{}/api/chat", self.base))
-            .json(&json!({
-                "model": self.model,
-                "stream": streaming,
-                "options": { "num_predict": crate::max_tokens(req) },
-                "messages": messages(req),
-            }))
+            .json(&body)
             .send()
             .await
             .map_err(|_| {
@@ -195,7 +239,7 @@ impl Provider for Ollama {
 mod tests {
     use super::*;
     use crate::complete;
-    use crate::testutil::serve;
+    use crate::testutil::{serve, serve_capture};
 
     fn req() -> CompletionRequest {
         CompletionRequest {
@@ -255,6 +299,47 @@ mod tests {
                 .unwrap(),
             "Hello"
         );
+    }
+
+    #[tokio::test]
+    async fn keep_alive_is_sent_only_when_chosen() {
+        for (keep, sent) in [("", false), ("15m", true)] {
+            let (base, seen) =
+                serve_capture("200 OK", br#"{"message":{"content":"Hi"}}"#.to_vec()).await;
+            let mut o = Ollama::with_base("m", &base);
+            o.keep_alive = keep.into();
+            complete(&o, &req(), &CancellationToken::new(), None)
+                .await
+                .unwrap();
+            let r = seen.lock().unwrap()[0].clone();
+            assert_eq!(r.contains("\"keep_alive\":\"15m\""), sent, "{r}");
+            assert_eq!(r.contains("keep_alive"), sent, "{r}");
+            let used = USED.lock().unwrap();
+            assert!(used.contains(&(base, "m".to_string())), "remembered");
+        }
+    }
+
+    #[tokio::test]
+    async fn quitting_unloads_each_used_model() {
+        let (base, seen) = serve_capture("200 OK", b"{}".to_vec()).await;
+        unload([(base.clone(), "a".into()), (base, "b".into())].into()).await;
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        for (r, model) in seen.iter().zip(["a", "b"]) {
+            assert!(r.starts_with("POST /api/generate "), "{r}");
+            let body: Value = serde_json::from_str(r.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+            assert_eq!(body, json!({ "model": model, "keep_alive": 0 }));
+        }
+    }
+
+    #[tokio::test]
+    async fn quitting_does_not_hang_on_a_silent_server() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap()); // accepts, never answers
+        let t = std::time::Instant::now();
+        unload([(base, "m".into())].into()).await;
+        assert!(t.elapsed() < UNLOAD_TIMEOUT + Duration::from_secs(1));
+        unload([("http://127.0.0.1:1".into(), "m".into())].into()).await; // not running: no panic
     }
 
     #[tokio::test]
