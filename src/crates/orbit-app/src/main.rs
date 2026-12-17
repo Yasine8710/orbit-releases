@@ -383,6 +383,7 @@ impl App {
             MouseTrigger::AltRight => wheel::TriggerMode::AltRight,
             MouseTrigger::CtrlRight => wheel::TriggerMode::CtrlRight,
             MouseTrigger::Middle => wheel::TriggerMode::Middle,
+            MouseTrigger::RightHold => wheel::TriggerMode::RightHold,
         };
         let proxy = self.proxy.clone();
         wheel::configure(cfg.selection_button, mode, move |e| {

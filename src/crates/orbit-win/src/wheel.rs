@@ -1,6 +1,6 @@
 //! Low-level mouse hook (`WH_MOUSE_LL`), installed only while needed:
 //! 1. Wheel scrolling, click-after-wheel and outside-click dismissal while the Ring/Stack menu is open
-//! 2. Opt-in quick mouse trigger (`Alt+Right`, `Ctrl+Right`, or `Middle-click`) to open the menu
+//! 2. Opt-in quick mouse trigger (`Alt+Right`, `Ctrl+Right`, `Middle-click`, or holding the right button) to open the menu
 //! 3. Opt-in drag / double-click selection detection for the floating selection badge
 //! 4. Outside-click / wheel dismissal for the floating selection badge
 //!
@@ -9,9 +9,9 @@ use crate::keys;
 use std::cell::{Cell, RefCell};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK, MSLLHOOKSTRUCT,
-    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEWHEEL,
-    WM_RBUTTONDOWN, WM_RBUTTONUP,
+    CallNextHookEx, KillTimer, SetTimer, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK,
+    LLMHF_INJECTED, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
+    WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +20,13 @@ pub enum TriggerMode {
     AltRight,
     CtrlRight,
     Middle,
+    /// Hold the right button: a press shorter than `HOLD` is replayed as a normal right click.
+    RightHold,
 }
+
+/// How long the right button must stay down to open the menu, and how far it may move before it counts as a drag.
+const HOLD_MS: u32 = 350;
+const HOLD_SLOP: i32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectI {
@@ -80,6 +86,56 @@ thread_local! {
     static SWALLOW_M: Cell<bool> = const { Cell::new(false) };
     static DOWN_POS: Cell<Option<Press>> = const { Cell::new(None) };
     static LAST_UP: Cell<Option<Press>> = const { Cell::new(None) };
+    /// A right press held back for `RightHold`: where it went down, and whether the menu already opened for it.
+    static HOLD: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+    static HOLD_FIRED: Cell<bool> = const { Cell::new(false) };
+    static HOLD_TIMER: Cell<usize> = const { Cell::new(0) };
+    /// Right-button events Orbit is replaying itself; the hook lets exactly these through.
+    static REPLAY: Cell<u8> = const { Cell::new(0) };
+}
+
+fn hold_cancel_timer() {
+    let id = HOLD_TIMER.with(|c| c.replace(0));
+    if id != 0 {
+        // SAFETY: a thread timer this module set; killing it twice is harmless.
+        let _ = unsafe { KillTimer(None, id) };
+    }
+}
+
+/// The held press lasted `HOLD_MS`: open the menu where it went down.
+unsafe extern "system" fn hold_tick(_: windows::Win32::Foundation::HWND, _: u32, _: usize, _: u32) {
+    hold_cancel_timer();
+    if let Some((x, y)) = HOLD.with(Cell::get) {
+        HOLD_FIRED.with(|c| c.set(true));
+        send(MouseEv::QuickOpen(x, y));
+    }
+}
+
+/// Sends the held-back right press (and its release) on to the app, as if Orbit had not been there.
+fn replay_right(down: bool, up: bool) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+        MOUSEINPUT,
+    };
+    let ev = |flags| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    };
+    let mut list = vec![];
+    if down {
+        list.push(ev(MOUSEEVENTF_RIGHTDOWN));
+    }
+    if up {
+        list.push(ev(MOUSEEVENTF_RIGHTUP));
+    }
+    REPLAY.with(|c| c.set(list.len() as u8));
+    // SAFETY: a slice of fully initialised INPUT structs.
+    unsafe { SendInput(&list, std::mem::size_of::<INPUT>() as i32) };
 }
 
 fn needs_hook() -> bool {
@@ -104,6 +160,9 @@ fn sync_hook() {
         }
         SWALLOW_R.with(|c| c.set(false));
         SWALLOW_M.with(|c| c.set(false));
+        hold_cancel_timer();
+        HOLD.with(|c| c.set(None));
+        HOLD_FIRED.with(|c| c.set(false));
         DOWN_POS.with(|c| c.set(None));
         CLICKS.with(|c| c.set(false));
         DOWN.with(|c| c.set(false));
@@ -186,7 +245,7 @@ fn trigger_pressed(mode: TriggerMode) -> bool {
         TriggerMode::CtrlRight => {
             keys::is_down(VK_CTRL) && !keys::is_down(VK_ALT) && !keys::is_down(VK_SHIFT)
         }
-        TriggerMode::Off | TriggerMode::Middle => false,
+        TriggerMode::Off | TriggerMode::Middle | TriggerMode::RightHold => false,
     }
 }
 
@@ -228,7 +287,45 @@ fn handle_rbutton_down(x: i32, y: i32, badge: Option<RectI>) -> bool {
     if badge.is_some() {
         send(MouseEv::DismissBadge);
     }
+    if TRIGGER.with(Cell::get) == TriggerMode::RightHold
+        && !keys::is_down(VK_CTRL)
+        && !keys::is_down(VK_ALT)
+        && !keys::is_down(VK_SHIFT)
+    {
+        hold_cancel_timer();
+        HOLD.with(|c| c.set(Some((x, y))));
+        HOLD_FIRED.with(|c| c.set(false));
+        // SAFETY: a thread timer; `hold_tick` runs from this thread's message loop.
+        let id = unsafe { SetTimer(None, 0, HOLD_MS, Some(hold_tick)) };
+        HOLD_TIMER.with(|c| c.set(id));
+        return true;
+    }
     false
+}
+
+/// The held right button let go: swallow it if the menu opened, otherwise hand the whole click to the app.
+fn handle_rbutton_up() -> bool {
+    if HOLD.with(Cell::take).is_none() {
+        return false;
+    }
+    hold_cancel_timer();
+    if !HOLD_FIRED.with(|c| c.replace(false)) {
+        replay_right(true, true);
+    }
+    true
+}
+
+/// Moving while the right button is held back means a drag: give the press to the app now and stop waiting.
+fn handle_move(x: i32, y: i32) {
+    let Some((hx, hy)) = HOLD.with(Cell::get) else {
+        return;
+    };
+    if HOLD_FIRED.with(Cell::get) || ((x - hx).abs() < HOLD_SLOP && (y - hy).abs() < HOLD_SLOP) {
+        return;
+    }
+    hold_cancel_timer();
+    HOLD.with(|c| c.set(None));
+    replay_right(true, false); // its real release then reaches the app on its own
 }
 
 fn handle_mbutton_down(x: i32, y: i32, badge: Option<RectI>) -> bool {
@@ -289,6 +386,11 @@ fn handle_lbutton_up(x: i32, y: i32, time: u32, ring_active: bool, badge: Option
 
 fn dispatch_mouse(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
     let (x, y, time) = (info.pt.x, info.pt.y, info.time);
+    let right = matches!(msg, WM_RBUTTONDOWN | WM_RBUTTONUP);
+    if right && info.flags & LLMHF_INJECTED != 0 && REPLAY.with(|c| c.get() > 0) {
+        REPLAY.with(|c| c.set(c.get() - 1));
+        return false; // Orbit's own replay of a short right click
+    }
     let ring_active = RING_ACTIVE.with(Cell::get);
     let badge = BADGE_RECT.with(Cell::get);
     match msg {
@@ -297,6 +399,11 @@ fn dispatch_mouse(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
         WM_RBUTTONUP if SWALLOW_R.with(|c| c.replace(false)) => {
             send(MouseEv::QuickOpen(x, y));
             true
+        }
+        WM_RBUTTONUP => handle_rbutton_up(),
+        WM_MOUSEMOVE => {
+            handle_move(x, y);
+            false
         }
         WM_MBUTTONDOWN => handle_mbutton_down(x, y, badge),
         WM_MBUTTONUP if SWALLOW_M.with(|c| c.replace(false)) => {

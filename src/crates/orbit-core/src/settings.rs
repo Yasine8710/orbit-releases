@@ -125,6 +125,8 @@ pub enum MouseTrigger {
     AltRight,
     CtrlRight,
     Middle,
+    /// Hold the right button; a short right click still reaches the app.
+    RightHold,
 }
 
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
@@ -1322,6 +1324,7 @@ mod tests {
             ("alt-right", MouseTrigger::AltRight),
             ("ctrl-right", MouseTrigger::CtrlRight),
             ("middle", MouseTrigger::Middle),
+            ("right-hold", MouseTrigger::RightHold),
         ] {
             let mut v = valid();
             v["mouseTrigger"] = json!(raw);
