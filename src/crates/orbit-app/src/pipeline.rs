@@ -3,7 +3,7 @@ use crate::store::Store;
 use crate::sys::capture::Capture;
 use crate::Ev;
 use orbit_core::actions::with_rewrite_tone;
-use orbit_core::actions::{is_tool, BUILTIN};
+use orbit_core::actions::{is_tool, ActionKind, BUILTIN};
 use orbit_core::history::HistoryEntry;
 use orbit_core::prompts::{build_follow_up, build_request, strip_result_tags, CompletionRequest};
 use orbit_core::settings::{action_route, default_model, ProviderId, Settings, PROVIDERS};
@@ -316,6 +316,34 @@ pub async fn run_pick(
     tokio::time::sleep(Duration::from_millis(80)).await; // let the menu window go away
     if is_tool(&id) {
         shared.send(Ev::ScreenTool(id, cap));
+        return;
+    }
+    // A website or a program the user set up runs at once and needs no selection.
+    let custom = shared.store.load_settings().custom_actions;
+    if let Some(c) = custom.iter().find(|c| c.id == id && !c.kind.is_prompt()) {
+        let (ok, message) = match c.kind {
+            ActionKind::Website => (
+                crate::sys::shell::open_url(&c.prompt),
+                "Could not open the website.",
+            ),
+            _ => (
+                crate::sys::shell::run_app(&c.prompt),
+                "Could not start the program.",
+            ),
+        };
+        println!("action=custom kind={:?} ok={ok}", c.kind); // never the address or path
+        if !ok {
+            let (action, message, provider) = (id, message.into(), String::new());
+            shared.send(Ev::ShowPopup(
+                Popup::Error {
+                    action,
+                    message,
+                    provider,
+                    fix: false,
+                },
+                None,
+            ));
+        }
         return;
     }
     let mut text = String::new();

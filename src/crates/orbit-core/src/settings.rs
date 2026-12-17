@@ -1,8 +1,8 @@
 //! Settings: shape, defaults, validation and migration. Ported from `settings-schema.ts`.
 //! Validation reads a `serde_json::Value` so it behaves like Orbit's on loosely typed files.
 use crate::actions::{
-    default_prompt, is_builtin, BuiltinOverride, BuiltinOverrides, CustomAction, RewriteTone,
-    BUILTIN, MAX_CUSTOM_ACTIONS,
+    default_prompt, is_builtin, ActionKind, BuiltinOverride, BuiltinOverrides, CustomAction,
+    RewriteTone, BUILTIN, MAX_CUSTOM_ACTIONS,
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -351,6 +351,21 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
         if label.is_empty() || len16(&label) > 20 || label.chars().any(is_ctrl) {
             return Err("Action name must be 1-20 characters.".into());
         }
+        let kind = match o.get("kind").and_then(Value::as_str) {
+            None | Some("prompt") => ActionKind::Prompt,
+            Some("website") => ActionKind::Website,
+            Some("app") => ActionKind::App,
+            Some(_) => return Err("Custom action has an invalid type.".into()),
+        };
+        let prompt = match kind {
+            ActionKind::Prompt => prompt,
+            ActionKind::Website => {
+                website(&prompt).ok_or("Enter a website address that starts with https://")?
+            }
+            ActionKind::App => {
+                program(&prompt).ok_or("Enter the full path of the program to run.")?
+            }
+        };
         if prompt.is_empty()
             || len16(&prompt) > 500
             || prompt
@@ -359,16 +374,47 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
         {
             return Err("Action prompt must be 1-500 characters.".into());
         }
-        let (provider, model) = validate_route(o)?;
+        // A website or program never reaches a model, so it keeps no route.
+        let (provider, model) = match kind {
+            ActionKind::Prompt => validate_route(o)?,
+            _ => (None, None),
+        };
         out.push(CustomAction {
             id: id.into(),
             label,
             prompt,
+            kind,
             provider,
             model,
         });
     }
     Ok(out)
+}
+
+/// An https address as typed; a bare name such as `example.com` gets `https://`. Any other scheme is refused.
+fn website(s: &str) -> Option<String> {
+    let url = if s.contains("://") {
+        s.to_string()
+    } else {
+        format!("https://{s}")
+    };
+    let host = url.strip_prefix("https://")?;
+    let ok = !host.is_empty()
+        && !host.starts_with('/')
+        && !url.chars().any(|c| c.is_whitespace() || is_ctrl(c));
+    ok.then_some(url)
+}
+
+/// The full path of a program, without the quotes "Copy as path" adds. On Windows only an .exe.
+fn program(s: &str) -> Option<String> {
+    let p = s
+        .strip_prefix('"')
+        .and_then(|t| t.strip_suffix('"'))
+        .unwrap_or(s)
+        .trim();
+    let exe = !cfg!(windows) || p.to_ascii_lowercase().ends_with(".exe");
+    let ok = std::path::Path::new(p).is_absolute() && exe && !p.chars().any(is_ctrl);
+    ok.then(|| p.to_string())
 }
 
 /// Keeps only real differences from the defaults, so an untouched action stores nothing and a reset one disappears.
@@ -869,6 +915,54 @@ mod tests {
             .map(|i| json!({ "id": format!("a{i}"), "label": "A", "prompt": "p" }))
             .collect();
         assert!(validate_custom_actions(Some(&Value::Array(five))).is_err());
+    }
+
+    #[test]
+    fn websites_and_programs_are_checked_and_keep_no_route() {
+        let one = |kind: &str, target: &str| {
+            validate_custom_actions(Some(&json!([{ "id": "a", "label": "A", "prompt": target, "kind": kind, "provider": "openai" }])))
+                .map(|v| (v[0].kind, v[0].prompt.clone(), v[0].provider.clone()))
+        };
+        assert_eq!(
+            one("website", " example.com/a?b=1 ").unwrap(),
+            (
+                ActionKind::Website,
+                "https://example.com/a?b=1".into(),
+                None
+            )
+        );
+        for bad in [
+            "http://example.com",
+            "file:///C:/x.exe",
+            "https://",
+            "https:///x",
+            "a b.com",
+            "",
+        ] {
+            assert!(one("website", bad).is_err(), "{bad}");
+        }
+        let exe = if cfg!(windows) {
+            r"C:\Program Files\App\app.exe"
+        } else {
+            "/usr/bin/gedit"
+        };
+        let quoted = format!("\"{exe}\"");
+        assert_eq!(
+            one("app", &quoted).unwrap(),
+            (ActionKind::App, exe.into(), None)
+        );
+        for bad in ["app.exe", "notepad", "", "\"\""] {
+            assert!(one("app", bad).is_err(), "{bad}");
+        }
+        if cfg!(windows) {
+            assert!(one("app", r"C:\x\run.bat").is_err());
+        }
+        assert!(one("shell", "x").is_err());
+        assert_eq!(one("prompt", "p").unwrap().0, ActionKind::Prompt);
+        // A prompt action is stored exactly as before: no "kind" key.
+        let v = validate_custom_actions(Some(&json!([{ "id": "a", "label": "A", "prompt": "p" }])))
+            .unwrap();
+        assert!(serde_json::to_value(&v[0]).unwrap().get("kind").is_none());
     }
 
     #[test]

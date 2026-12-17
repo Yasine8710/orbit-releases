@@ -178,9 +178,11 @@
   .act input { flex: 1; width: auto; min-width: 0; }
   .act textarea { box-sizing: border-box; width: 100%; height: 76px; padding: 8px 11px; border: 0; border-radius: 9px; resize: none; overflow: hidden; transition: height 200ms var(--ease-out, ease); background: var(--fill); color: var(--ink); caret-color: var(--accent); font: inherit; box-shadow: inset 0 0 0 1px var(--ctl-edge); }
   .act textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .act textarea.one { height: 40px; } /* a website address or a program path */
   .act textarea.open { height: 240px; overflow-y: auto; } /* fixed size until the user opens it; then it scrolls */
   .act .rt { display: flex; gap: 8px; }
   .act .rt select { flex: 1; min-width: 0; }
+  .act .rt[hidden], .act select.kind[hidden] { display: none; }
   .act .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
   .act .foot button[hidden] { display: none; }
   .act .count { font-size: 12px; color: var(--ink-2); text-align: end; margin-inline-start: auto; }
@@ -819,6 +821,29 @@
     rtp.onchange = () => save();
     rtm.oninput = () => later();
     rt.append(rtp, rtm);
+    // Your own actions can also open a website or start a program instead of asking the AI.
+    const kind = document.createElement("select");
+    kind.className = "kind";
+    kind.setAttribute("aria-label", "What this action does");
+    kind.add(new Option("Ask AI", "prompt"));
+    kind.add(new Option("Open website", "website"));
+    kind.add(new Option("Run program", "app"));
+    kind.value = a.kind || "prompt";
+    kind.hidden = !!def;
+    const setKind = () => {
+      const k = kind.value;
+      rt.hidden = k !== "prompt";
+      prompt.classList.toggle("one", k !== "prompt");
+      prompt.placeholder = k === "website" ? "https://example.com" : k === "app" ? "C:\\Program Files\\App\\app.exe" : "";
+      prompt.setAttribute("aria-label", k === "website" ? "Website address" : k === "app" ? "Full path of the program" : "What to do with the selected text");
+    };
+    setKind();
+    kind.onchange = () => {
+      if (prompt.value === NEW_PROMPT && kind.value !== "prompt") prompt.value = "";
+      setKind();
+      sync();
+      save();
+    };
     const foot = document.createElement("div");
     foot.className = "foot";
     const more = document.createElement("button");
@@ -869,7 +894,7 @@
       if (!def) $("actadd").focus();
       save();
     };
-    top.append(name, del);
+    top.append(name, kind, del);
     foot.append(more, reset, count);
     card.append(top, prompt, rt, foot);
     return card;
@@ -910,7 +935,7 @@
     return out;
   }
   function collectActions() {
-    return [...$("actlist").querySelectorAll(".act")].map((c) => ({ id: c.dataset.id, label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, ...route(c) }));
+    return [...$("actlist").querySelectorAll(".act")].map((c) => ({ id: c.dataset.id, label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, kind: c.querySelector(".kind").value, ...route(c) }));
   }
   function route(c) { return { provider: c.querySelector(".rt-provider").value, model: c.querySelector(".rt-model").value }; }
   function fillBuiltins(defs, overrides) {
@@ -922,6 +947,7 @@
       $("builtinlist").appendChild(card);
     }
   }
+  const NEW_PROMPT = "Describe what to do with the selected text.";
   function fillActions(list) {
     $("actlist").textContent = "";
     for (const a of list) $("actlist").appendChild(actionCard(a));
@@ -929,7 +955,7 @@
   }
   $("actadd").onclick = () => {
     const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const card = actionCard({ id, label: "New action", prompt: "Describe what to do with the selected text." });
+    const card = actionCard({ id, label: "New action", prompt: NEW_PROMPT });
     $("actlist").appendChild(card);
     refreshActions();
     const input = card.querySelector("input");

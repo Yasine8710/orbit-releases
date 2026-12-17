@@ -1,5 +1,5 @@
 {
-  "exact": [
+  "exact": [["What this action does","این اقدام چه می‌کند"],["Ask AI","پرسیدن از هوش مصنوعی"],["Open website","باز کردن وب‌سایت"],["Run program","اجرای برنامه"],["Website address","نشانی وب‌سایت"],["Full path of the program","مسیر کامل برنامه"],["Enter a website address that starts with https://","نشانی وب‌سایتی وارد کنید که با https:// شروع شود"],["Enter the full path of the program to run.","مسیر کامل برنامه‌ای را که باید اجرا شود وارد کنید."],["Could not open the website.","وب‌سایت باز نشد."],["Could not start the program.","برنامه اجرا نشد."],
     ["Message", "پیام"],
     ["General", "عمومی"],
     ["AI provider", "سرویس‌دهنده هوش مصنوعی"],
