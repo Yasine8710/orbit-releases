@@ -13,8 +13,16 @@ use tokio_util::sync::CancellationToken;
 pub trait AgentDeps: Send {
     /// The main display as a picture shrunk for the model, with the display's rectangle in physical pixels.
     async fn shoot(&mut self) -> Option<(Vec<u8>, Rect)>;
-    /// The next steps. `png` is the screen when the loop looked, None for the first, text-only request.
-    async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String>;
+    /// The next steps, from what the loop could see.
+    async fn next(&mut self, view: View<'_>, history: &[String]) -> Result<Answer, String>;
+    /// The front app's controls as lines (see `controls_text`) and the display they are placed on. None: send a picture.
+    async fn controls(&mut self) -> Option<(String, Rect)> {
+        None
+    }
+    /// After a step: wait until the screen has settled, at most `max`.
+    async fn settle(&mut self, max: Duration) {
+        tokio::time::sleep(max).await;
+    }
     async fn foreground(&mut self) -> Option<Foreground>;
     async fn password_at(&mut self, x: i32, y: i32) -> bool;
     async fn password_focused(&mut self) -> bool;
@@ -25,6 +33,14 @@ pub trait AgentDeps: Send {
     /// "" = done, otherwise why not.
     async fn exec(&mut self, action: &AgentAction, at: Option<(i32, i32)>) -> String;
     fn status(&mut self, text: &str);
+}
+
+/// What goes with a request: nothing (the first one), the front app's controls as text, or a screenshot.
+#[derive(Debug, Clone, Copy)]
+pub enum View<'a> {
+    Text,
+    Controls(&'a str),
+    Picture(&'a [u8]),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,36 +122,63 @@ pub async fn run_agent(
     let mut typed: HashSet<String> = HashSet::new(); // texts already typed in this run; typing one again is asked about
     let mut actions: Vec<AgentAction> = vec![];
     let mut approved = false;
-    // The first request is text only: opening an app or a website needs no picture. The model asks to look when it must.
-    let mut look = false;
+    // How much the next request shows: 0 nothing (opening an app or a website needs no picture), 1 the front app's
+    // controls as text, 2 a screenshot. Asking to look moves up one; after steps run, the next request starts at 1.
+    let mut look = 0u8;
     // Requests that run nothing (asking to look, a click after another step) count too, so a run always ends.
     for _ in 0..MAX_STEPS * 2 {
         if actions.len() >= MAX_STEPS {
             break;
         }
-        let (shot, shot_ms) = if look {
+        let t = Instant::now();
+        let listed = if look == 1 {
             deps.status("Looking at the screen");
-            let t = Instant::now();
-            let shot = deps.shoot().await;
+            let c = deps.controls().await;
             check!();
+            c
+        } else {
+            None
+        };
+        let shot = if look == 2 || (look == 1 && listed.is_none()) {
+            deps.status("Looking at the screen");
+            let mut shot = deps.shoot().await;
+            check!();
+            if shot.is_none() {
+                // A capture can fail for a moment while the screen changes: one more try before giving up.
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                shot = deps.shoot().await;
+                check!();
+            }
             let Some(shot) = shot else {
                 return result(AgentStatus::Failed, "Could not capture the screen.");
             };
-            (Some(shot), t.elapsed().as_millis())
+            look = 2;
+            Some(shot)
         } else {
-            (None, 0)
+            None
+        };
+        let look_ms = t.elapsed().as_millis();
+        // The display the points of this answer are on.
+        let bounds = match (&shot, &listed) {
+            (Some((_, b)), _) | (None, Some((_, b))) => Some(*b),
+            _ => None,
+        };
+        let view = match (&shot, &listed) {
+            (Some((png, _)), _) => View::Picture(png),
+            (None, Some((text, _))) => View::Controls(text),
+            _ => View::Text,
+        };
+        let kind_seen = match view {
+            View::Text => "text",
+            View::Controls(_) => "controls",
+            View::Picture(_) => "picture",
         };
 
         deps.status("Thinking");
         let t = Instant::now();
-        let next = deps
-            .next(shot.as_ref().map(|(png, _)| png.as_slice()), &history)
-            .await;
+        let next = deps.next(view, &history).await;
         let model_ms = t.elapsed().as_millis();
-        println!(
-            "agent request picture={} shot_ms={shot_ms} model_ms={model_ms}",
-            shot.is_some()
-        );
+        println!("agent request view={kind_seen} look_ms={look_ms} model_ms={model_ms}");
         let answer = match next {
             Ok(a) => a,
             Err(e) => {
@@ -151,11 +194,12 @@ pub async fn run_agent(
             }
         };
         check!();
-        // From here on every answer is checked against a fresh picture, unless the steps below end the task.
-        let had_picture = std::mem::replace(&mut look, true);
+        let had_picture = bounds.is_some();
         if answer.steps.is_empty() {
-            continue; // it asked to see the screen
+            look = (look + 1).min(2); // it asked to see more
+            continue;
         }
+        look = 1; // after these steps, a fresh look first
 
         if !approved {
             let shown: Vec<Step> = answer
@@ -198,10 +242,8 @@ pub async fn run_agent(
             }
 
             let t = Instant::now();
-            let at = match (&a, &shot) {
-                (AgentAction::Click { x, y, .. }, Some((_, bounds))) => {
-                    Some(grid_to_screen(*x, *y, *bounds))
-                }
+            let at = match (&a, bounds) {
+                (AgentAction::Click { x, y, .. }, Some(b)) => Some(grid_to_screen(*x, *y, b)),
                 _ => None,
             };
             let password = match (&a, at) {
@@ -275,7 +317,7 @@ pub async fn run_agent(
             });
             tokio::select! {
                 _ = cancel.cancelled() => {}
-                _ = tokio::time::sleep(settle) => {}
+                _ = deps.settle(settle) => {}
             }
             check!();
             if actions.len() >= MAX_STEPS {
@@ -319,6 +361,7 @@ mod tests {
         confirm: bool,
         exec_error: String,
         shoot_ok: bool,
+        shoot_fails: usize,
         log: Vec<String>,
         confirms: Vec<String>,
         cancel: Option<(usize, CancellationToken)>,
@@ -327,6 +370,7 @@ mod tests {
         answers: VecDeque<Answer>,
         pictures: Vec<bool>,
         approved: Vec<usize>,
+        controls: Option<String>,
     }
 
     fn mock(steps: Vec<Step>) -> Mock {
@@ -341,6 +385,7 @@ mod tests {
             confirm: true,
             exec_error: String::new(),
             shoot_ok: true,
+            shoot_fails: 0,
             log: vec![],
             confirms: vec![],
             cancel: None,
@@ -348,12 +393,17 @@ mod tests {
             answers: VecDeque::new(),
             pictures: vec![],
             approved: vec![],
+            controls: None,
         }
     }
 
     #[async_trait]
     impl AgentDeps for Mock {
         async fn shoot(&mut self) -> Option<(Vec<u8>, Rect)> {
+            if self.shoot_fails > 0 {
+                self.shoot_fails -= 1;
+                return None;
+            }
             self.shoot_ok.then(|| {
                 (
                     vec![1],
@@ -366,8 +416,16 @@ mod tests {
                 )
             })
         }
-        async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String> {
+        async fn next(&mut self, view: View<'_>, history: &[String]) -> Result<Answer, String> {
             self.log.push(format!("history={}", history.len()));
+            let png = match view {
+                View::Picture(p) => Some(p),
+                View::Controls(_) => {
+                    self.log.push("controls".into());
+                    Some(&[][..])
+                }
+                View::Text => None,
+            };
             self.pictures.push(png.is_some());
             if let Some(a) = self.answers.pop_front() {
                 return Ok(a);
@@ -388,6 +446,19 @@ mod tests {
         }
         async fn foreground(&mut self) -> Option<Foreground> {
             self.fg.clone()
+        }
+        async fn controls(&mut self) -> Option<(String, Rect)> {
+            self.controls.clone().map(|c| {
+                (
+                    c,
+                    Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 1001.0,
+                        height: 1001.0,
+                    },
+                )
+            })
         }
         async fn password_at(&mut self, _x: i32, _y: i32) -> bool {
             self.password
@@ -689,5 +760,41 @@ mod tests {
         m.confirm = false;
         assert_eq!(run(&mut m).await.status, AgentStatus::Stopped);
         assert_eq!((m.execs, m.confirms.len()), (1, 1));
+    }
+
+    #[tokio::test]
+    async fn the_control_list_comes_before_a_picture() {
+        // Asks to look: gets the controls. Asks again: gets the picture. After a click, the controls again.
+        let mut m = mock(vec![]);
+        m.controls = Some("- button \"Save\" at 500,500".into());
+        let look = Answer {
+            steps: vec![],
+            look: true,
+        };
+        m.answers = vec![
+            look.clone(),
+            look,
+            batch(vec![click("Save")]),
+            batch(vec![done()]),
+        ]
+        .into();
+        assert_eq!(run(&mut m).await.status, AgentStatus::Done);
+        assert_eq!(m.log.iter().filter(|l| *l == "controls").count(), 2);
+        assert!(m
+            .log
+            .contains(&"exec click at=Some((500, 500))".to_string()));
+    }
+
+    #[tokio::test]
+    async fn one_failed_capture_is_tried_again() {
+        let mut m = mock(vec![click("Open"), done()]);
+        m.shoot_fails = 1;
+        assert_eq!(run(&mut m).await.status, AgentStatus::Done);
+        let mut m = mock(vec![click("Open"), done()]);
+        m.shoot_fails = 2;
+        assert_eq!(
+            run(&mut m).await,
+            result(AgentStatus::Failed, "Could not capture the screen.")
+        );
     }
 }

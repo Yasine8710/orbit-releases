@@ -52,7 +52,7 @@ pub fn glide(px: i32, py: i32) {
         .and_then(|_| crate::remote::last())
         .unwrap_or_else(crate::screen::cursor);
     let (dx, dy) = (px as f64 - sx, py as f64 - sy);
-    let ms = (250.0 + (dx * dx + dy * dy).sqrt() * 0.5).clamp(350.0, 900.0);
+    let ms = (120.0 + (dx * dx + dy * dy).sqrt() * 0.2).clamp(150.0, 350.0); // seen, not slow (#77)
     let start = Instant::now();
     while (start.elapsed().as_millis() as f64) < ms {
         let t = start.elapsed().as_millis() as f64 / ms;

@@ -81,7 +81,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 | F-71 | Plan and approval | Plan shown, approved once with Enter. Max 12 plan steps | done |
 | F-72 | Execution loop | Real mouse and keyboard through SendInput. Max 25 steps, stops on 3 identical repeats, type text max 500 chars, model coordinates on a 0-1000 grid | done |
 | F-73 | Safety | Risky steps ask again. Esc stops at any time. Password fields refused. Only Win and Win+D allowed as Windows-key combos | done |
-| F-74 | Gemini vision | A screenshot goes to Gemini when the model needs to look (not for opening an app or a website, #77); disclosed in Settings | done |
+| F-74 | Gemini vision | When the model needs to look, the front app's control names go to Gemini, or a screenshot when they are not enough (not for opening an app or a website, #77); disclosed in Settings | done |
 | F-75 | Visuals | Brackets glide to each target, working chip | done |
 
 ### Setup and upkeep

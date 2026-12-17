@@ -291,6 +291,53 @@ pub fn grid_to_screen(x: f64, y: f64, bounds: Rect) -> (i32, i32) {
     )
 }
 
+/// Most controls listed for the model; the nearest to the top of the window tree come first.
+pub const MAX_CONTROLS: usize = 150;
+/// Fewer named controls than this and the list says too little: the model gets a picture instead.
+const MIN_CONTROLS: usize = 3;
+
+/// One control of the app in front: what it is, its name, its rectangle in physical pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiControl {
+    pub kind: String,
+    pub name: String,
+    pub rect: Rect,
+}
+
+/// The controls as lines for the model, each with the grid point of its middle on `screen` (the same grid as a
+/// screenshot, so a click works the same way). Controls off that screen are left out. None when too few are named.
+pub fn controls_text(controls: &[UiControl], screen: Rect) -> Option<String> {
+    let grid = |v: f64, start: f64, size: f64| ((v - start) / (size - 1.0) * COORD_SCALE).round();
+    let lines: Vec<String> = controls
+        .iter()
+        .filter_map(|c| {
+            let (cx, cy) = (
+                c.rect.x + c.rect.width / 2.0,
+                c.rect.y + c.rect.height / 2.0,
+            );
+            let (gx, gy) = (
+                grid(cx, screen.x, screen.width),
+                grid(cy, screen.y, screen.height),
+            );
+            if !(0.0..=COORD_SCALE).contains(&gx) || !(0.0..=COORD_SCALE).contains(&gy) {
+                return None;
+            }
+            let name: String = c
+                .name
+                .chars()
+                .map(|ch| if ch.is_control() { ' ' } else { ch })
+                .take(60)
+                .collect::<String>()
+                .trim()
+                .replace('"', "'");
+            Some(format!("- {} \"{name}\" at {gx},{gy}", c.kind))
+        })
+        .take(MAX_CONTROLS)
+        .collect();
+    let named = lines.iter().filter(|l| !l.contains(" \"\" at ")).count();
+    (named >= MIN_CONTROLS).then(|| lines.join("\n"))
+}
+
 /// Size to shrink a capture to before sending: longest side capped, aspect ratio kept. The model never sees more than this.
 pub fn shot_size(width: u32, height: u32, max_side: u32) -> (u32, u32) {
     let k = (max_side as f64 / width.max(height) as f64).min(1.0);
@@ -642,5 +689,44 @@ mod tests {
             [r#"{"action":"key","combo":"tab","say":"x"}"#; MAX_BATCH + 1].join(",")
         );
         assert_eq!(parse_answer(&seven), None);
+    }
+
+    #[test]
+    fn controls_become_lines_on_the_screenshot_grid() {
+        let screen = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 1001.0,
+            height: 1001.0,
+        };
+        let c = |kind: &str, name: &str, x: f64| UiControl {
+            kind: kind.into(),
+            name: name.into(),
+            rect: Rect {
+                x,
+                y: 100.0,
+                width: 20.0,
+                height: 10.0,
+            },
+        };
+        let list = [
+            c("button", "Save", 0.0),
+            c("text box", "Na\"me\n", 100.0),
+            c("link", "", 200.0),
+            c("button", "Off screen", 5000.0),
+            c("tab", "Home", 300.0),
+        ];
+        let text = controls_text(&list, screen).unwrap();
+        assert_eq!(
+            text,
+            "- button \"Save\" at 10,105\n- text box \"Na'me\" at 110,105\n- link \"\" at 210,105\n- tab \"Home\" at 310,105"
+        );
+        // The same point clicks the middle of the control.
+        assert_eq!(grid_to_screen(10.0, 105.0, screen), (10, 105));
+        assert_eq!(
+            controls_text(&list[..2], screen),
+            None,
+            "too few named controls"
+        );
     }
 }

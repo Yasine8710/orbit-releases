@@ -53,7 +53,7 @@ pub fn glide(x: i32, y: i32) {
     // SAFETY: writes into a local POINT.
     let _ = unsafe { GetCursorPos(&mut p) };
     let (dx, dy) = ((x - p.x) as f64, (y - p.y) as f64);
-    let ms = (250.0 + (dx * dx + dy * dy).sqrt() * 0.5).clamp(350.0, 900.0);
+    let ms = (120.0 + (dx * dx + dy * dy).sqrt() * 0.2).clamp(150.0, 350.0); // seen, not slow (#77)
     let start = Instant::now();
     while (start.elapsed().as_millis() as f64) < ms {
         let t = start.elapsed().as_millis() as f64 / ms;
