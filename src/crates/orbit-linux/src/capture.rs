@@ -17,6 +17,14 @@ const PASTE_WAIT: Duration = Duration::from_millis(600);
 /// After the app fetched it, a moment more for apps that ask for a second format.
 const PASTE_SETTLE: Duration = Duration::from_millis(50);
 
+/// Same shape as on Windows. The floating selection button is Windows only, so Linux never finds a selection here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectionProbe {
+    Password,
+    Text(String),
+    Empty,
+}
+
 #[derive(Default)]
 pub struct Capture {
     pub uia: Uia,
@@ -34,6 +42,11 @@ impl Capture {
     }
 
     /// Returns the selected text, or "" if nothing could be captured.
+    /// Windows only for now: Linux hides the floating selection button.
+    pub fn probe_selection_at(&self, _x: i32, _y: i32) -> SelectionProbe {
+        SelectionProbe::Empty
+    }
+
     pub fn capture_selection(&self) -> String {
         // A Wayland app's PRIMARY reaches X through the desktop, which owns it for every such app: it may be another app's.
         let wayland_app = crate::wayland::active() && crate::wayland::front_window() == 0;

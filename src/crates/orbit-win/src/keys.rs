@@ -1,7 +1,11 @@
 //! Key sending and key state. Ported from the key helper script of Orbit 0.0.18.
 use windows::Win32::Foundation::HWND;
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorInfo, GetForegroundWindow, GetWindowThreadProcessId, LoadCursorW, SetForegroundWindow,
+    CURSORINFO, CURSOR_SHOWING, IDC_IBEAM,
+};
 
 fn input(vk: u16, up: bool) -> INPUT {
     INPUT {
@@ -75,6 +79,44 @@ pub fn restore_foreground(hwnd: isize) {
     if hwnd != 0 {
         // SAFETY: the handle came from GetForegroundWindow; a stale handle just makes the call fail.
         let _ = unsafe { SetForegroundWindow(HWND(hwnd as _)) };
+    }
+}
+
+/// True when the active foreground window belongs to this Orbit process.
+pub fn foreground_is_self() -> bool {
+    // SAFETY: reads foreground HWND and its owning PID; no memory is modified.
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        pid != 0 && pid == GetCurrentProcessId()
+    }
+}
+
+/// Sends a harmless dummy key while Alt is held so releasing Alt does not activate the app's menu bar / KeyTips.
+pub fn cancel_alt_menu() {
+    if is_down(VK_ALT) {
+        send(&[input(0xE8, false), input(0xE8, true)]);
+    }
+}
+
+/// True when the active mouse cursor is the system text-selection I-beam (`IDC_IBEAM`).
+pub fn cursor_is_ibeam() -> bool {
+    // SAFETY: reads global cursor handle and system I-beam handle without modifying memory.
+    unsafe {
+        let Ok(ibeam) = LoadCursorW(None, IDC_IBEAM) else {
+            return false;
+        };
+        let mut info = CURSORINFO {
+            cbSize: std::mem::size_of::<CURSORINFO>() as u32,
+            ..Default::default()
+        };
+        GetCursorInfo(&mut info).is_ok()
+            && (info.flags.0 & CURSOR_SHOWING.0) != 0
+            && info.hCursor == ibeam
     }
 }
 

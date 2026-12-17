@@ -17,6 +17,7 @@ const SEARCH_BUDGET: Duration = Duration::from_millis(300);
 
 enum Req {
     Selection(Sender<String>),
+    SelectionAt(i32, i32, Sender<String>),
     PasswordAt(i32, i32, Sender<bool>),
     PasswordFocus(Sender<bool>),
     Controls(Sender<Vec<Control>>),
@@ -78,8 +79,18 @@ impl Uia {
                 for req in rx {
                     match req {
                         Req::Selection(reply) => {
-                            let _ =
-                                reply.send(auto.as_ref().map(read_selection).unwrap_or_default());
+                            let _ = reply.send(
+                                auto.as_ref()
+                                    .map(|a| read_selection(a, None))
+                                    .unwrap_or_default(),
+                            );
+                        }
+                        Req::SelectionAt(x, y, reply) => {
+                            let _ = reply.send(
+                                auto.as_ref()
+                                    .map(|a| read_selection(a, Some((x, y))))
+                                    .unwrap_or_default(),
+                            );
                         }
                         Req::PasswordAt(x, y, reply) => {
                             // SAFETY: UIA calls on this thread's own objects.
@@ -135,6 +146,29 @@ impl Uia {
             return String::new();
         }
         rrx.recv_timeout(timeout).unwrap_or_default()
+    }
+
+    /// Reads selection near `(x, y)` (checking focused element, ancestor chain from `(x, y)`, and foreground BFS).
+    /// Retries once quickly if the first probe wakes up a browser's accessibility tree.
+    pub fn read_at(&self, x: i32, y: i32, timeout: Duration) -> String {
+        let started = Instant::now();
+        let once = |wait: Duration| -> String {
+            let (rtx, rrx) = channel();
+            if self.tx.send(Req::SelectionAt(x, y, rtx)).is_err() {
+                return String::new();
+            }
+            rrx.recv_timeout(wait).unwrap_or_default()
+        };
+        let first = once(timeout);
+        if !first.trim().is_empty() {
+            return first;
+        }
+        let elapsed = started.elapsed();
+        if elapsed + Duration::from_millis(80) < timeout {
+            std::thread::sleep(Duration::from_millis(70));
+            return once(timeout.saturating_sub(started.elapsed()));
+        }
+        String::new()
     }
 
     /// Whether the element under the physical-pixel point is a password box (true also when unknown).
@@ -199,25 +233,54 @@ fn has_text_pattern(el: &IUIAutomationElement) -> bool {
     }
 }
 
-fn read_selection(auto: &IUIAutomation) -> String {
+/// The focused control's selection, or None when nothing is focused or the focus reports the desktop.
+fn selection_from_focus(auto: &IUIAutomation) -> Option<String> {
+    // SAFETY: UIA calls on this thread's own objects.
+    unsafe {
+        let e = auto.GetFocusedElement().ok()?;
+        let class = e
+            .CurrentClassName()
+            .map(|c| c.to_string())
+            .unwrap_or_default();
+        (class != DESKTOP_CLASS).then(|| selection_of(&e))
+    }
+}
+
+fn selection_from_point(
+    auto: &IUIAutomation,
+    walker: &IUIAutomationTreeWalker,
+    x: i32,
+    y: i32,
+) -> String {
+    // SAFETY: UIA calls on this thread's own objects.
+    unsafe {
+        let Ok(mut cur) = auto.ElementFromPoint(windows::Win32::Foundation::POINT { x, y }) else {
+            return String::new();
+        };
+        // Walk up from the element under the mouse pointer: in browsers, Document/TextPattern sits above the clicked span.
+        for _ in 0..14 {
+            if has_text_pattern(&cur) {
+                let r = selection_of(&cur);
+                if !r.is_empty() {
+                    return r;
+                }
+            }
+            let Ok(parent) = walker.GetParentElement(&cur) else {
+                break;
+            };
+            cur = parent;
+        }
+        String::new()
+    }
+}
+
+fn selection_from_foreground(auto: &IUIAutomation, walker: &IUIAutomationTreeWalker) -> String {
     // SAFETY: UIA calls on this thread's own objects; the foreground handle is only passed back to UIA.
     unsafe {
-        if let Ok(e) = auto.GetFocusedElement() {
-            let class = e
-                .CurrentClassName()
-                .map(|c| c.to_string())
-                .unwrap_or_default();
-            if class != DESKTOP_CLASS {
-                return selection_of(&e);
-            }
-        }
         let h = GetForegroundWindow();
         if h == HWND::default() {
             return String::new();
         }
-        let Ok(walker) = auto.ControlViewWalker() else {
-            return String::new();
-        };
         let Ok(root) = auto.ElementFromHandle(h) else {
             return String::new();
         };
@@ -305,4 +368,25 @@ fn controls(auto: &IUIAutomation) -> Vec<Control> {
         }
         out
     }
+}
+
+fn read_selection(auto: &IUIAutomation, pt: Option<(i32, i32)>) -> String {
+    match (selection_from_focus(auto), pt) {
+        // The shortcut (no point) reads the focused control only, as before: empty there goes to the copy fallback,
+        // never to an old selection in another pane.
+        (Some(focused), None) => return focused,
+        (Some(focused), Some(_)) if !focused.is_empty() => return focused,
+        _ => {}
+    }
+    // SAFETY: UIA call on this thread's own object.
+    let Ok(walker) = (unsafe { auto.ControlViewWalker() }) else {
+        return String::new();
+    };
+    if let Some((x, y)) = pt {
+        let at_pt = selection_from_point(auto, &walker, x, y);
+        if !at_pt.is_empty() {
+            return at_pt;
+        }
+    }
+    selection_from_foreground(auto, &walker)
 }
