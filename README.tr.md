@@ -159,4 +159,4 @@ Yükleyici `src/target/release/Orbit-RS-Setup.exe` konumunda oluşturulur. Taş�
 
 </details>
 
-Bir sorunla mı karşılaştınız veya bir fikriniz mi var? [GitHub’da bildirin](../../issues). Orbit, [MIT lisansı](LICENSE) altında yayımlanan açık kaynaklı bir projedir.
+Bir sorunla mı karşılaştınız veya bir fikriniz mi var? [GitHub’da bildirin](../../issues). Katkıda bulunmak için [CONTRIBUTING](CONTRIBUTING.md) sayfasına bakın (İngilizce). Orbit, [MIT lisansı](LICENSE) altında yayımlanan açık kaynaklı bir projedir.

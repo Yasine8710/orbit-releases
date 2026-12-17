@@ -163,4 +163,4 @@ The installer lands in `src/target/release/Orbit-RS-Setup.exe`. For the portable
 
 </details>
 
-Something broken, or an idea? [Open an issue](../../issues). Orbit is open source under the [MIT license](LICENSE).
+Something broken, or an idea? [Open an issue](../../issues). Want to help? Read [CONTRIBUTING](CONTRIBUTING.md). Orbit is open source under the [MIT license](LICENSE).
