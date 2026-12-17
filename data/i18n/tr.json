@@ -223,8 +223,8 @@
   ["15 minutes", "15 dakika"],
   ["1 hour", "1 saat"],
   [
-   "Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull llama3.2\", then press Test.",
-   "Ollama üzerinden bu bilgisayarda çalışır (127.0.0.1:11434). Bilgisayarınızdan dışarı veri gönderilmez. Ollama’yı kurun, \"ollama pull llama3.2\" komutunu çalıştırıp Sına’ya basın."
+   "Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull qwen3.5:4b\", then press Test.",
+   "Ollama üzerinden bu bilgisayarda çalışır (127.0.0.1:11434). Bilgisayarınızdan dışarı veri gönderilmez. Ollama’yı kurun, \"ollama pull qwen3.5:4b\" komutunu çalıştırıp Sına’ya basın."
   ],
   [
    "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",

@@ -6,7 +6,7 @@ use crate::actions::{
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -43,13 +43,13 @@ pub const PROVIDERS: [ProviderInfo; 5] = [
     ProviderInfo {
         id: "openai",
         label: "OpenAI",
-        default_model: "gpt-4o-mini",
+        default_model: "gpt-6-luna",
         keyless: false,
     },
     ProviderInfo {
         id: "ollama",
         label: "Ollama (local)",
-        default_model: "llama3.2",
+        default_model: "qwen3.5:4b",
         keyless: true,
     },
     ProviderInfo {
@@ -658,6 +658,31 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     })
 }
 
+/// Files from before `ollamaKeepAlive` existed (1.0.3 and older) ran Ollama's empty model as `llama3.2`. Those users have
+/// that model installed and not the new default, so it is written down for them.
+fn keep_old_ollama_default(raw: &mut Map<String, Value>) {
+    const OLD: &str = "llama3.2";
+    let empty = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or("").trim().is_empty();
+    if raw.get("provider") == Some(&json!("ollama")) {
+        if empty(raw.get("model")) {
+            raw.insert("model".into(), json!(OLD));
+        }
+        return; // actions on Ollama without a model follow the global one
+    }
+    for (key, v) in raw.iter_mut() {
+        let actions: Vec<&mut Value> = match (key.as_str(), v) {
+            ("customActions", Value::Array(a)) => a.iter_mut().collect(),
+            ("builtinOverrides", Value::Object(o)) => o.values_mut().collect(),
+            _ => continue,
+        };
+        for a in actions.into_iter().filter_map(Value::as_object_mut) {
+            if a.get("provider") == Some(&json!("ollama")) && empty(a.get("model")) {
+                a.insert("model".into(), json!(OLD));
+            }
+        }
+    }
+}
+
 /// Settings from a saved file: defaults fill what is missing; if a default shortcut now clashes with one the
 /// user chose, the clashing one gets its fallback, never the whole file reset.
 pub fn migrate_settings(file: &Value) -> Settings {
@@ -665,6 +690,9 @@ pub fn migrate_settings(file: &Value) -> Settings {
     if let (Some(r), Some(f)) = (raw.as_object_mut(), file.as_object()) {
         for (k, v) in f {
             r.insert(k.clone(), v.clone());
+        }
+        if !f.contains_key("ollamaKeepAlive") {
+            keep_old_ollama_default(r);
         }
     }
     let sp = [("speakShortcut", FALLBACK_SPEAK)];
@@ -703,7 +731,6 @@ pub fn migrate_settings(file: &Value) -> Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn valid() -> Value {
         serde_json::to_value(Settings::default()).unwrap()
@@ -911,7 +938,8 @@ mod tests {
             default_model(ProviderId::Gemini),
             "gemini-flash-lite-latest"
         );
-        assert_eq!(default_model(ProviderId::Ollama), "llama3.2");
+        assert_eq!(default_model(ProviderId::Openai), "gpt-6-luna");
+        assert_eq!(default_model(ProviderId::Ollama), "qwen3.5:4b");
     }
 
     #[test]
@@ -937,6 +965,26 @@ mod tests {
         assert!(validate_settings(&v).is_err());
         v.as_object_mut().unwrap().remove("ollamaKeepAlive"); // a settings file from an older Orbit
         assert_eq!(migrate_settings(&v).ollama_keep_alive, "");
+    }
+
+    #[test]
+    fn older_files_keep_llama_as_the_empty_ollama_model() {
+        let old = |v: Value| migrate_settings(&v);
+        assert_eq!(old(json!({"provider": "ollama"})).model, "llama3.2");
+        let own = old(json!({"provider": "ollama", "model": "mistral"}));
+        assert_eq!(own.model, "mistral");
+        assert_eq!(old(json!({"provider": "openai"})).model, "");
+        let new = old(json!({"provider": "ollama", "ollamaKeepAlive": ""}));
+        assert_eq!(new.model, "");
+        let per_action = old(json!({
+            "provider": "gemini",
+            "builtinOverrides": {"fix": {"provider": "ollama"}, "explain": {"provider": "openai"}},
+            "customActions": [{"id": "c1", "label": "A", "prompt": "B", "provider": "ollama"}],
+        }));
+        let route = |id| action_route(&per_action, id);
+        assert_eq!(route("fix"), (ProviderId::Ollama, "llama3.2".into()));
+        assert_eq!(route("c1"), (ProviderId::Ollama, "llama3.2".into()));
+        assert_eq!(route("explain"), (ProviderId::Openai, String::new()));
     }
 
     #[test]

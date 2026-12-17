@@ -61,7 +61,7 @@
     ["Free it right away", "آزادسازی فوری"],
     ["15 minutes", "۱۵ دقیقه"],
     ["1 hour", "۱ ساعت"],
-    ["Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull llama3.2\", then press Test.", "از طریق Ollama (127.0.0.1:11434) روی همین رایانه اجرا می‌شود و هیچ داده‌ای از سیستم خارج نمی‌شود. Ollama را نصب و «ollama pull llama3.2» را اجرا کنید، سپس دکمه آزمایش را بزنید."],
+    ["Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull qwen3.5:4b\", then press Test.", "از طریق Ollama (127.0.0.1:11434) روی همین رایانه اجرا می‌شود و هیچ داده‌ای از سیستم خارج نمی‌شود. Ollama را نصب و «ollama pull qwen3.5:4b» را اجرا کنید، سپس دکمه آزمایش را بزنید."],
     ["Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.", "هر متن انتخاب‌شده را با صدای طبیعی عصبی (Gemini یا OpenAI) یا صدای Windows بخوانید."],
     ["Read aloud", "خواندن با صدای بلند"],
     ["Translate and read aloud", "ترجمه و خواندن با صدای بلند"],
