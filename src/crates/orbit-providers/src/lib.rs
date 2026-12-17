@@ -50,6 +50,12 @@ impl std::fmt::Display for ProviderError {
 
 impl std::error::Error for ProviderError {}
 
+/// One client for Gemini's answers and voices, so an open connection is used again (a new one costs about 0.3 s).
+pub fn shared_client() -> &'static reqwest::Client {
+    static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    C.get_or_init(reqwest::Client::new)
+}
+
 pub type OnDelta<'a> = &'a mut (dyn FnMut(&str) + Send);
 
 #[async_trait]

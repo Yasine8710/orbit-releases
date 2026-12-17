@@ -72,7 +72,7 @@
       const bin = atob(p.data);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      cb({ data: bytes, last: p.last });
+      cb({ data: bytes, last: p.last, hz: p.hz });
     }),
     onSpeechStop: on("speech-stop"),
     speechDone: (res) => send("speech-done", res),

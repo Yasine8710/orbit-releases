@@ -1,7 +1,9 @@
 //! Text to speech: OpenAI and Gemini voices. Ported from `tts-openai.ts` and `tts-gemini.ts`.
 //! The key stays in the main process; the audio goes to the chip page as bytes. Never logs the text or the key.
+use crate::stream::LineSplitter;
 use crate::{CancellationToken, ErrorKind, ProviderError};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use futures_util::StreamExt;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -18,16 +20,16 @@ pub const OPENAI_VOICES: [&str; 13] = [
 ];
 
 pub const GEMINI_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";
-/// Newest first. A model the key cannot use (404/400 not found / not supported) falls through to the next one.
-pub const GEMINI_MODELS: [&str; 3] = [
+/// Fastest first (first sound measured 2026-12-17: Flash-Lite about 0.5 s, Flash about 2.8 s). A model the key cannot use, or
+/// one over its limit (free keys get 3 requests a minute per model), falls through to the next one.
+pub const GEMINI_MODELS: [&str; 4] = [
+    "gemini-3.8-flash-lite-tts",
     "gemini-3.8-flash-tts",
     "gemini-3.1-flash-tts-preview",
     "gemini-2.5-flash-preview-tts",
 ];
-const GEMINI_TIMEOUT: Duration = Duration::from_secs(45);
-/// Gemini returns a whole clip per request, so the first piece is a sentence or two and later ones are longer because
-/// they are fetched while the earlier ones play.
-pub const GEMINI_CHUNK_PLAN: [usize; 3] = [110, 240, 420];
+/// Longest silence accepted from Gemini, before the first sound or between two parts.
+const GEMINI_TIMEOUT: Duration = Duration::from_secs(30);
 pub const GEMINI_DEFAULT_VOICE: &str = "Kore";
 pub const GEMINI_VOICES: [&str; 30] = [
     "Zephyr",
@@ -62,7 +64,7 @@ pub const GEMINI_VOICES: [&str; 30] = [
     "Sulafat",
 ];
 
-/// The Gemini model that last worked, so later requests skip the ones the key cannot use.
+/// The first Gemini model this key can use, so later requests skip the ones it cannot.
 static WORKING_MODEL: AtomicUsize = AtomicUsize::new(0);
 
 /// A saved voice may be a leftover Windows voice name; anything unknown falls back to the default.
@@ -88,29 +90,6 @@ fn err(kind: ErrorKind, m: &str) -> ProviderError {
 
 fn net() -> ProviderError {
     err(ErrorKind::Network, "Network error. Check your connection.")
-}
-
-/// Wraps raw little-endian 16-bit mono PCM in a 44-byte RIFF/WAVE header.
-pub fn pcm_to_wav(pcm: &[u8], rate: u32) -> Vec<u8> {
-    let mut v = Vec::with_capacity(44 + pcm.len());
-    v.extend_from_slice(b"RIFF");
-    v.extend_from_slice(&((36 + pcm.len()) as u32).to_le_bytes());
-    v.extend_from_slice(b"WAVEfmt ");
-    v.extend_from_slice(&16u32.to_le_bytes());
-    v.extend_from_slice(&1u16.to_le_bytes());
-    v.extend_from_slice(&1u16.to_le_bytes());
-    v.extend_from_slice(&rate.to_le_bytes());
-    v.extend_from_slice(&(rate * 2).to_le_bytes());
-    v.extend_from_slice(&2u16.to_le_bytes());
-    v.extend_from_slice(&16u16.to_le_bytes());
-    v.extend_from_slice(b"data");
-    v.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
-    v.extend_from_slice(pcm);
-    v
-}
-
-fn is_wav(b: &[u8]) -> bool {
-    b.len() > 12 && &b[0..4] == b"RIFF"
 }
 
 fn rate_of(mime: &str) -> u32 {
@@ -179,15 +158,25 @@ async fn guarded_bytes(
     }
 }
 
-/// WAV bytes for one chunk of text.
-pub async fn synthesize_gemini(
+/// Why one model gave no sound.
+enum Refused {
+    /// This key cannot use the model: skip it from now on.
+    Unavailable(ProviderError),
+    /// Over its limit, or an empty answer: another model may do it this time.
+    Busy(ProviderError),
+    Failed(ProviderError),
+}
+
+/// Reads `text` aloud with Gemini. `on_pcm` gets the sample rate and 16-bit little-endian mono samples as they arrive.
+pub async fn stream_gemini(
     client: &reqwest::Client,
     base: &str,
     text: &str,
     api_key: Option<&str>,
     voice: &str,
     cancel: &CancellationToken,
-) -> Result<Vec<u8>, ProviderError> {
+    mut on_pcm: impl FnMut(u32, &[u8]),
+) -> Result<(), ProviderError> {
     let Some(key) = api_key.filter(|k| !k.is_empty()) else {
         return Err(err(ErrorKind::NoKey, "No Gemini key. Add one in Settings."));
     };
@@ -201,79 +190,103 @@ pub async fn synthesize_gemini(
     let start = WORKING_MODEL
         .load(Ordering::Relaxed)
         .min(GEMINI_MODELS.len() - 1);
+    let mut last = None;
     for (m, model) in GEMINI_MODELS.iter().enumerate().skip(start) {
-        let url = format!("{base}/{model}:generateContent");
-        let work = async {
-            let res = client
-                .post(&url)
-                .header("x-goog-api-key", key)
-                .json(&body)
-                .send()
-                .await
-                .map_err(|_| net())?;
-            let status = res.status().as_u16();
-            if !(200..300).contains(&status) {
-                let msg = res
-                    .json::<Value>()
-                    .await
-                    .ok()
-                    .and_then(|v| v["error"]["message"].as_str().map(str::to_string))
-                    .unwrap_or_default();
-                let tag = match status {
-                    401 | 403 => "auth",
-                    400 if msg.to_lowercase().contains("api key") => "auth",
-                    429 => "rate",
-                    404 | 400 if m < GEMINI_MODELS.len() - 1 => "next", // model unavailable for this key
-                    _ => "other",
-                };
-                return Err(match tag {
-                    "auth" => err(ErrorKind::Auth, "Gemini key rejected."),
-                    "rate" => err(ErrorKind::RateLimit, "Gemini rate limit reached."),
-                    "next" => err(ErrorKind::NoKey, "next-model"),
-                    _ => err(ErrorKind::Provider, &format!("Voice error ({status}).")),
-                });
-            }
-            let v: Value = res
-                .json()
-                .await
-                .map_err(|_| err(ErrorKind::Provider, "Empty audio from Gemini."))?;
-            let part = v["candidates"][0]["content"]["parts"]
-                .as_array()
-                .and_then(|ps| {
-                    ps.iter().find(|p| {
-                        p["inlineData"]["data"]
-                            .as_str()
-                            .is_some_and(|d| !d.is_empty())
-                    })
-                });
-            let Some(part) = part else {
-                return Err(err(ErrorKind::Provider, "Empty audio from Gemini."));
-            };
-            let raw = B64
-                .decode(part["inlineData"]["data"].as_str().unwrap_or(""))
-                .map_err(|_| err(ErrorKind::Provider, "Empty audio from Gemini."))?;
-            if raw.is_empty() {
-                return Err(err(ErrorKind::Provider, "Empty audio from Gemini."));
-            }
-            WORKING_MODEL.store(m, Ordering::Relaxed);
-            Ok(if is_wav(&raw) {
-                raw
-            } else {
-                pcm_to_wav(
-                    &raw,
-                    rate_of(part["inlineData"]["mimeType"].as_str().unwrap_or("")),
-                )
-            })
+        let url = format!("{base}/{model}:streamGenerateContent?alt=sse");
+        let req = client.post(&url).header("x-goog-api-key", key).json(&body);
+        let r = tokio::select! {
+            _ = cancel.cancelled() => return Err(err(ErrorKind::Cancelled, "Cancelled.")),
+            r = one_model(req, &mut on_pcm) => r,
         };
-        match guarded_bytes(cancel, GEMINI_TIMEOUT, "Voice request timed out.", work).await {
-            Err(e) if e.kind == ErrorKind::NoKey && e.message == "next-model" => continue,
-            r => return r,
+        match r {
+            Ok(()) => return Ok(()),
+            Err(Refused::Failed(e)) => return Err(e),
+            Err(Refused::Unavailable(e)) => {
+                if m < GEMINI_MODELS.len() - 1 && WORKING_MODEL.load(Ordering::Relaxed) == m {
+                    WORKING_MODEL.store(m + 1, Ordering::Relaxed);
+                }
+                last = last.or(Some(e));
+            }
+            Err(Refused::Busy(e)) => last = Some(e), // says more than a missing model
         }
     }
-    Err(err(
-        ErrorKind::Provider,
-        "Voice error (no Gemini speech model available).",
-    ))
+    Err(last.unwrap_or_else(|| err(ErrorKind::Provider, "Empty audio from Gemini.")))
+}
+
+async fn one_model(
+    req: reqwest::RequestBuilder,
+    on_pcm: &mut impl FnMut(u32, &[u8]),
+) -> Result<(), Refused> {
+    let late = |_| Refused::Failed(err(ErrorKind::Timeout, "Voice request timed out."));
+    let res = tokio::time::timeout(GEMINI_TIMEOUT, req.send())
+        .await
+        .map_err(late)?
+        .map_err(|_| Refused::Failed(net()))?;
+    let status = res.status().as_u16();
+    if !(200..300).contains(&status) {
+        let msg = res
+            .json::<Value>()
+            .await
+            .ok()
+            .and_then(|v| v["error"]["message"].as_str().map(str::to_lowercase))
+            .unwrap_or_default();
+        let other = err(ErrorKind::Provider, &format!("Voice error ({status})."));
+        return Err(match status {
+            401 | 403 => Refused::Failed(err(ErrorKind::Auth, "Gemini key rejected.")),
+            400 if msg.contains("api key") => {
+                Refused::Failed(err(ErrorKind::Auth, "Gemini key rejected."))
+            }
+            429 => Refused::Busy(err(ErrorKind::RateLimit, "Gemini rate limit reached.")),
+            404 | 400 => Refused::Unavailable(other),
+            _ => Refused::Failed(other),
+        });
+    }
+    let (mut lines, mut body) = (LineSplitter::default(), res.bytes_stream());
+    let mut heard = false;
+    let mut half: Vec<u8> = vec![]; // a sample split between two parts
+    loop {
+        let chunk = tokio::time::timeout(GEMINI_TIMEOUT, body.next())
+            .await
+            .map_err(late)?;
+        let ready = match &chunk {
+            Some(Ok(c)) => lines.push(c),
+            Some(Err(_)) => return Err(Refused::Failed(net())),
+            None => lines.finish().into_iter().collect(),
+        };
+        for line in ready {
+            let Some(v) = line
+                .strip_prefix("data:")
+                .and_then(|d| serde_json::from_str::<Value>(d).ok())
+            else {
+                continue;
+            };
+            for part in v["candidates"][0]["content"]["parts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                let data = part["inlineData"]["data"].as_str().unwrap_or("");
+                half.extend(B64.decode(data).unwrap_or_default());
+                let whole = half.len() & !1;
+                if whole > 0 {
+                    heard = true;
+                    let mime = part["inlineData"]["mimeType"].as_str().unwrap_or("");
+                    on_pcm(rate_of(mime), &half[..whole]);
+                    half.drain(..whole);
+                }
+            }
+        }
+        if chunk.is_none() {
+            return if heard {
+                Ok(())
+            } else {
+                Err(Refused::Busy(err(
+                    ErrorKind::Provider,
+                    "Empty audio from Gemini.",
+                )))
+            };
+        }
+    }
 }
 
 #[cfg(test)]
@@ -296,15 +309,6 @@ mod tests {
         assert_eq!(resolve_openai_voice("Microsoft David"), "marin");
         assert_eq!(resolve_gemini_voice("Puck"), "Puck");
         assert_eq!(resolve_gemini_voice("marin"), "Kore");
-    }
-
-    #[test]
-    fn pcm_is_wrapped_in_a_valid_header() {
-        let w = pcm_to_wav(&[1, 2, 3, 4], 24000);
-        assert_eq!(w.len(), 48);
-        assert_eq!(&w[0..4], b"RIFF");
-        assert_eq!(u32::from_le_bytes([w[24], w[25], w[26], w[27]]), 24000);
-        assert_eq!(u32::from_le_bytes([w[40], w[41], w[42], w[43]]), 4);
     }
 
     #[test]
@@ -369,99 +373,84 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn gemini_wraps_pcm_and_reads_the_rate() {
-        let _g = LOCK.lock().await;
-        reset_working_model();
-        let pcm = vec![0u8; 100];
-        let body = json!({"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"audio/L16;codec=pcm;rate=16000","data":B64.encode(&pcm)}}]}}]}).to_string();
-        let base = serve("200 OK", body.into_bytes(), 0).await;
-        let w = synthesize_gemini(
+    async fn read(base: &str) -> (Result<(), ProviderError>, u32, Vec<u8>) {
+        let (mut rate, mut pcm) = (0, vec![]);
+        let r = stream_gemini(
             &reqwest::Client::new(),
-            &base,
+            base,
             "hi",
             Some("k"),
             "Puck",
             &CancellationToken::new(),
+            |r, b| {
+                assert_eq!(b.len() % 2, 0, "whole samples only");
+                rate = r;
+                pcm.extend_from_slice(b);
+            },
         )
-        .await
-        .unwrap();
-        assert_eq!(w.len(), 144);
-        assert_eq!(u32::from_le_bytes([w[24], w[25], w[26], w[27]]), 16000);
+        .await;
+        (r, rate, pcm)
+    }
+
+    fn sse(parts: &[&[u8]]) -> Vec<u8> {
+        let line = |p: &&[u8]| {
+            let v = json!({"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"audio/L16;codec=pcm;rate=16000","data":B64.encode(p)}}]}}]});
+            format!("data: {v}\r\n\r\n")
+        };
+        parts.iter().map(line).collect::<String>().into_bytes()
+    }
+
+    #[tokio::test]
+    async fn gemini_streams_samples_in_order_and_joins_split_ones() {
+        let _g = LOCK.lock().await;
+        reset_working_model();
+        let base = serve("200 OK", sse(&[&[1, 2, 3], &[4, 5, 6]]), 40).await;
+        let (r, rate, pcm) = read(&base).await;
+        assert!(r.is_ok());
+        assert_eq!((rate, pcm), (16000, vec![1, 2, 3, 4, 5, 6]));
     }
 
     #[tokio::test]
     async fn gemini_errors_map_like_orbit() {
         let _g = LOCK.lock().await;
+        for (status, body, kind, message, next) in [
+            (
+                "403 Forbidden",
+                "",
+                ErrorKind::Auth,
+                "Gemini key rejected.",
+                0,
+            ),
+            // Busy models are tried again next time, missing ones are not.
+            (
+                "429 Too Many Requests",
+                "",
+                ErrorKind::RateLimit,
+                "Gemini rate limit reached.",
+                0,
+            ),
+            (
+                "404 Not Found",
+                "",
+                ErrorKind::Provider,
+                "Voice error (404).",
+                3,
+            ),
+            (
+                "200 OK",
+                "data: {}\n\n",
+                ErrorKind::Provider,
+                "Empty audio from Gemini.",
+                0,
+            ),
+        ] {
+            reset_working_model();
+            let base = serve(status, body.into(), 0).await;
+            let e = read(&base).await.0.unwrap_err();
+            assert_eq!((e.kind, e.message.as_str()), (kind, message));
+            assert_eq!(WORKING_MODEL.load(Ordering::Relaxed), next, "{status}");
+        }
         reset_working_model();
-        let c = reqwest::Client::new();
-        let auth = serve("403 Forbidden", vec![], 0).await;
-        assert_eq!(
-            synthesize_gemini(
-                &c,
-                &auth,
-                "hi",
-                Some("k"),
-                "Kore",
-                &CancellationToken::new()
-            )
-            .await
-            .unwrap_err()
-            .kind,
-            ErrorKind::Auth
-        );
-        let rate = serve("429 Too Many Requests", vec![], 0).await;
-        assert_eq!(
-            synthesize_gemini(
-                &c,
-                &rate,
-                "hi",
-                Some("k"),
-                "Kore",
-                &CancellationToken::new()
-            )
-            .await
-            .unwrap_err()
-            .kind,
-            ErrorKind::RateLimit
-        );
-        let empty = serve(
-            "200 OK",
-            br#"{"candidates":[{"content":{"parts":[{"text":"x"}]}}]}"#.to_vec(),
-            0,
-        )
-        .await;
-        assert_eq!(
-            synthesize_gemini(
-                &c,
-                &empty,
-                "hi",
-                Some("k"),
-                "Kore",
-                &CancellationToken::new()
-            )
-            .await
-            .unwrap_err()
-            .message,
-            "Empty audio from Gemini."
-        );
-        // Every model missing: falls through all three and says so.
-        let missing = serve("404 Not Found", vec![], 0).await;
-        reset_working_model();
-        assert_eq!(
-            synthesize_gemini(
-                &c,
-                &missing,
-                "hi",
-                Some("k"),
-                "Kore",
-                &CancellationToken::new()
-            )
-            .await
-            .unwrap_err()
-            .message,
-            "Voice error (404)."
-        );
     }
 
     #[tokio::test]

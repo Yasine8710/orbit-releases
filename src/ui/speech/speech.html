@@ -95,6 +95,7 @@
 
   function finish(my, res) {
     if (my !== gen) return;
+    stopPcm();
     if (!res.ok) { chip.className = "err"; msg.textContent = res.error; }
     window.orbit.speechDone(res);
   }
@@ -107,6 +108,7 @@
     if (audio.src) URL.revokeObjectURL(audio.src);
     audio.removeAttribute("src");
     queue = []; playing = false; lastIn = false;
+    stopPcm();
   }
   function playNext(my) {
     if (my !== gen) return;
@@ -120,8 +122,75 @@
     audio.onerror = () => finish(my, { ok: false, error: "Could not play audio." });
     audio.play().catch(() => finish(my, { ok: false, error: "Could not play audio." }));
   }
-  window.orbit.onSpeechAudio(({ data, last }) => {
+  // Changes the speed of speech and keeps its pitch (WSOLA): 20 ms steps, each one cut where it best continues the last.
+  class Stretch {
+    constructor(hz, rate) { this.rate = rate; this.step = Math.round(hz / 50); this.reach = this.step >> 1; this.buf = new Float32Array(0); this.at = 0; this.tail = null; }
+    push(x, last) {
+      const { step, reach } = this, joined = new Float32Array(this.buf.length + x.length);
+      joined.set(this.buf); joined.set(x, this.buf.length);
+      const out = [];
+      let b = joined;
+      while (Math.round(this.at) + reach + 2 * step <= b.length) {
+        const want = Math.round(this.at);
+        let best = want;
+        if (this.tail) {
+          let top = -Infinity;
+          for (let s = Math.max(0, want - reach); s <= want + reach; s += 2) {
+            let dot = 0, sq = 1e-6;
+            for (let i = 0; i < step; i += 4) { dot += b[s + i] * this.tail[i]; sq += b[s + i] * b[s + i]; }
+            const score = dot / Math.sqrt(sq);
+            if (score > top) { top = score; best = s; }
+          }
+        }
+        const o = new Float32Array(step);
+        for (let i = 0; i < step; i++) { const w = i / step; o[i] = this.tail ? this.tail[i] * (1 - w) + b[best + i] * w : b[best + i]; }
+        out.push(o);
+        this.tail = b.slice(best + step, best + 2 * step);
+        this.at += step * this.rate;
+      }
+      const drop = Math.max(0, Math.min(b.length, Math.round(this.at) - reach));
+      this.buf = b.slice(drop);
+      this.at -= drop;
+      if (last && this.tail) { out.push(this.tail); this.tail = null; }
+      const all = new Float32Array(out.reduce((n, o) => n + o.length, 0));
+      let n = 0;
+      for (const o of out) { all.set(o, n); n += o.length; }
+      return all;
+    }
+  }
+
+  // Streaming voices: raw 16-bit samples, each part scheduled right after the one before it.
+  let ctx = null, pcmOn = false, until = 0, hz = 24000, stretch = null, endTimer = 0;
+  function stopPcm() {
+    clearTimeout(endTimer);
+    pcmOn = false; stretch = null; until = 0;
+    if (ctx) ctx.close();
+    ctx = null;
+  }
+  function openPcm() { if (!ctx) { ctx = new AudioContext(); ctx.resume(); } }
+  function playPcm(bytes, rateHz, last) {
+    const my = gen;
+    openPcm();
+    if (rateHz) hz = rateHz;
+    const raw = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let x = new Float32Array(bytes.byteLength >> 1);
+    for (let i = 0; i < x.length; i++) x[i] = raw.getInt16(2 * i, true) / 32768;
+    if (audioRate !== 1) x = (stretch = stretch || new Stretch(hz, audioRate)).push(x, last);
+    if (x.length) {
+      const b = ctx.createBuffer(1, x.length, hz), s = ctx.createBufferSource();
+      b.copyToChannel(x, 0);
+      s.buffer = b;
+      s.connect(ctx.destination);
+      // At the start, or after the network fell behind, leave a little room so the next parts are in time.
+      if (until < ctx.currentTime + 0.005) until = ctx.currentTime + 0.05;
+      s.start(until);
+      until += b.duration;
+    }
+    if (last) endTimer = setTimeout(() => finish(my, { ok: true }), Math.max(0, until - ctx.currentTime) * 1000 + 60);
+  }
+  window.orbit.onSpeechAudio(({ data, last, hz }) => {
     if (audioGen !== gen) return;
+    if (pcmOn) return playPcm(data, hz, last);
     queue.push(data);
     if (last) lastIn = true;
     if (!playing) playNext(gen);
@@ -129,14 +198,17 @@
 
   window.orbit.onSpeechStop(() => { gen++; speechSynthesis.cancel(); stopAudio(); });
 
-  window.orbit.onSpeech(async ({ mode, chunks, voice, rate, lang, error, label, level, cancel }) => {
+  window.orbit.onSpeech(async ({ mode, chunks, voice, rate, lang, error, label, level, cancel, audio: soon }) => {
     if (mode === "level") { // voice commands: the microphone level, many times a second, so it must not restart anything
       bars.forEach((b, i) => (b.style.transform = "scaleY(" + (0.18 + 0.82 * Math.min(1, level * SHAPE[i])) + ")"));
       return;
     }
     const my = ++gen;
     speechSynthesis.cancel();
+    const ready = mode === "pcm" ? ctx : null; // opened by the status message before it
+    if (ready) ctx = null;
     stopAudio();
+    ctx = ready;
     chip.className = mode === "listen" ? "live" : "";
     bars.forEach((b) => (b.style.transform = ""));
     hint.textContent = mode === "listen" || cancel ? "cancel" : "stop"; // Esc during voice commands cancels the request
@@ -144,9 +216,10 @@
     void chip.offsetWidth;
     chip.style.animation = "";
     msg.textContent = mode === "status" ? label : mode === "listen" ? "Listening" : "Reading aloud";
+    if (soon) openPcm(); // the sound device takes a moment to open: do it while the voice is being made
     if (mode === "status" || mode === "listen") return;
     if (mode === "error") return finish(my, { ok: false, error });
-    if (mode === "audio") { audioRate = rate; audioGen = my; return; }
+    if (mode === "audio" || mode === "pcm") { audioRate = rate; audioGen = my; pcmOn = mode === "pcm"; return; }
     const v = pick(await loadVoices(), voice, lang);
     if (my !== gen) return;
     let i = 0;

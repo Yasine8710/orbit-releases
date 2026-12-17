@@ -14,7 +14,7 @@ use orbit_providers::openai::OpenAi;
 use orbit_providers::{complete, CancellationToken, ErrorKind, Provider, ProviderError};
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopProxy;
 use tokio::sync::watch;
 
@@ -597,7 +597,15 @@ fn chat_failure(shared: &Shared, id: u64, e: &ProviderError) {
 
 /// Reads the selection for a read-aloud shortcut (a paste box if there is none), then hands the text to the main thread.
 pub async fn run_speak_capture(shared: std::sync::Arc<Shared>, translate: bool) {
-    tokio::time::sleep(Duration::from_millis(150)).await; // let the user release the chord keys
+    let t = Instant::now();
+    // Ctrl, Alt, Shift and Win must be up before the selection is read; most people let go well before the limit.
+    while t.elapsed() < Duration::from_millis(150)
+        && [0x10, 0x11, 0x12, 0x5B, 0x5C]
+            .into_iter()
+            .any(crate::sys::keys::is_down)
+    {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     let s2 = shared.clone();
     let mut text = tokio::task::spawn_blocking(move || s2.capture.capture_selection())
         .await
@@ -607,6 +615,7 @@ pub async fn run_speak_capture(shared: std::sync::Arc<Shared>, translate: bool) 
     } else {
         "selection"
     };
+    println!("speech selection_ms={}", t.elapsed().as_millis());
     if text.is_empty() {
         let (tx, rx) = tokio::sync::oneshot::channel();
         shared.send(Ev::AskText(tx));
@@ -628,11 +637,13 @@ pub async fn run_speak_capture(shared: std::sync::Arc<Shared>, translate: bool) 
 }
 
 /// The translation for "translate and read aloud", through the Translate action's own provider and model.
+/// With `live` the text goes there as it is written, so the voice can start on the first sentence.
 pub async fn translate_for_speech(
     shared: std::sync::Arc<Shared>,
     job: u64,
     ctl: CancellationToken,
     text: String,
+    live: Option<watch::Sender<(String, bool)>>,
 ) {
     let cfg = shared.store.load_settings();
     let (pid, model) = action_route(&cfg, "translate");
@@ -646,7 +657,17 @@ pub async fn translate_for_speech(
             &Default::default(),
         ) {
             Err(m) => Err(m),
-            Ok(req) => provider.complete(&req, &ctl, None).await.map_err(|e| {
+            Ok(req) => {
+                let mut forward = |s: &str| {
+                    if let Some(tx) = &live {
+                        tx.send_replace((s.to_string(), false));
+                    }
+                };
+                let on_partial: Option<&mut (dyn FnMut(&str) + Send)> =
+                    live.is_some().then_some(&mut forward as _);
+                complete(provider.as_ref(), &req, &ctl, on_partial).await
+            }
+            .map_err(|e| {
                 if e.kind == ErrorKind::Cancelled {
                     "Cancelled.".to_string()
                 } else {
@@ -655,8 +676,14 @@ pub async fn translate_for_speech(
             }),
         },
     };
-    if !ctl.is_cancelled() {
-        shared.send(Ev::SpeechText(job, result));
+    if ctl.is_cancelled() {
+        return;
+    }
+    match (live, result) {
+        (Some(tx), Ok(text)) => {
+            tx.send_replace((text, true));
+        }
+        (_, result) => shared.send(Ev::SpeechText(job, result)),
     }
 }
 
