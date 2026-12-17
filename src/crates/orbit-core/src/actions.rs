@@ -33,11 +33,33 @@ pub fn is_builtin(id: &str) -> bool {
     BUILTIN.iter().any(|(b, _)| *b == id)
 }
 
+/// What a custom action does when picked. Websites and programs are only ever what the user typed in Settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ActionKind {
+    /// Sends the selection to the AI with `prompt` as the task.
+    #[default]
+    Prompt,
+    /// Opens `prompt`, an https address, in the default browser.
+    Website,
+    /// Starts `prompt`, the full path of a program, with no arguments and no shell.
+    App,
+}
+
+impl ActionKind {
+    pub fn is_prompt(&self) -> bool {
+        *self == ActionKind::Prompt
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CustomAction {
     pub id: String,
     pub label: String,
+    /// The AI task, or for a website or program its address or path.
     pub prompt: String,
+    #[serde(default, skip_serializing_if = "ActionKind::is_prompt")]
+    pub kind: ActionKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
