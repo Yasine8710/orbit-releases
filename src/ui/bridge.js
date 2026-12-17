@@ -80,6 +80,9 @@
     regionCancel: () => send("region-cancel"),
     submitManual: (t) => send("manual-submit", t),
     cancelManual: () => send("manual-cancel"),
+    ringHover: (index) => send("ring-hover", index),
+    ringPick: (index) => send("ring-pick", index),
+    ringDismiss: () => send("ring-dismiss"),
   };
 
   // Bundled Vazirmatn font: injected only for the Persian (`fa`) interface.
