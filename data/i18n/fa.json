@@ -186,7 +186,7 @@
     ["Voice commands", "فرمان‌های صوتی"],
     ["Hold a shortcut and speak a request. Off by default", "میانبر را نگه دارید و درخواست خود را بگویید. پیش‌فرض خاموش است"],
     ["Computer control (experimental)", "کنترل رایانه (آزمایشی)"],
-    ["Say \"computer, ...\" after a voice command. Sends a screenshot of your screen to Google Gemini on every step. Uses your real mouse and keyboard. Off by default", "پس از فرمان صوتی بگویید «computer, ...». در هر مرحله یک اسکرین‌شات به Google Gemini ارسال و از ماوس و صفحه‌کلید واقعی شما استفاده می‌کند. پیش‌فرض خاموش است"],
+    ["Say \"computer, ...\" after a voice command. When it needs to look, sends a screenshot of your screen, or the names of the buttons and fields in the app in front, to Google Gemini. Uses your real mouse and keyboard. Off by default","پس از فرمان صوتی بگویید «computer, ...». وقتی لازم باشد نگاه کند، یک اسکرین‌شات از صفحه یا نام دکمه‌ها و فیلدهای برنامهٔ جلو را به Google Gemini می‌فرستد و از ماوس و صفحه‌کلید واقعی شما استفاده می‌کند. پیش‌فرض خاموش است"],
     ["Hold for computer control", "برای کنترل رایانه نگه دارید"],
     ["Hold to speak", "برای صحبت نگه دارید"],
     ["Hold, speak, then let go. Esc cancels", "نگه دارید، صحبت کنید و رها کنید. Esc لغو می‌کند"],

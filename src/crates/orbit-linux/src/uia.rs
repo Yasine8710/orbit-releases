@@ -359,6 +359,20 @@ impl Uia {
             .and_then(any_password)
             .unwrap_or(true)
     }
+
+    /// The front window's controls as text for the model. Not built on Linux yet: empty, so computer control looks at
+    /// a screenshot instead, as before.
+    pub fn controls(&self, _timeout: Duration) -> Vec<Control> {
+        vec![]
+    }
+}
+
+/// Same shape as on Windows: what a control is, its name and its rectangle in physical pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Control {
+    pub kind: &'static str,
+    pub name: String,
+    pub rect: (i32, i32, i32, i32),
 }
 
 #[cfg(test)]

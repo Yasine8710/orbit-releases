@@ -7,8 +7,10 @@ use crate::sys::{input, screen, shots};
 use crate::{App, EscOwner, Ev, Target};
 use async_trait::async_trait;
 use orbit_agent::vision::{next_step, StepOpts, DEFAULT_BASE};
-use orbit_agent::{run_agent, AgentDeps, AgentStatus};
-use orbit_core::agent::{describe, AgentAction, Answer, Foreground, Rect, Step};
+use orbit_agent::{run_agent, AgentDeps, AgentStatus, View};
+use orbit_core::agent::{
+    controls_text, describe, AgentAction, Answer, Foreground, Rect, Step, UiControl,
+};
 use orbit_providers::{CancellationToken, ErrorKind, ProviderError};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -21,7 +23,11 @@ const AGENT_MODEL: &str = "gemini-flash-lite-latest";
 const RUN_CAP: Duration = Duration::from_secs(10 * 60);
 /// A plan nobody answers is dropped.
 const PLAN_WAIT: Duration = Duration::from_secs(60);
-const SETTLE: Duration = Duration::from_millis(700);
+/// Longest wait after a step for the screen to stop changing; most steps settle in a few hundred ms.
+const SETTLE: Duration = Duration::from_millis(1500);
+const SETTLE_MIN: Duration = Duration::from_millis(120);
+/// Longest wait for the list of the front app's controls; slower than that and a screenshot goes instead.
+const CONTROLS_WAIT: Duration = Duration::from_millis(900);
 const W: f64 = 460.0;
 const H: f64 = 260.0;
 const MAX_STEPS_SHOWN: usize = 12;
@@ -286,7 +292,7 @@ impl AgentDeps for RealDeps {
         .flatten()
     }
 
-    async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String> {
+    async fn next(&mut self, view: View<'_>, history: &[String]) -> Result<Answer, String> {
         next_step(StepOpts {
             client: &self.client,
             base: DEFAULT_BASE,
@@ -294,11 +300,70 @@ impl AgentDeps for RealDeps {
             model: AGENT_MODEL,
             task: &self.task,
             history,
-            png,
+            view,
             cancel: &self.ctrl,
         })
         .await
         .map_err(|e| e.message)
+    }
+
+    async fn controls(&mut self) -> Option<(String, Rect)> {
+        let s = self.shared.clone();
+        tokio::task::spawn_blocking(move || {
+            let (area, _) = screen::primary();
+            let screen = Rect {
+                x: area.x,
+                y: area.y,
+                width: area.w,
+                height: area.h,
+            };
+            let list: Vec<UiControl> = s
+                .capture
+                .uia
+                .controls(CONTROLS_WAIT)
+                .into_iter()
+                .map(|c| UiControl {
+                    kind: c.kind.into(),
+                    name: c.name,
+                    rect: Rect {
+                        x: c.rect.0 as f64,
+                        y: c.rect.1 as f64,
+                        width: (c.rect.2 - c.rect.0) as f64,
+                        height: (c.rect.3 - c.rect.1) as f64,
+                    },
+                })
+                .collect();
+            controls_text(&list, screen).map(|t| (t, screen))
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    /// Waits until two small pictures of the screen in a row look the same (a blinking caret is let through), at most `max`.
+    async fn settle(&mut self, max: Duration) {
+        let t = Instant::now();
+        tokio::time::sleep(SETTLE_MIN).await; // the app reacts to the step first
+        let mut last: Option<Vec<u8>> = None;
+        while t.elapsed() < max {
+            let now = tokio::task::spawn_blocking(|| {
+                shots::capture_primary().map(|s| s.shrink(160).rgba)
+            })
+            .await
+            .ok()
+            .flatten();
+            let (Some(a), Some(b)) = (&now, &last) else {
+                last = now;
+                tokio::time::sleep(Duration::from_millis(60)).await;
+                continue;
+            };
+            if a.len() == b.len() && same_picture(a, b) {
+                break;
+            }
+            last = now;
+            tokio::time::sleep(Duration::from_millis(60)).await;
+        }
+        println!("agent settle_ms={}", t.elapsed().as_millis());
     }
 
     async fn foreground(&mut self) -> Option<Foreground> {
@@ -373,7 +438,7 @@ impl AgentDeps for RealDeps {
                 };
                 let _ = tokio::task::spawn_blocking(move || input::glide(x, y)).await;
                 self.shared.send(Ev::FlashPointer); // brackets around the target, so the user sees where it will click
-                tokio::time::sleep(Duration::from_millis(400)).await;
+                tokio::time::sleep(Duration::from_millis(200)).await;
                 let (right, count) = (*right, if *double { 2 } else { 1 });
                 let _ = tokio::task::spawn_blocking(move || input::click(x, y, right, count)).await;
                 String::new()
@@ -464,4 +529,25 @@ fn open_app(name: &str) -> String {
         return "The app did not open.".into();
     }
     String::new()
+}
+
+/// Mean difference per byte under 1: a blinking caret or a cursor moves less than that on a 160 px picture.
+fn same_picture(a: &[u8], b: &[u8]) -> bool {
+    let diff: u64 = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as u64).sum();
+    diff < a.len() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_picture;
+
+    #[test]
+    fn a_caret_blink_counts_as_settled_and_a_new_window_does_not() {
+        let still = vec![200u8; 160 * 90 * 4];
+        let mut caret = still.clone();
+        caret[1000..1004].copy_from_slice(&[0, 0, 0, 255]);
+        assert!(same_picture(&still, &caret));
+        let other = vec![30u8; still.len()];
+        assert!(!same_picture(&still, &other));
+    }
 }

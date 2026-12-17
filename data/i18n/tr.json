@@ -705,9 +705,7 @@
    "Bilgisayar denetimi (deneysel)"
   ],
   [
-   "Say \"computer, ...\" after a voice command. Sends a screenshot of your screen to Google Gemini on every step. Uses your real mouse and keyboard. Off by default",
-   "Sesli komuttan sonra \"computer, ...\" deyin. Her adımda Google Gemini’ye ekran görüntüsü gönderir. Farenizi ve klavyenizi doğrudan kullanır. Varsayılan olarak kapalıdır"
-  ],
+   "Say \"computer, ...\" after a voice command. When it needs to look, sends a screenshot of your screen, or the names of the buttons and fields in the app in front, to Google Gemini. Uses your real mouse and keyboard. Off by default","Sesli komuttan sonra \"computer, ...\" deyin. Bakması gerektiğinde Google Gemini’ye ekran görüntüsü ya da öndeki uygulamanın düğme ve alan adlarını gönderir. Farenizi ve klavyenizi doğrudan kullanır. Varsayılan olarak kapalıdır"],
   [
    "Hold for computer control",
    "Bilgisayarı denetlemek için basılı tutun"

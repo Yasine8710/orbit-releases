@@ -19,7 +19,19 @@ enum Req {
     Selection(Sender<String>),
     PasswordAt(i32, i32, Sender<bool>),
     PasswordFocus(Sender<bool>),
+    Controls(Sender<Vec<Control>>),
 }
+
+/// One control of the front window: what it is, its name, its rectangle in physical pixels. Never its value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Control {
+    pub kind: &'static str,
+    pub name: String,
+    pub rect: (i32, i32, i32, i32),
+}
+
+const CONTROL_NODES: usize = 1500;
+const CONTROL_BUDGET: Duration = Duration::from_millis(700);
 
 pub struct Uia {
     tx: Sender<Req>,
@@ -97,11 +109,23 @@ impl Uia {
                                 .unwrap_or(true);
                             let _ = reply.send(r);
                         }
+                        Req::Controls(reply) => {
+                            let _ = reply.send(auto.as_ref().map(controls).unwrap_or_default());
+                        }
                     }
                 }
             })
             .expect("uia thread");
         Uia { tx }
+    }
+
+    /// The controls of the front window that a person could click or type in, or empty when slower than `timeout`.
+    pub fn controls(&self, timeout: Duration) -> Vec<Control> {
+        let (rtx, rrx) = channel();
+        if self.tx.send(Req::Controls(rtx)).is_err() {
+            return vec![];
+        }
+        rrx.recv_timeout(timeout).unwrap_or_default()
     }
 
     /// The selected text of the focused control, or "" when unsupported, empty, a password box, or slower than `timeout`.
@@ -218,5 +242,67 @@ fn read_selection(auto: &IUIAutomation) -> String {
             }
         }
         String::new()
+    }
+}
+
+#[allow(non_upper_case_globals)] // the windows crate names these constants after the SDK
+fn kind_of(id: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
+    Some(match id {
+        UIA_ButtonControlTypeId | UIA_SplitButtonControlTypeId => "button",
+        UIA_CheckBoxControlTypeId => "checkbox",
+        UIA_RadioButtonControlTypeId => "radio button",
+        UIA_ComboBoxControlTypeId => "dropdown",
+        UIA_EditControlTypeId => "text box",
+        UIA_DocumentControlTypeId => "document",
+        UIA_HyperlinkControlTypeId => "link",
+        UIA_ListItemControlTypeId | UIA_DataItemControlTypeId => "list item",
+        UIA_MenuItemControlTypeId => "menu item",
+        UIA_TabItemControlTypeId => "tab",
+        UIA_TreeItemControlTypeId => "tree item",
+        UIA_SliderControlTypeId => "slider",
+        _ => return None,
+    })
+}
+
+/// Breadth first through the front window, nearest controls first, within a node and time budget.
+fn controls(auto: &IUIAutomation) -> Vec<Control> {
+    // SAFETY: UIA calls on this thread's own objects; the foreground handle is only passed back to UIA.
+    unsafe {
+        let h = GetForegroundWindow();
+        let (Ok(walker), Ok(root)) = (auto.ControlViewWalker(), auto.ElementFromHandle(h)) else {
+            return vec![];
+        };
+        let started = Instant::now();
+        let mut out = vec![];
+        let mut q = VecDeque::from([root]);
+        let mut seen = 0;
+        while let Some(x) = q.pop_front() {
+            if seen >= CONTROL_NODES || started.elapsed() >= CONTROL_BUDGET {
+                break;
+            }
+            seen += 1;
+            let shown = !x.CurrentIsOffscreen().map(|b| b.as_bool()).unwrap_or(true);
+            if shown {
+                if let (Some(kind), Ok(r)) = (
+                    x.CurrentControlType().ok().and_then(kind_of),
+                    x.CurrentBoundingRectangle(),
+                ) {
+                    let name = x.CurrentName().map(|n| n.to_string()).unwrap_or_default();
+                    if r.right > r.left && r.bottom > r.top {
+                        out.push(Control {
+                            kind,
+                            name,
+                            rect: (r.left, r.top, r.right, r.bottom),
+                        });
+                    }
+                }
+            }
+            let mut c = walker.GetFirstChildElement(&x).ok();
+            while let Some(child) = c {
+                c = walker.GetNextSiblingElement(&child).ok();
+                q.push_back(child);
+            }
+        }
+        out
     }
 }

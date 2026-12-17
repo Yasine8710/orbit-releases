@@ -14,6 +14,7 @@ TASKS = [
     ("open_site", "open the website example.com in the browser"),
     ("type_doc", "open Notepad and type: Hello from Orbit"),
     ("multi_step", "open Notepad, write a shopping list with milk, eggs and bread on separate lines, then select all the text and copy it"),
+    ("click_ui", "open Notepad, then open its settings with the gear button"),
 ]
 u32 = ctypes.windll.user32
 
