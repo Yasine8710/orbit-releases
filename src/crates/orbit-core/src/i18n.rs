@@ -260,8 +260,8 @@ mod tests {
             let t = table(l);
             // The update sentence has no translation in these four; only Linux words it (linux.json).
             let linux = cfg!(target_os = "linux") as usize;
-            assert_eq!(t.exact.len(), 313 + linux, "{:?}", l);
-            assert_eq!(t.patterns.len(), 29, "{:?}", l);
+            assert_eq!(t.exact.len(), 319 + linux, "{:?}", l);
+            assert_eq!(t.patterns.len(), 30, "{:?}", l);
         }
     }
 
@@ -269,8 +269,8 @@ mod tests {
     fn persian_table_covers_all_base_keys_and_extras() {
         let ar = table(UiLang::Ar);
         let fa = table(UiLang::Fa);
-        assert_eq!(fa.exact.len(), 331);
-        assert_eq!(fa.patterns.len(), 29);
+        assert_eq!(fa.exact.len(), 337);
+        assert_eq!(fa.patterns.len(), 30);
         for key in ar.exact.keys() {
             assert!(fa.exact.contains_key(key), "missing base key in fa: {key}");
         }

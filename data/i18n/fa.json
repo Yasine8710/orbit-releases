@@ -61,7 +61,13 @@
     ["Free it right away", "آزادسازی فوری"],
     ["15 minutes", "۱۵ دقیقه"],
     ["1 hour", "۱ ساعت"],
-    ["Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull qwen3.5:4b\", then press Test.", "از طریق Ollama (127.0.0.1:11434) روی همین رایانه اجرا می‌شود و هیچ داده‌ای از سیستم خارج نمی‌شود. Ollama را نصب و «ollama pull qwen3.5:4b» را اجرا کنید، سپس دکمه آزمایش را بزنید."],
+    ["Model not installed", "مدل نصب نشده است"],
+    ["Downloading model", "در حال دانلود مدل"],
+    ["Model ready", "مدل آماده است"],
+    ["Download failed. Try again.", "دانلود ناموفق بود. دوباره تلاش کنید."],
+    ["Ollama does not know this model. Check the name.", "Ollama این مدل را نمی‌شناسد. نام آن را بررسی کنید."],
+    ["Ollama is not running, or not installed on this PC. Start it, or get it from ollama.com.", "Ollama اجرا نشده یا روی این رایانه نصب نیست. آن را اجرا کنید یا از ollama.com بگیرید."],
+    ["Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer.", "از طریق Ollama (127.0.0.1:11434) روی همین رایانه اجرا می‌شود و هیچ داده‌ای از سیستم خارج نمی‌شود."],
     ["Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.", "هر متن انتخاب‌شده را با صدای طبیعی عصبی (Gemini یا OpenAI) یا صدای Windows بخوانید."],
     ["Read aloud", "خواندن با صدای بلند"],
     ["Translate and read aloud", "ترجمه و خواندن با صدای بلند"],
@@ -333,6 +339,7 @@
     ["go", "اجرا"]
   ],
   "patterns": [
+    {"src": "^Model \"(.+?)\" is not installed\\. Download it in Settings, AI provider\\.$", "to": "مدل «{m}» نصب نشده است. آن را از تنظیمات، سرویس‌دهنده هوش مصنوعی دانلود کنید.", "slots": ["m"]},
     {"src": "^(.+?) saved on this PC$", "to": "{n} مورد روی این رایانه ذخیره شده", "slots": ["n"]},
     {"src": "^(.+?)\\. Click to change\\.$", "to": "{keys}. برای تغییر کلیک کنید.", "slots": ["keys"]},
     {"src": "^(.+?) \\(not installed\\)$", "to": "{x} (نصب نشده)", "slots": ["x"]},

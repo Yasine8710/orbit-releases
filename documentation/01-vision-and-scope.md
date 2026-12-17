@@ -53,6 +53,7 @@ Orbit stays what it is: a quiet glass instrument at the cursor. Select text anyw
 | Persian interface language with the bundled Vazirmatn font, loaded only for that language | Contributed in #50; Orbit 0.0.18 had five languages |
 | Portable zip next to the installer: data in `data` beside the exe, no Run key, the update check only links to the release page | Asked for by users on 2026-12-15 (issues #49 and #51): run without installing and keep everything in one folder |
 | Ollama: the model is unloaded when Orbit quits, and a setting picks how long Ollama keeps it loaded (default: Ollama's own) | Asked for by a user on 2026-12-16 (issue #81): Orbit 0.0.18 left the model in memory for 5 minutes after quitting. The Ollama server is never stopped |
+| Ollama: a missing model is named with its size in Settings, AI provider, and downloaded there through Ollama after a click, with progress and Cancel | Asked for by a user on 2026-12-16 (issue #80): Orbit 0.0.18 told them to run `ollama pull`. The size comes from `registry.ollama.ai`, asked by model name only |
 | Default models: OpenAI `gpt-6-luna` (asked to answer without reasoning), Ollama `qwen3.5:4b` (thinking off) | Issue #14: Orbit 0.0.18's `gpt-4o-mini` and `llama3.2` are previous-generation models. A model the user picked is kept, and so is `llama3.2` for settings saved by 1.0.3 or older |
 
 | Linux: Segoe UI is replaced by Selawik, Microsoft's open font with the same letter widths | Segoe UI cannot be shipped and is missing on Linux; Selawik keeps every layout in place |

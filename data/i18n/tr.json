@@ -222,9 +222,15 @@
   ["Free it right away", "Hemen boşalt"],
   ["15 minutes", "15 dakika"],
   ["1 hour", "1 saat"],
+  ["Model not installed", "Model yüklü değil"],
+  ["Downloading model", "Model indiriliyor"],
+  ["Model ready", "Model hazır"],
+  ["Download failed. Try again.", "İndirme başarısız oldu. Yeniden deneyin."],
+  ["Ollama does not know this model. Check the name.", "Ollama bu modeli tanımıyor. Adı kontrol edin."],
+  ["Ollama is not running, or not installed on this PC. Start it, or get it from ollama.com.", "Ollama çalışmıyor veya bu bilgisayarda kurulu değil. Başlatın ya da ollama.com adresinden indirin."],
   [
-   "Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer. Install Ollama, run \"ollama pull qwen3.5:4b\", then press Test.",
-   "Ollama üzerinden bu bilgisayarda çalışır (127.0.0.1:11434). Bilgisayarınızdan dışarı veri gönderilmez. Ollama’yı kurun, \"ollama pull qwen3.5:4b\" komutunu çalıştırıp Sına’ya basın."
+   "Runs on this PC through Ollama (127.0.0.1:11434). Nothing leaves your computer.",
+   "Ollama üzerinden bu bilgisayarda çalışır (127.0.0.1:11434). Bilgisayarınızdan dışarı veri gönderilmez."
   ],
   [
    "Read any selection aloud with a natural neural voice (Gemini or OpenAI), or a Windows voice.",
@@ -1312,6 +1318,7 @@
   ]
  ],
  "patterns": [
+  {"src": "^Model \"(.+?)\" is not installed\\. Download it in Settings, AI provider\\.$", "to": "\"{m}\" modeli yüklü değil. Ayarlar, Yapay zekâ sağlayıcısı bölümünden indirin.", "slots": ["m"]},
   {
    "src": "^(.+?) saved on this PC$",
    "to": "Bu bilgisayarda {n} kayıt var",
