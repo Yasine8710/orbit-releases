@@ -1263,10 +1263,12 @@ mod tests {
 
     #[test]
     fn settings_save_without_popup_style_preserves_stored_values() {
-        let mut stored = Settings::default();
-        stored.popup_font_size = 20;
-        stored.popup_text_align = PopupTextAlign::Justify;
-        stored.popup_text_dir = PopupTextDir::Rtl;
+        let stored = Settings {
+            popup_font_size: 20,
+            popup_text_align: PopupTextAlign::Justify,
+            popup_text_dir: PopupTextDir::Rtl,
+            ..Default::default()
+        };
 
         let mut payload = valid();
         let obj = payload.as_object_mut().unwrap();
