@@ -394,6 +394,7 @@ impl App {
         self.capturing = true;
         self.flash(target);
         let shared = self.shared.clone();
+        self.rt.spawn(speech::warm_voice(shared.clone()));
         self.rt
             .spawn(pipeline::run_speak_capture(shared, translate));
     }

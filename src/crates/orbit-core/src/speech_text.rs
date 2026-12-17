@@ -177,6 +177,38 @@ pub fn chunk_text(text: &str, limits: &[usize]) -> Vec<String> {
         .collect()
 }
 
+/// Longest piece sent to a streaming voice in one request, in characters.
+pub const PIECE_MAX: usize = 1500;
+/// A first sentence shorter than this ("Yes.") waits for the next one.
+const PIECE_MIN: usize = 20;
+
+/// How many bytes of `rest` to read aloud next. `done` is false while more text is still being written: then only whole
+/// sentences count, and `None` means wait.
+pub fn next_piece(rest: &str, done: bool) -> Option<usize> {
+    let limit = rest
+        .char_indices()
+        .nth(PIECE_MAX)
+        .map_or(rest.len(), |(i, _)| i);
+    if done && limit == rest.len() {
+        return (!rest.trim().is_empty()).then_some(limit);
+    }
+    let (mut sentence, mut space) = (None, None);
+    for (n, (i, c)) in rest[..limit].char_indices().enumerate() {
+        let end = i + c.len_utf8();
+        let before_space = rest[end..].starts_with(char::is_whitespace);
+        let wide = matches!(c, '\u{3002}' | '\u{ff01}' | '\u{ff1f}'); // no space follows these
+        let mark = matches!(c, '.' | '!' | '?' | '\u{2026}' | '\u{61f}' | '\n');
+        if n + 1 >= PIECE_MIN && (wide || c == '\n' || (mark && before_space)) {
+            sentence = Some(end);
+        }
+        if c.is_whitespace() {
+            space = Some(end);
+        }
+    }
+    let full = limit < rest.len();
+    sentence.or(if full { space.or(Some(limit)) } else { None })
+}
+
 /// The part of an answer worth reading out: all of it when short, otherwise whole paragraphs up to `max` characters,
 /// or when the first paragraph alone is longer, its sentences up to `max`. The result card still shows everything.
 pub fn first_speakable(text: &str, max: usize) -> String {
@@ -223,6 +255,37 @@ mod tests {
         assert_eq!(detect_lang("Hello world"), "");
         assert_eq!(detect_lang("Hello мир and more latin text here"), "");
         assert_eq!(detect_lang(""), "");
+    }
+
+    #[test]
+    fn a_piece_waits_for_a_whole_sentence_while_text_is_still_coming() {
+        assert_eq!(next_piece("The fox jumps over", false), None);
+        assert_eq!(next_piece("The fox jumps over the dog.", false), None); // 3.14 could still follow
+        let s = "The fox jumps over the dog. And th";
+        assert_eq!(next_piece(s, false), Some(27));
+        assert_eq!(next_piece(" And then", true), Some(9));
+        assert_eq!(next_piece("Yes. Then it", false), None);
+        assert_eq!(next_piece("  \n", true), None);
+        let zh = "\u{4f60}".repeat(25) + "\u{3002}\u{4f60}";
+        assert_eq!(next_piece(&zh, false), Some(26 * 3));
+    }
+
+    #[test]
+    fn long_text_is_cut_at_a_sentence_then_a_space_and_nothing_is_lost() {
+        for unit in ["A sentence of words. ", "words without any end ", "x"] {
+            let text = unit.repeat(4000 / unit.len());
+            let (mut pos, mut joined) = (0, String::new());
+            while let Some(n) = next_piece(&text[pos..], true) {
+                let piece = &text[pos..pos + n];
+                assert!(piece.chars().count() <= PIECE_MAX);
+                if unit.starts_with('A') && pos + n < text.len() {
+                    assert!(piece.ends_with('.'), "{piece:?}");
+                }
+                joined.push_str(piece);
+                pos += n;
+            }
+            assert_eq!(joined.trim_end(), text.trim_end());
+        }
     }
 
     #[test]

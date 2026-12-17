@@ -27,7 +27,7 @@ impl Gemini {
             api_key,
             model: model.into(),
             base: base.into(),
-            client: reqwest::Client::new(),
+            client: crate::shared_client().clone(),
         }
     }
 }
