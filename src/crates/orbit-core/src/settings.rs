@@ -95,6 +95,7 @@ pub enum MenuStyle {
     List,
 }
 
+pub const OLLAMA_KEEP_ALIVE: [&str; 4] = ["", "0", "15m", "1h"];
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,6 +108,8 @@ pub struct Settings {
     pub model: String,
     /// Base address of an OpenAI-compatible server for the Custom provider, for example `http://localhost:1234/v1`.
     pub custom_url: String,
+    /// How long Ollama keeps the model loaded after an answer; empty is Ollama's own default.
+    pub ollama_keep_alive: String,
     pub auto_start: bool,
     pub speak_shortcut: String,
     pub translate_shortcut: String,
@@ -141,6 +144,7 @@ impl Default for Settings {
             provider: ProviderId::Gemini,
             model: String::new(),
             custom_url: String::new(),
+            ollama_keep_alive: String::new(),
             auto_start: false,
             speak_shortcut: "Control+Alt+R".into(),
             translate_shortcut: "Control+Alt+T".into(),
@@ -483,6 +487,10 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     }
     let custom_url =
         normalize_custom_url(o.get("customUrl").and_then(Value::as_str).unwrap_or(""))?;
+    let ollama_keep_alive = str_trim(o.get("ollamaKeepAlive"));
+    if !OLLAMA_KEEP_ALIVE.contains(&ollama_keep_alive.as_str()) {
+        return Err("Keep model loaded has an unknown value.".into());
+    }
     let chords = popup_chords();
     let in_popup = |n: &str| chords.iter().any(|c| c == n);
     let shortcut_norm = normalize_accelerator(&shortcut);
@@ -623,6 +631,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         provider,
         model,
         custom_url,
+        ollama_keep_alive,
         auto_start: flag("autoStart", false),
         speak_shortcut: speak,
         translate_shortcut: translate,
@@ -915,6 +924,19 @@ mod tests {
         let s = validate_settings(&v).unwrap();
         assert_eq!(s.provider, ProviderId::Custom);
         assert_eq!(s.custom_url, "http://localhost:1234/v1");
+    }
+
+    #[test]
+    fn ollama_keep_alive_takes_only_the_offered_values() {
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        for ok in OLLAMA_KEEP_ALIVE {
+            v["ollamaKeepAlive"] = json!(ok);
+            assert_eq!(validate_settings(&v).unwrap().ollama_keep_alive, ok);
+        }
+        v["ollamaKeepAlive"] = json!("-1");
+        assert!(validate_settings(&v).is_err());
+        v.as_object_mut().unwrap().remove("ollamaKeepAlive"); // a settings file from an older Orbit
+        assert_eq!(migrate_settings(&v).ollama_keep_alive, "");
     }
 
     #[test]

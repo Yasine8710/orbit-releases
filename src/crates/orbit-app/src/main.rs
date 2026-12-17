@@ -1741,7 +1741,10 @@ fn main() {
             #[cfg(target_os = "linux")]
             Ev::Tts(win, js) => app.tts_eval(win, &js),
             Ev::Tick => app.tick(target),
-            Ev::Quit => *flow = ControlFlow::Exit,
+            Ev::Quit => {
+                app.rt.block_on(orbit_providers::ollama::unload_used());
+                *flow = ControlFlow::Exit;
+            }
             Ev::OpenSettings => app.open_settings(target),
             Ev::ToggleChat => app.toggle_chat(target),
             // First launch: the tour opens immediately; the privacy notice follows it (its dialog would sit under the overlay).
