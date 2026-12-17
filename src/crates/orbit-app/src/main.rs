@@ -80,6 +80,9 @@ pub enum Ev {
     AgentAsk(Value, tokio::sync::oneshot::Sender<bool>),
     AgentResolve,
     AgentEnded(String, bool),
+    /// Test builds only: a typed task, as if it had been spoken with the computer-control shortcut.
+    #[cfg(debug_assertions)]
+    AgentTask(String),
     FlashPointer,
     SystemTheme,
     UpdateCheck(Option<u64>),
@@ -1705,6 +1708,15 @@ fn main() {
     if std::env::args().any(|a| a == "--settings") {
         let _ = app.proxy.send_event(Ev::OpenSettings);
     }
+    // Test builds only: ORBIT_AGENT_TASK runs a computer-control task a few seconds after start, so runs can be timed.
+    #[cfg(debug_assertions)]
+    if let Ok(task) = std::env::var("ORBIT_AGENT_TASK") {
+        let proxy = app.proxy.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            let _ = proxy.send_event(Ev::AgentTask(task));
+        });
+    }
     std::thread::spawn({
         let s = shared.clone();
         move || s.capture.warm_up()
@@ -1831,6 +1843,8 @@ fn main() {
             Ev::AgentAsk(v, tx) => app.agent_ask(target, v, tx),
             Ev::AgentResolve => app.agent_resolve(false),
             Ev::AgentEnded(msg, ok) => app.agent_ended(target, msg, ok),
+            #[cfg(debug_assertions)]
+            Ev::AgentTask(task) => app.on_voice_text(target, task, true),
             Ev::FlashPointer => app.flash_pointer(target),
             Ev::SystemTheme => {
                 // Windows switched between light and dark: "System" follows it, and the tray glyph follows the taskbar.

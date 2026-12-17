@@ -6,7 +6,7 @@ use orbit_core::agent::{
     MAX_STEPS,
 };
 use std::collections::HashSet;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
 #[async_trait]
@@ -108,14 +108,19 @@ pub async fn run_agent(
         } else {
             "Looking at the screen again"
         });
+        let t = Instant::now();
         let shot = deps.shoot().await;
+        let shot_ms = t.elapsed().as_millis();
         check!();
         let Some((png, bounds)) = shot else {
             return result(AgentStatus::Failed, "Could not capture the screen.");
         };
 
         deps.status("Thinking");
-        let step = match deps.next(&png, &history).await {
+        let t = Instant::now();
+        let next = deps.next(&png, &history).await;
+        let model_ms = t.elapsed().as_millis();
+        let step = match next {
             Ok(s) => s,
             Err(e) => {
                 check!();
@@ -139,7 +144,10 @@ pub async fn run_agent(
         }
 
         if n == 0 {
+            println!("agent asking");
+            let t = Instant::now();
             let ok = deps.approve_plan(&step).await;
+            println!("agent ask_ms={}", t.elapsed().as_millis());
             check!();
             if !ok {
                 return result(AgentStatus::Stopped, "Plan not approved.");
@@ -154,6 +162,7 @@ pub async fn run_agent(
             );
         }
 
+        let t = Instant::now();
         let at = match &a {
             AgentAction::Click { x, y, .. } => Some(grid_to_screen(*x, *y, bounds)),
             _ => None,
@@ -174,8 +183,10 @@ pub async fn run_agent(
             };
         }
 
+        let guard_ms = t.elapsed().as_millis();
         // The plan was approved once; steps then run on their own. Only a step the model calls irreversible asks again. Esc stops any time.
         if step.risky {
+            println!("agent asking");
             let go = deps.confirm(&describe(&step), true).await;
             check!();
             if !go {
@@ -185,6 +196,7 @@ pub async fn run_agent(
 
         if let AgentAction::Type { text } = &a {
             if typed.contains(text) {
+                println!("agent asking");
                 let go = deps
                     .confirm("It is about to type the same text again. Go?", true)
                     .await;
@@ -201,7 +213,15 @@ pub async fn run_agent(
         } else {
             step.say.clone()
         });
+        let t = Instant::now();
         let why = deps.exec(&a, at).await;
+        // Durations only, never the text or the picture.
+        println!(
+            "agent step={} kind={} shot_ms={shot_ms} model_ms={model_ms} guard_ms={guard_ms} exec_ms={}",
+            n + 1,
+            kind(&a),
+            t.elapsed().as_millis()
+        );
         check!();
         if !why.is_empty() {
             return AgentResult {
