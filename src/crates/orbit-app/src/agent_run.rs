@@ -96,7 +96,13 @@ impl App {
             };
             #[cfg(target_os = "linux")]
             let _awake = crate::sys::uia::Awake::new(); // until the run ends: apps describe their fields
+            let t = Instant::now();
             let res = run_agent(&mut deps, &ctrl, SETTLE).await;
+            println!(
+                "agent run_ms={} status={:?}",
+                t.elapsed().as_millis(),
+                res.status
+            );
             let _ = shared
                 .proxy
                 .send_event(Ev::AgentEnded(res.message, res.status == AgentStatus::Done));
@@ -301,8 +307,16 @@ impl AgentDeps for RealDeps {
             .ok()
             .flatten()
             .map(|(process, unreadable)| Foreground {
-                process,
+                // Test builds only: ORBIT_AGENT_DENY lists apps a timed run must never act on (the terminal running it).
+                #[cfg(debug_assertions)]
+                unreadable: unreadable
+                    || std::env::var("ORBIT_AGENT_DENY").is_ok_and(|d| {
+                        d.split(',')
+                            .any(|n| n.trim().eq_ignore_ascii_case(&process))
+                    }),
+                #[cfg(not(debug_assertions))]
                 unreadable,
+                process,
             })
     }
 

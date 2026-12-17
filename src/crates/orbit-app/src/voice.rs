@@ -500,8 +500,10 @@ impl App {
             let model =
                 orbit_core::settings::default_model(orbit_core::settings::ProviderId::Gemini)
                     .to_string();
+            let t = std::time::Instant::now();
             let r = transcribe_gemini(&reqwest::Client::new(), &model, &wav, key.as_deref(), &ctl)
                 .await;
+            println!("voice transcribe_ms={}", t.elapsed().as_millis());
             let _ = shared.proxy.send_event(Ev::Transcript(attempt, r));
         });
     }
@@ -548,7 +550,12 @@ impl App {
     }
 
     /// What the spoken request becomes: a voice question, or (with computer control on) a task for the agent.
-    fn on_voice_text(&mut self, target: &EventLoopWindowTarget<Ev>, text: String, agent: bool) {
+    pub(crate) fn on_voice_text(
+        &mut self,
+        target: &EventLoopWindowTarget<Ev>,
+        text: String,
+        agent: bool,
+    ) {
         let cfg: Settings = self.shared.store.load_settings();
         let task = if agent {
             Some(text.trim().to_string()).filter(|t| !t.is_empty())
