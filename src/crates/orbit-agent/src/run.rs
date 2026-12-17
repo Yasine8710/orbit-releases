@@ -2,8 +2,8 @@
 //! Everything the loop touches is injected, so tests run it without a screen, a model or a window.
 use async_trait::async_trait;
 use orbit_core::agent::{
-    describe, grid_to_screen, guard, stuck, AgentAction, Foreground, Rect, Step, MAX_REPEATS,
-    MAX_STEPS,
+    describe, grid_to_screen, guard, stuck, AgentAction, Answer, Foreground, Rect, Step,
+    MAX_REPEATS, MAX_STEPS,
 };
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -13,12 +13,13 @@ use tokio_util::sync::CancellationToken;
 pub trait AgentDeps: Send {
     /// The main display as a picture shrunk for the model, with the display's rectangle in physical pixels.
     async fn shoot(&mut self) -> Option<(Vec<u8>, Rect)>;
-    async fn next(&mut self, png: &[u8], history: &[String]) -> Result<Step, String>;
+    /// The next steps. `png` is the screen when the loop looked, None for the first, text-only request.
+    async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String>;
     async fn foreground(&mut self) -> Option<Foreground>;
     async fn password_at(&mut self, x: i32, y: i32) -> bool;
     async fn password_focused(&mut self) -> bool;
-    /// Asked once, after the first model step and before anything runs.
-    async fn approve_plan(&mut self, first: &Step) -> bool;
+    /// Asked once, with the first answer's steps, before anything runs.
+    async fn approve_plan(&mut self, first: &[Step]) -> bool;
     /// Only called for a step the model marks irreversible (and for typing the same text twice).
     async fn confirm(&mut self, text: &str, risky: bool) -> bool;
     /// "" = done, otherwise why not.
@@ -66,6 +67,8 @@ fn history_line(a: &AgentAction) -> String {
             "scrolled up"
         })
         .into(),
+        AgentAction::OpenApp { name } => format!("opened {name}"),
+        AgentAction::OpenUrl { .. } => "opened the website".into(),
         _ => String::new(),
     }
 }
@@ -102,26 +105,39 @@ pub async fn run_agent(
     let mut history: Vec<String> = vec![];
     let mut typed: HashSet<String> = HashSet::new(); // texts already typed in this run; typing one again is asked about
     let mut actions: Vec<AgentAction> = vec![];
-    for n in 0..MAX_STEPS {
-        deps.status(if n == 0 {
-            "Looking at the screen"
+    let mut approved = false;
+    // The first request is text only: opening an app or a website needs no picture. The model asks to look when it must.
+    let mut look = false;
+    // Requests that run nothing (asking to look, a click after another step) count too, so a run always ends.
+    for _ in 0..MAX_STEPS * 2 {
+        if actions.len() >= MAX_STEPS {
+            break;
+        }
+        let (shot, shot_ms) = if look {
+            deps.status("Looking at the screen");
+            let t = Instant::now();
+            let shot = deps.shoot().await;
+            check!();
+            let Some(shot) = shot else {
+                return result(AgentStatus::Failed, "Could not capture the screen.");
+            };
+            (Some(shot), t.elapsed().as_millis())
         } else {
-            "Looking at the screen again"
-        });
-        let t = Instant::now();
-        let shot = deps.shoot().await;
-        let shot_ms = t.elapsed().as_millis();
-        check!();
-        let Some((png, bounds)) = shot else {
-            return result(AgentStatus::Failed, "Could not capture the screen.");
+            (None, 0)
         };
 
         deps.status("Thinking");
         let t = Instant::now();
-        let next = deps.next(&png, &history).await;
+        let next = deps
+            .next(shot.as_ref().map(|(png, _)| png.as_slice()), &history)
+            .await;
         let model_ms = t.elapsed().as_millis();
-        let step = match next {
-            Ok(s) => s,
+        println!(
+            "agent request picture={} shot_ms={shot_ms} model_ms={model_ms}",
+            shot.is_some()
+        );
+        let answer = match next {
+            Ok(a) => a,
             Err(e) => {
                 check!();
                 return result(
@@ -135,117 +151,146 @@ pub async fn run_agent(
             }
         };
         check!();
-
-        let a = step.action.clone();
-        match &a {
-            AgentAction::Done { summary } => return result(AgentStatus::Done, summary),
-            AgentAction::Fail { reason } => return result(AgentStatus::Failed, reason),
-            _ => {}
+        // From here on every answer is checked against a fresh picture, unless the steps below end the task.
+        let had_picture = std::mem::replace(&mut look, true);
+        if answer.steps.is_empty() {
+            continue; // it asked to see the screen
         }
 
-        if n == 0 {
-            println!("agent asking");
-            let t = Instant::now();
-            let ok = deps.approve_plan(&step).await;
-            println!("agent ask_ms={}", t.elapsed().as_millis());
-            check!();
-            if !ok {
-                return result(AgentStatus::Stopped, "Plan not approved.");
-            }
-        }
-
-        actions.push(a.clone());
-        if stuck(&actions, MAX_REPEATS) {
-            return result(
-                AgentStatus::Stopped,
-                "The same step kept repeating, so Orbit stopped.",
-            );
-        }
-
-        let t = Instant::now();
-        let at = match &a {
-            AgentAction::Click { x, y, .. } => Some(grid_to_screen(*x, *y, bounds)),
-            _ => None,
-        };
-        let password = match (&a, at) {
-            (AgentAction::Click { .. }, Some((x, y))) => deps.password_at(x, y).await,
-            (AgentAction::Type { .. }, _) => deps.password_focused().await,
-            _ => false,
-        };
-        check!();
-
-        let fg = deps.foreground().await;
-        check!();
-        if let Err(reason) = guard(fg.as_ref(), password, &a) {
-            return AgentResult {
-                status: AgentStatus::Refused,
-                message: format!("Step {} ({}): {reason}", n + 1, kind(&a)),
-            };
-        }
-
-        let guard_ms = t.elapsed().as_millis();
-        // The plan was approved once; steps then run on their own. Only a step the model calls irreversible asks again. Esc stops any time.
-        if step.risky {
-            println!("agent asking");
-            let go = deps.confirm(&describe(&step), true).await;
-            check!();
-            if !go {
-                return stopped();
-            }
-        }
-
-        if let AgentAction::Type { text } = &a {
-            if typed.contains(text) {
+        if !approved {
+            let shown: Vec<Step> = answer
+                .steps
+                .iter()
+                .filter(|s| !ends(&s.action))
+                .cloned()
+                .collect();
+            if !shown.is_empty() {
                 println!("agent asking");
-                let go = deps
-                    .confirm("It is about to type the same text again. Go?", true)
-                    .await;
+                let t = Instant::now();
+                let ok = deps.approve_plan(&shown).await;
+                println!("agent ask_ms={}", t.elapsed().as_millis());
+                check!();
+                if !ok {
+                    return result(AgentStatus::Stopped, "Plan not approved.");
+                }
+                approved = true;
+            }
+        }
+
+        for (i, step) in answer.steps.iter().enumerate() {
+            let a = step.action.clone();
+            match &a {
+                // "Done" before anything ran and without a picture is a guess: look first.
+                AgentAction::Done { .. } if actions.is_empty() && !had_picture => break,
+                AgentAction::Done { summary } => return result(AgentStatus::Done, summary),
+                AgentAction::Fail { reason } => return result(AgentStatus::Failed, reason),
+                // A point is only right on the picture it was read from: after any step, look again first.
+                AgentAction::Click { .. } if i > 0 || !had_picture => break,
+                _ => {}
+            }
+            let n = actions.len();
+            actions.push(a.clone());
+            if stuck(&actions, MAX_REPEATS) {
+                return result(
+                    AgentStatus::Stopped,
+                    "The same step kept repeating, so Orbit stopped.",
+                );
+            }
+
+            let t = Instant::now();
+            let at = match (&a, &shot) {
+                (AgentAction::Click { x, y, .. }, Some((_, bounds))) => {
+                    Some(grid_to_screen(*x, *y, *bounds))
+                }
+                _ => None,
+            };
+            let password = match (&a, at) {
+                (AgentAction::Click { .. }, Some((x, y))) => deps.password_at(x, y).await,
+                (AgentAction::Type { .. }, _) => deps.password_focused().await,
+                _ => false,
+            };
+            check!();
+
+            let fg = deps.foreground().await;
+            check!();
+            if let Err(reason) = guard(fg.as_ref(), password, &a) {
+                return AgentResult {
+                    status: AgentStatus::Refused,
+                    message: format!("Step {} ({}): {reason}", n + 1, kind(&a)),
+                };
+            }
+            let guard_ms = t.elapsed().as_millis();
+
+            // The plan was approved once; steps then run on their own. Only a step the model calls irreversible asks again. Esc stops any time.
+            if step.risky {
+                println!("agent asking");
+                let go = deps.confirm(&describe(step), true).await;
                 check!();
                 if !go {
                     return stopped();
                 }
             }
-            typed.insert(text.clone());
-        }
 
-        deps.status(&if step.say.is_empty() {
-            describe(&step)
-        } else {
-            step.say.clone()
-        });
-        let t = Instant::now();
-        let why = deps.exec(&a, at).await;
-        // Durations only, never the text or the picture.
-        println!(
-            "agent step={} kind={} shot_ms={shot_ms} model_ms={model_ms} guard_ms={guard_ms} exec_ms={}",
-            n + 1,
-            kind(&a),
-            t.elapsed().as_millis()
-        );
-        check!();
-        if !why.is_empty() {
-            return AgentResult {
-                status: AgentStatus::Failed,
-                message: format!("Step {} ({}): {why}", n + 1, kind(&a)),
-            };
-        }
+            if let AgentAction::Type { text } = &a {
+                if typed.contains(text) {
+                    println!("agent asking");
+                    let go = deps
+                        .confirm("It is about to type the same text again. Go?", true)
+                        .await;
+                    check!();
+                    if !go {
+                        return stopped();
+                    }
+                }
+                typed.insert(text.clone());
+            }
 
-        // What was meant, so the model can tell the task is done and not repeat it.
-        history.push(if step.say.is_empty() {
-            history_line(&a)
-        } else {
-            format!("{} ({})", step.say, history_line(&a))
-        });
-        tokio::select! {
-            _ = cancel.cancelled() => {}
-            _ = tokio::time::sleep(settle) => {}
+            deps.status(&if step.say.is_empty() {
+                describe(step)
+            } else {
+                step.say.clone()
+            });
+            let t = Instant::now();
+            let why = deps.exec(&a, at).await;
+            // Durations only, never the text or the picture.
+            println!(
+                "agent step={} kind={} guard_ms={guard_ms} exec_ms={}",
+                n + 1,
+                kind(&a),
+                t.elapsed().as_millis()
+            );
+            check!();
+            if !why.is_empty() {
+                return AgentResult {
+                    status: AgentStatus::Failed,
+                    message: format!("Step {} ({}): {why}", n + 1, kind(&a)),
+                };
+            }
+
+            // What was meant, so the model can tell the task is done and not repeat it.
+            history.push(if step.say.is_empty() {
+                history_line(&a)
+            } else {
+                format!("{} ({})", step.say, history_line(&a))
+            });
+            tokio::select! {
+                _ = cancel.cancelled() => {}
+                _ = tokio::time::sleep(settle) => {}
+            }
+            check!();
+            if actions.len() >= MAX_STEPS {
+                break;
+            }
         }
-        check!();
     }
     result(
         AgentStatus::Failed,
         &format!("Gave up after {MAX_STEPS} steps."),
     )
+}
+
+fn ends(a: &AgentAction) -> bool {
+    matches!(a, AgentAction::Done { .. } | AgentAction::Fail { .. })
 }
 
 fn kind(a: &AgentAction) -> &'static str {
@@ -254,6 +299,8 @@ fn kind(a: &AgentAction) -> &'static str {
         AgentAction::Type { .. } => "type",
         AgentAction::Key { .. } => "key",
         AgentAction::Scroll { .. } => "scroll",
+        AgentAction::OpenApp { .. } => "open app",
+        AgentAction::OpenUrl { .. } => "open website",
         AgentAction::Done { .. } => "done",
         AgentAction::Fail { .. } => "fail",
     }
@@ -276,6 +323,10 @@ mod tests {
         confirms: Vec<String>,
         cancel: Option<(usize, CancellationToken)>,
         execs: usize,
+        /// Whole answers, used before `steps`. Without them a request with no picture just asks to look.
+        answers: VecDeque<Answer>,
+        pictures: Vec<bool>,
+        approved: Vec<usize>,
     }
 
     fn mock(steps: Vec<Step>) -> Mock {
@@ -294,6 +345,9 @@ mod tests {
             confirms: vec![],
             cancel: None,
             execs: 0,
+            answers: VecDeque::new(),
+            pictures: vec![],
+            approved: vec![],
         }
     }
 
@@ -312,10 +366,24 @@ mod tests {
                 )
             })
         }
-        async fn next(&mut self, _png: &[u8], history: &[String]) -> Result<Step, String> {
+        async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String> {
             self.log.push(format!("history={}", history.len()));
+            self.pictures.push(png.is_some());
+            if let Some(a) = self.answers.pop_front() {
+                return Ok(a);
+            }
+            if png.is_none() {
+                return Ok(Answer {
+                    steps: vec![],
+                    look: true,
+                });
+            }
             self.steps
                 .pop_front()
+                .map(|s| Answer {
+                    steps: vec![s],
+                    look: false,
+                })
                 .ok_or_else(|| "no more steps".to_string())
         }
         async fn foreground(&mut self) -> Option<Foreground> {
@@ -327,7 +395,8 @@ mod tests {
         async fn password_focused(&mut self) -> bool {
             self.password
         }
-        async fn approve_plan(&mut self, _first: &Step) -> bool {
+        async fn approve_plan(&mut self, first: &[Step]) -> bool {
+            self.approved.push(first.len());
             self.approve
         }
         async fn confirm(&mut self, text: &str, _risky: bool) -> bool {
@@ -557,5 +626,68 @@ mod tests {
                 .status,
             AgentStatus::Stopped
         );
+    }
+
+    fn open(name: &str) -> Step {
+        Step {
+            action: AgentAction::OpenApp { name: name.into() },
+            say: format!("Opening {name}"),
+            risky: false,
+        }
+    }
+
+    fn batch(steps: Vec<Step>) -> Answer {
+        Answer { steps, look: false }
+    }
+
+    #[tokio::test]
+    async fn opening_an_app_and_typing_needs_one_request_and_no_picture() {
+        let mut m = mock(vec![]);
+        m.answers = vec![batch(vec![open("Notepad"), typ("hello"), done()])].into();
+        assert_eq!(run(&mut m).await, result(AgentStatus::Done, "All done."));
+        assert_eq!(
+            (m.execs, m.pictures.clone(), m.approved.clone()),
+            (2, vec![false], vec![2])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_click_after_another_step_waits_for_a_new_picture() {
+        let mut m = mock(vec![click("Then"), done()]);
+        m.answers = vec![batch(vec![open("Paint"), click("Stale")])].into();
+        assert_eq!(run(&mut m).await.status, AgentStatus::Done);
+        assert_eq!(m.pictures, vec![false, true, true]);
+        assert_eq!(
+            m.log.iter().filter(|l| l.starts_with("exec click")).count(),
+            1
+        );
+        assert_eq!(m.execs, 2);
+    }
+
+    #[tokio::test]
+    async fn done_without_a_picture_and_without_steps_looks_first() {
+        let mut m = mock(vec![done()]);
+        m.answers = vec![batch(vec![done()])].into();
+        assert_eq!(run(&mut m).await.status, AgentStatus::Done);
+        assert_eq!(m.pictures, vec![false, true]);
+    }
+
+    #[tokio::test]
+    async fn every_step_of_a_batch_is_still_checked() {
+        let mut m = mock(vec![]);
+        m.answers = vec![batch(vec![open("Notepad"), typ("secret"), done()])].into();
+        m.password = true;
+        let r = run(&mut m).await;
+        assert_eq!(r.status, AgentStatus::Refused);
+        assert!(r.message.starts_with("Step 2 (type)"), "{}", r.message);
+        assert_eq!(m.execs, 1);
+
+        let mut send = typ("hi");
+        send.risky = true;
+        let mut m = mock(vec![]);
+        m.answers = vec![batch(vec![open("Mail"), send, done()])].into();
+        m.confirm = false;
+        assert_eq!(run(&mut m).await.status, AgentStatus::Stopped);
+        assert_eq!((m.execs, m.confirms.len()), (1, 1));
     }
 }
