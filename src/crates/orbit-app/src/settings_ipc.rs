@@ -203,6 +203,26 @@ impl App {
                 });
                 return;
             }
+            "ollama-status" => {
+                let shared = self.shared.clone();
+                self.rt.spawn(async move {
+                    let r = crate::pipeline::ollama_status(&shared).await;
+                    let _ = shared.proxy.send_event(Ev::Resolve(id.unwrap_or(0), r));
+                });
+                return;
+            }
+            "ollama-pull" => {
+                if let Some(m) = a[0].as_str().filter(|m| valid_model(m)) {
+                    let shared = self.shared.clone();
+                    self.rt
+                        .spawn(crate::pipeline::ollama_pull(shared, m.to_string()));
+                }
+                return;
+            }
+            "ollama-pull-cancel" => {
+                crate::pipeline::ollama_pull_cancel(&self.shared);
+                return;
+            }
             "settings-models" => {
                 let url = match normalize_custom_url(a[0].as_str().unwrap_or("")) {
                     Ok(u) if !u.is_empty() => u,

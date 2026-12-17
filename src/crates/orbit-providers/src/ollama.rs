@@ -1,10 +1,11 @@
-use crate::stream::{stream_text, Mode};
+use crate::stream::{stream_text, LineSplitter, Mode};
 use crate::{check_input, guarded, CancellationToken, ErrorKind, OnDelta, Provider, ProviderError};
 use async_trait::async_trait;
+use futures_util::StreamExt;
 use orbit_core::chat::{message_parts, AttachmentKind, ChatMessage, Role};
 use orbit_core::prompts::CompletionRequest;
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -78,6 +79,135 @@ async fn unload(used: BTreeSet<(String, String)>) {
     let _ = tokio::time::timeout(UNLOAD_TIMEOUT, all).await;
 }
 
+/// Where Ollama downloads models from. Orbit only asks it for a model's size, by name.
+const REGISTRY: &str = "https://registry.ollama.ai";
+
+/// The models on this PC, as Ollama names them (`llama3.2:latest`). `None` when Ollama does not answer.
+pub async fn installed(base: &str) -> Option<Vec<String>> {
+    let res = client()
+        .get(format!("{base}/api/tags"))
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?;
+    let v: Value = res.json().await.ok()?;
+    let models = v["models"].as_array()?;
+    Some(
+        models
+            .iter()
+            .filter_map(|m| m["name"].as_str().map(str::to_string))
+            .collect(),
+    )
+}
+
+/// `llama3.2` means `llama3.2:latest`.
+fn with_tag(model: &str) -> String {
+    let name = model.rsplit('/').next().unwrap_or(model);
+    if name.contains(':') {
+        model.to_string()
+    } else {
+        format!("{model}:latest")
+    }
+}
+
+pub fn is_installed(models: &[String], model: &str) -> bool {
+    let want = with_tag(model);
+    models.iter().any(|m| m.eq_ignore_ascii_case(&want))
+}
+
+/// Download size in bytes; `None` when it cannot be told (offline, or a model from another site).
+pub async fn download_size(model: &str) -> Option<u64> {
+    size_from(REGISTRY, model).await
+}
+
+async fn size_from(registry: &str, model: &str) -> Option<u64> {
+    let full = with_tag(model);
+    let (name, tag) = full.rsplit_once(':')?;
+    let path = match name.split('/').collect::<Vec<_>>()[..] {
+        [one] => format!("library/{one}"),
+        [_, _] if !name.contains("..") => name.to_string(),
+        _ => return None,
+    };
+    let res = client()
+        .get(format!("{registry}/v2/{path}/manifests/{tag}"))
+        .header(
+            "accept",
+            "application/vnd.docker.distribution.manifest.v2+json",
+        )
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?;
+    let v: Value = res.json().await.ok()?;
+    let layers = v["layers"].as_array()?;
+    Some(layers.iter().filter_map(|l| l["size"].as_u64()).sum())
+}
+
+/// Downloads a model through Ollama and reports the percentage done. Cancelling drops the connection, which stops
+/// Ollama's download; it keeps what it has and continues from there next time.
+pub async fn pull(
+    base: &str,
+    model: &str,
+    size: Option<u64>,
+    cancel: &CancellationToken,
+    mut on_percent: impl FnMut(u8),
+) -> Result<(), ProviderError> {
+    let failed = || ProviderError::new(ErrorKind::Network, "Download failed. Try again.");
+    let work = async {
+        let res = client()
+            .post(format!("{base}/api/pull"))
+            .json(&json!({ "model": model }))
+            .send()
+            .await
+            .map_err(|_| {
+                ProviderError::new(
+                    ErrorKind::Network,
+                    "Ollama is not running. Start it and try again.",
+                )
+            })?;
+        let (mut lines, mut body) = (LineSplitter::default(), res.bytes_stream());
+        let mut layers: HashMap<String, (u64, u64)> = HashMap::new(); // digest: (done, total)
+        let mut finished = false;
+        loop {
+            let chunk = body.next().await;
+            let ready = match &chunk {
+                Some(Ok(c)) => lines.push(c),
+                Some(Err(_)) => return Err(failed()),
+                None => lines.finish().into_iter().collect(),
+            };
+            for line in ready {
+                let v: Value = serde_json::from_str(&line).unwrap_or_default();
+                if let Some(e) = v["error"].as_str() {
+                    return Err(if e.contains("does not exist") || e.contains("not found") {
+                        ProviderError::new(
+                            ErrorKind::NoModel,
+                            "Ollama does not know this model. Check the name.",
+                        )
+                    } else {
+                        failed()
+                    });
+                }
+                finished |= v["status"] == "success";
+                if let (Some(d), Some(total)) = (v["digest"].as_str(), v["total"].as_u64()) {
+                    layers.insert(d.into(), (v["completed"].as_u64().unwrap_or(0), total));
+                    let done: u64 = layers.values().map(|l| l.0).sum();
+                    let all: u64 = layers.values().map(|l| l.1).sum();
+                    // Layers are announced one by one, so the size known beforehand is the better total.
+                    let all = all.max(size.unwrap_or(0)).max(1);
+                    on_percent((done * 100 / all).min(100) as u8);
+                }
+            }
+            if chunk.is_none() {
+                return if finished { Ok(()) } else { Err(failed()) };
+            }
+        }
+    };
+    tokio::select! {
+        _ = cancel.cancelled() => Err(ProviderError::new(ErrorKind::Cancelled, "Cancelled.")),
+        r = work => r,
+    }
+}
+
 impl Ollama {
     pub fn new(model: &str) -> Self {
         Self::with_base(model, DEFAULT_URL)
@@ -127,10 +257,10 @@ impl Ollama {
         if !status.is_success() {
             if status.as_u16() == 404 {
                 return Err(ProviderError::new(
-                    ErrorKind::Provider,
+                    ErrorKind::NoModel,
                     &format!(
-                        "Model \"{}\" not found. Run: ollama pull {}",
-                        self.model, self.model
+                        "Model \"{}\" is not installed. Download it in Settings, AI provider.",
+                        self.model
                     ),
                 ));
             }
@@ -322,6 +452,74 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn installed_models_are_matched_with_their_tag() {
+        let body = br#"{"models":[{"name":"llama3.2:latest"},{"name":"qwen3.5:4b"}]}"#;
+        let base = serve("200 OK", body.to_vec(), 0).await;
+        let have = installed(&base).await.unwrap();
+        for yes in ["llama3.2", "llama3.2:latest", "qwen3.5:4b"] {
+            assert!(is_installed(&have, yes), "{yes}");
+        }
+        for no in ["qwen3.5", "llama3.2:1b", "me/llama3.2"] {
+            assert!(!is_installed(&have, no), "{no}");
+        }
+        assert!(installed("http://127.0.0.1:1").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn size_adds_up_the_layers() {
+        let (base, seen) = serve_capture(
+            "200 OK",
+            br#"{"layers":[{"size":70},{"size":30}]}"#.to_vec(),
+        )
+        .await;
+        assert_eq!(size_from(&base, "qwen3.5:4b").await, Some(100));
+        assert_eq!(size_from(&base, "me/m").await, Some(100));
+        assert_eq!(size_from(&base, "hf.co/me/m").await, None);
+        let seen = seen.lock().unwrap();
+        assert!(seen[0].starts_with("GET /v2/library/qwen3.5/manifests/4b "));
+        assert!(seen[1].starts_with("GET /v2/me/m/manifests/latest "));
+    }
+
+    async fn pulled(body: &str, size: Option<u64>) -> (Result<(), ProviderError>, Vec<u8>) {
+        let base = serve("200 OK", body.as_bytes().to_vec(), 25).await;
+        let mut seen = vec![];
+        let r = pull(&base, "m", size, &CancellationToken::new(), |p| {
+            seen.push(p)
+        })
+        .await;
+        (r, seen)
+    }
+
+    #[tokio::test]
+    async fn pull_reports_progress_and_needs_the_final_success() {
+        let a = r#"{"status":"pulling a","digest":"a","total":10,"completed":10}"#;
+        let b = r#"{"status":"pulling b","digest":"b","total":90,"completed":45}"#;
+        let done = r#"{"status":"success"}"#;
+        let (r, seen) = pulled(&format!("{a}\n{b}\n{done}\n"), Some(100)).await;
+        assert!(r.is_ok());
+        assert_eq!(seen, [10, 55]);
+        let (r, _) = pulled(&format!("{a}\n"), None).await;
+        assert_eq!(r.unwrap_err().message, "Download failed. Try again.");
+        let unknown = r#"{"error":"pull model manifest: file does not exist"}"#;
+        let (r, _) = pulled(unknown, None).await;
+        assert_eq!(r.unwrap_err().kind, ErrorKind::NoModel);
+    }
+
+    #[tokio::test]
+    async fn pull_can_be_cancelled() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap()); // accepts, never answers
+        let c = CancellationToken::new();
+        let c2 = c.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            c2.cancel();
+        });
+        let r = pull(&base, "m", None, &c, |_| {}).await;
+        assert_eq!(r.unwrap_err().kind, ErrorKind::Cancelled);
+    }
+
+    #[tokio::test]
     async fn quitting_unloads_each_used_model() {
         let (base, seen) = serve_capture("200 OK", b"{}".to_vec()).await;
         unload([(base.clone(), "a".into()), (base, "b".into())].into()).await;
@@ -353,8 +551,9 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             e.message,
-            "Model \"llama3.2\" not found. Run: ollama pull llama3.2"
+            "Model \"llama3.2\" is not installed. Download it in Settings, AI provider."
         );
+        assert_eq!(e.kind, ErrorKind::NoModel);
         let base = serve("500 Internal Server Error", vec![], 0).await;
         let e = Ollama::with_base("m", &base)
             .complete(&req(), &CancellationToken::new(), None)

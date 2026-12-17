@@ -23,6 +23,8 @@ pub enum ErrorKind {
     Provider,
     Cancelled,
     NoKey,
+    /// The chosen Ollama model is not on this PC yet.
+    NoModel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

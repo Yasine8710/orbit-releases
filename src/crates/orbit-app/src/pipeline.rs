@@ -2,14 +2,14 @@
 use crate::store::Store;
 use crate::sys::capture::Capture;
 use crate::Ev;
-use orbit_core::actions::is_tool;
 use orbit_core::actions::with_rewrite_tone;
+use orbit_core::actions::{is_tool, BUILTIN};
 use orbit_core::history::HistoryEntry;
 use orbit_core::prompts::{build_follow_up, build_request, strip_result_tags, CompletionRequest};
-use orbit_core::settings::{action_route, default_model, ProviderId, PROVIDERS};
+use orbit_core::settings::{action_route, default_model, ProviderId, Settings, PROVIDERS};
 use orbit_providers::anthropic::Anthropic;
 use orbit_providers::gemini::Gemini;
-use orbit_providers::ollama::Ollama;
+use orbit_providers::ollama::{self, Ollama};
 use orbit_providers::openai::OpenAi;
 use orbit_providers::{complete, CancellationToken, ErrorKind, Provider, ProviderError};
 use serde_json::{json, Value};
@@ -25,6 +25,18 @@ pub struct Shared {
     current: Mutex<Option<CancellationToken>>,
     chat: Mutex<Option<CancellationToken>>,
     last: Mutex<Option<LastRun>>,
+    pull: Mutex<Pull>,
+}
+
+/// The Ollama model download started from Settings. It goes on when Settings is closed.
+#[derive(Default)]
+struct Pull {
+    running: Option<(String, u8, CancellationToken)>,
+    error: Option<String>,
+    /// Size of the last missing model, so Settings does not ask the registry again and again.
+    size: Option<(String, Option<u64>)>,
+    /// An action just failed for a missing model: Settings opens on the AI provider page.
+    show: bool,
 }
 
 #[derive(Clone)]
@@ -45,6 +57,7 @@ impl Shared {
             current: Mutex::new(None),
             chat: Mutex::new(None),
             last: Mutex::new(None),
+            pull: Mutex::default(),
         }
     }
 
@@ -174,13 +187,115 @@ fn build_provider(
         }
     })
 }
+/// True when the failure is solved in Settings, so the message comes with its Open settings button.
+fn fixed_in_settings(shared: &Shared, e: &ProviderError) -> bool {
+    if e.kind == ErrorKind::NoModel {
+        shared.pull.lock().unwrap().show = true;
+    }
+    matches!(
+        e.kind,
+        ErrorKind::NoKey | ErrorKind::Auth | ErrorKind::NoModel
+    )
+}
+
+/// Every Ollama model the settings lead to: the global one and the ones of single actions.
+fn ollama_models(cfg: &Settings) -> Vec<String> {
+    let mut routes = vec![(cfg.provider, cfg.model.clone())];
+    let custom = cfg.custom_actions.iter().map(|c| c.id.as_str());
+    for id in BUILTIN.iter().map(|b| b.0).chain(custom) {
+        routes.push(action_route(cfg, id));
+    }
+    let mut out: Vec<String> = vec![];
+    for (p, m) in routes {
+        let m = if m.is_empty() {
+            default_model(p).to_string()
+        } else {
+            m
+        };
+        if p == ProviderId::Ollama && !out.contains(&m) {
+            out.push(m);
+        }
+    }
+    out
+}
+
+/// What the AI provider page says about the local model: `ok`, `off` (Ollama does not answer), `missing` or `pulling`.
+pub async fn ollama_status(shared: &Shared) -> Value {
+    let (show, error) = {
+        let mut p = shared.pull.lock().unwrap();
+        if let Some((model, percent, _)) = &p.running {
+            return json!({"state": "pulling", "model": model, "percent": percent});
+        }
+        (std::mem::take(&mut p.show), p.error.take())
+    };
+    let mut v = json!({"state": "ok", "show": show, "error": error});
+    let wanted = ollama_models(&shared.store.load_settings());
+    if wanted.is_empty() {
+        return v;
+    }
+    let Some(have) = ollama::installed(ollama::DEFAULT_URL).await else {
+        v["state"] = json!("off");
+        return v;
+    };
+    if let Some(model) = wanted.into_iter().find(|m| !ollama::is_installed(&have, m)) {
+        v["state"] = json!("missing");
+        v["size"] = json!(model_size(shared, &model).await);
+        v["model"] = json!(model);
+    }
+    v
+}
+
+async fn model_size(shared: &Shared, model: &str) -> Option<u64> {
+    let known = shared.pull.lock().unwrap().size.clone();
+    if let Some((_, size)) = known.filter(|(m, _)| m == model) {
+        return size;
+    }
+    let size = ollama::download_size(model).await;
+    shared.pull.lock().unwrap().size = Some((model.into(), size));
+    size
+}
+
+/// Downloads a model after the user pressed Download. One at a time.
+pub async fn ollama_pull(shared: std::sync::Arc<Shared>, model: String) {
+    let cancel = CancellationToken::new();
+    {
+        let mut p = shared.pull.lock().unwrap();
+        if p.running.is_some() {
+            return;
+        }
+        p.error = None;
+        p.running = Some((model.clone(), 0, cancel.clone()));
+    }
+    let size = model_size(&shared, &model).await;
+    let s = shared.clone();
+    let r = ollama::pull(ollama::DEFAULT_URL, &model, size, &cancel, move |n| {
+        if let Some(run) = s.pull.lock().unwrap().running.as_mut() {
+            run.1 = n;
+        }
+    })
+    .await;
+    println!("model download ok={}", r.is_ok());
+    let mut p = shared.pull.lock().unwrap();
+    p.running = None;
+    p.error = r
+        .err()
+        .filter(|e| e.kind != ErrorKind::Cancelled)
+        .map(|e| e.message);
+}
+
+pub fn ollama_pull_cancel(shared: &Shared) {
+    if let Some((_, _, c)) = &shared.pull.lock().unwrap().running {
+        c.cancel();
+    }
+}
+
 pub(crate) fn show_failure(shared: &Shared, e: &ProviderError, id: &str, provider: &str) {
     if e.kind == ErrorKind::Cancelled {
         shared.send(Ev::ClosePopup);
         return;
     }
     println!("error kind={:?}", e.kind); // never the text
-    let fix = matches!(e.kind, ErrorKind::NoKey | ErrorKind::Auth);
+    let fix = fixed_in_settings(shared, e);
     shared.send(Ev::ShowPopup(
         Popup::Error {
             action: id.into(),
@@ -474,7 +589,7 @@ pub async fn run_chat(
 fn chat_failure(shared: &Shared, id: u64, e: &ProviderError) {
     println!("chat error kind={:?}", e.kind); // never the text
     let mut v = json!({"id": id, "message": e.message});
-    if matches!(e.kind, ErrorKind::NoKey | ErrorKind::Auth) {
+    if fixed_in_settings(shared, e) {
         v["fix"] = json!("settings");
     }
     shared.send(Ev::Chat("chat-error", v));
