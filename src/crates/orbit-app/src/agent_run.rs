@@ -8,7 +8,7 @@ use crate::{App, EscOwner, Ev, Target};
 use async_trait::async_trait;
 use orbit_agent::vision::{next_step, StepOpts, DEFAULT_BASE};
 use orbit_agent::{run_agent, AgentDeps, AgentStatus};
-use orbit_core::agent::{describe, AgentAction, Foreground, Rect, Step};
+use orbit_core::agent::{describe, AgentAction, Answer, Foreground, Rect, Step};
 use orbit_providers::{CancellationToken, ErrorKind, ProviderError};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -286,7 +286,7 @@ impl AgentDeps for RealDeps {
         .flatten()
     }
 
-    async fn next(&mut self, png: &[u8], history: &[String]) -> Result<Step, String> {
+    async fn next(&mut self, png: Option<&[u8]>, history: &[String]) -> Result<Answer, String> {
         next_step(StepOpts {
             client: &self.client,
             base: DEFAULT_BASE,
@@ -335,16 +335,19 @@ impl AgentDeps for RealDeps {
             .unwrap_or(true)
     }
 
-    async fn approve_plan(&mut self, first: &Step) -> bool {
-        let lines = [
-            if first.say.is_empty() {
-                describe(first)
-            } else {
-                first.say.clone()
-            },
-            "Then it carries on by itself. Esc stops it at any time.".to_string(),
-        ];
-        let shown: Vec<String> = lines.iter().take(MAX_STEPS_SHOWN).cloned().collect();
+    async fn approve_plan(&mut self, first: &[Step]) -> bool {
+        let mut shown: Vec<String> = first
+            .iter()
+            .map(|s| {
+                if s.say.is_empty() {
+                    describe(s)
+                } else {
+                    s.say.clone()
+                }
+            })
+            .take(MAX_STEPS_SHOWN - 1)
+            .collect();
+        shown.push("Then it carries on by itself. Esc stops it at any time.".to_string());
         let ok = self
             .ask(view(&self.task, shown, true, false, None), Some(PLAN_WAIT))
             .await;
@@ -392,9 +395,73 @@ impl AgentDeps for RealDeps {
                 let _ = tokio::task::spawn_blocking(move || input::scroll(n)).await;
                 String::new()
             }
+            AgentAction::OpenApp { name } => {
+                let name = name.clone();
+                tokio::task::spawn_blocking(move || open_app(&name))
+                    .await
+                    .unwrap_or_else(|_| "The input helper failed.".into())
+            }
+            AgentAction::OpenUrl { url } => {
+                if crate::sys::shell::open_url(url) {
+                    String::new()
+                } else {
+                    "Could not open the website.".into()
+                }
+            }
             _ => String::new(),
         }
     }
 
     fn status(&mut self, _text: &str) {} // the chip shows an animation only, no words
+}
+
+/// Start or the search panel, which takes the keyboard while it is open.
+fn launcher(process: &str) -> bool {
+    [
+        "SearchHost",
+        "StartMenuExperienceHost",
+        "SearchApp",
+        "ShellExperienceHost",
+    ]
+    .iter()
+    .any(|p| p.eq_ignore_ascii_case(process))
+}
+
+fn front() -> String {
+    input::foreground().map(|(p, _)| p).unwrap_or_default()
+}
+
+/// Polls `ok` until it holds or `limit` passes.
+fn wait_for(limit: Duration, ok: impl Fn() -> bool) -> bool {
+    let t = Instant::now();
+    while t.elapsed() < limit {
+        if ok() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    ok()
+}
+
+/// Opens an app the way a person does: Start, its name, Enter. "" when another app came to the front.
+fn open_app(name: &str) -> String {
+    if let Err(e) = input::press_key("win") {
+        return e;
+    }
+    // Type only once Start has the keyboard, or the name would land in the app behind it.
+    if cfg!(windows) && !wait_for(Duration::from_secs(2), || launcher(&front())) {
+        return "Start did not open.".into();
+    }
+    if cfg!(not(windows)) {
+        std::thread::sleep(Duration::from_millis(700)); // the GNOME overview reports no app of its own
+    }
+    input::type_text(name);
+    std::thread::sleep(Duration::from_millis(600)); // search results
+    if let Err(e) = input::press_key("enter") {
+        return e;
+    }
+    if cfg!(windows) && !wait_for(Duration::from_secs(8), || !launcher(&front())) {
+        return "The app did not open.".into();
+    }
+    String::new()
 }

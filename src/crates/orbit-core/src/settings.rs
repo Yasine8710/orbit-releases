@@ -392,7 +392,7 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
 }
 
 /// An https address as typed; a bare name such as `example.com` gets `https://`. Any other scheme is refused.
-fn website(s: &str) -> Option<String> {
+pub fn website(s: &str) -> Option<String> {
     let url = if s.contains("://") {
         s.to_string()
     } else {

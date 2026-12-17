@@ -11,6 +11,8 @@ pub const MAX_TYPE_CHARS: usize = 500;
 pub const MAX_PLAN_STEPS: usize = 12;
 /// The model answers in a 0-1000 grid over the picture, whatever its pixel size.
 pub const COORD_SCALE: f64 = 1000.0;
+/// Most steps one answer may carry. Each still passes every check before it runs.
+pub const MAX_BATCH: usize = 6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AgentAction {
@@ -28,6 +30,14 @@ pub enum AgentAction {
     },
     Scroll {
         amount: i32,
+    },
+    /// Opens an app by its name, the way a person does from Start. Needs no picture.
+    OpenApp {
+        name: String,
+    },
+    /// Opens an https address in the default browser. Needs no picture.
+    OpenUrl {
+        url: String,
     },
     Done {
         summary: String,
@@ -141,14 +151,61 @@ fn num(v: &Value) -> Option<f64> {
     v.as_f64().filter(|n| n.is_finite())
 }
 
-/// The model's answer is untrusted text: pulls out one JSON object and checks every field. None when anything is off.
-pub fn parse_step(raw: &str) -> Option<Step> {
+/// One answer from the model: the steps to run in order, or a request to see the screen first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answer {
+    pub steps: Vec<Step>,
+    pub look: bool,
+}
+
+fn json_object(raw: &str) -> Option<Value> {
     let start = raw.find('{')?;
     let end = raw.rfind('}')?;
     if end < start {
         return None;
     }
-    let o: Value = serde_json::from_str(&raw[start..=end]).ok()?;
+    serde_json::from_str(&raw[start..=end]).ok()
+}
+
+/// The model's answer is untrusted text: one step, `{"steps": [...]}`, or `{"look": true}`. Every step is checked; one bad
+/// step, too many steps, or "done"/"fail" before the end makes the whole answer unusable.
+pub fn parse_answer(raw: &str) -> Option<Answer> {
+    let o = json_object(raw)?;
+    let obj = o.as_object()?;
+    let Some(list) = obj.get("steps") else {
+        if obj.get("look") == Some(&Value::Bool(true)) && obj.get("action").is_none() {
+            return Some(Answer {
+                steps: vec![],
+                look: true,
+            });
+        }
+        return Some(Answer {
+            steps: vec![step_of(&o)?],
+            look: false,
+        });
+    };
+    let list = list
+        .as_array()
+        .filter(|l| (1..=MAX_BATCH).contains(&l.len()))?;
+    let steps: Vec<Step> = list.iter().map(step_of).collect::<Option<_>>()?;
+    let ends = |s: &Step| {
+        matches!(
+            s.action,
+            AgentAction::Done { .. } | AgentAction::Fail { .. }
+        )
+    };
+    if steps[..steps.len() - 1].iter().any(ends) {
+        return None;
+    }
+    Some(Answer { steps, look: false })
+}
+
+/// The model's answer is untrusted text: pulls out one JSON object and checks every field. None when anything is off.
+pub fn parse_step(raw: &str) -> Option<Step> {
+    step_of(&json_object(raw)?)
+}
+
+fn step_of(o: &Value) -> Option<Step> {
     let obj = o.as_object()?;
     let say: String = obj
         .get("say")
@@ -184,6 +241,17 @@ pub fn parse_step(raw: &str) -> Option<Step> {
             .map(|n| AgentAction::Scroll {
                 amount: n.round() as i32,
             }),
+        "open_app" => obj
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|n| (1..=60).contains(&n.chars().count()) && !n.chars().any(|c| c.is_control()))
+            .map(|n| AgentAction::OpenApp { name: n.into() }),
+        "open_url" => obj
+            .get("url")
+            .and_then(Value::as_str)
+            .and_then(crate::settings::website)
+            .map(|url| AgentAction::OpenUrl { url }),
         "done" => Some(AgentAction::Done {
             summary: if say.is_empty() {
                 "Done.".into()
@@ -255,6 +323,8 @@ pub fn describe(s: &Step) -> String {
         AgentAction::Scroll { amount } => {
             format!("Scroll {}", if *amount > 0 { "down" } else { "up" })
         }
+        AgentAction::OpenApp { name } => format!("Open {}", cut(name)),
+        AgentAction::OpenUrl { url } => format!("Open {}", cut(url)),
         AgentAction::Done { summary } => summary.clone(),
         AgentAction::Fail { reason } => reason.clone(),
     };
@@ -520,5 +590,57 @@ mod tests {
             }
         )
         .is_ok());
+    }
+
+    #[test]
+    fn answers_hold_one_step_several_or_a_request_to_look() {
+        let one = parse_answer(r#"{"action":"key","combo":"win","say":"Open Start"}"#).unwrap();
+        assert_eq!((one.steps.len(), one.look), (1, false));
+        assert_eq!(
+            parse_answer(r#"{"look": true}"#).unwrap(),
+            Answer {
+                steps: vec![],
+                look: true
+            }
+        );
+        let many = parse_answer(
+            r#"{"steps":[{"action":"open_app","name":" Notepad ","say":"Open Notepad"},{"action":"type","text":"hi","say":"Type"},{"action":"done","say":"Typed."}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            many.steps[0].action,
+            AgentAction::OpenApp {
+                name: "Notepad".into()
+            }
+        );
+        assert_eq!(many.steps.len(), 3);
+        let url =
+            parse_answer(r#"{"action":"open_url","url":"example.com","say":"Open it"}"#).unwrap();
+        assert_eq!(
+            url.steps[0].action,
+            AgentAction::OpenUrl {
+                url: "https://example.com".into()
+            }
+        );
+    }
+
+    #[test]
+    fn a_bad_answer_is_refused_whole() {
+        for bad in [
+            r#"{"steps":[]}"#,
+            r#"{"steps":[{"action":"done","say":"x"},{"action":"key","combo":"enter","say":"x"}]}"#,
+            r#"{"steps":[{"action":"key","combo":"enter","say":"x"},{"action":"teleport","say":"x"}]}"#,
+            r#"{"action":"open_url","url":"http://example.com","say":"x"}"#,
+            r#"{"action":"open_url","url":"file:///C:/x.exe","say":"x"}"#,
+            r#"{"action":"open_app","name":"","say":"x"}"#,
+            r#"{"action":"open_app","name":"Notepad"}"#,
+        ] {
+            assert_eq!(parse_answer(bad), None, "{bad}");
+        }
+        let seven = format!(
+            r#"{{"steps":[{}]}}"#,
+            [r#"{"action":"key","combo":"tab","say":"x"}"#; MAX_BATCH + 1].join(",")
+        );
+        assert_eq!(parse_answer(&seven), None);
     }
 }
