@@ -11,11 +11,23 @@ use x11rb::protocol::xproto::{
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 
+/// The open menu's rectangle in screen pixels. Same shape as on Windows; Linux keeps the ring click-through, so it is unused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RectI {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
 pub enum MouseEv {
     /// Wheel delta: positive is away from the user (up), 120 per notch.
     Wheel(i32),
     /// Left button released while clicks are captured.
     Click,
+    /// A click outside the open menu. Windows only: on Linux the menu stays click-through and closes with Esc or its timer.
+    #[allow(dead_code)]
+    Dismiss,
 }
 
 type Sink = Box<dyn Fn(MouseEv) + Send>;
@@ -86,7 +98,7 @@ fn set_grab(g: &Grab, button: ButtonIndex, on: bool) {
 }
 
 /// Starts sending wheel events to `sink`. The sink must return fast (post an event, nothing more).
-pub fn start(sink: impl Fn(MouseEv) + Send + 'static) {
+pub fn start(_bounds: Option<RectI>, sink: impl Fn(MouseEv) + Send + 'static) {
     stop();
     let Some(g) = grab() else { return }; // no X: no wheel; the keys still work
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(sink));
@@ -97,7 +109,7 @@ pub fn start(sink: impl Fn(MouseEv) + Send + 'static) {
 }
 
 /// From now on left clicks are swallowed too and reported as `MouseEv::Click`.
-pub fn capture_clicks() {
+pub fn arm_click() {
     if let Some(g) = grab() {
         if SINK.lock().unwrap_or_else(|p| p.into_inner()).is_some() {
             CLICKS.store(true, Ordering::SeqCst);
@@ -105,6 +117,17 @@ pub fn capture_clicks() {
             let _ = g.conn.flush();
         }
     }
+}
+
+/// Clicks reach the apps again. Called when the pointer moves onto another action, which needs a ring that takes the
+/// mouse; on Linux it only undoes `arm_click`.
+pub fn disarm_click() {
+    if let Some(g) = grab() {
+        set_grab(g, ButtonIndex::M1, false);
+        let _ = g.conn.flush();
+    }
+    CLICKS.store(false, Ordering::SeqCst);
+    DOWN.store(false, Ordering::SeqCst);
 }
 
 pub fn stop() {
