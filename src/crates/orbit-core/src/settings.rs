@@ -96,6 +96,28 @@ pub enum MenuStyle {
 }
 
 pub const OLLAMA_KEEP_ALIVE: [&str; 4] = ["", "0", "15m", "1h"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PopupTextAlign {
+    Start,
+    Right,
+    Left,
+    Justify,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PopupTextDir {
+    Auto,
+    Rtl,
+    Ltr,
+}
+
+pub const MIN_POPUP_FONT_SIZE: u8 = 12;
+pub const MAX_POPUP_FONT_SIZE: u8 = 24;
+pub const DEFAULT_POPUP_FONT_SIZE: u8 = 15;
+
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -133,6 +155,9 @@ pub struct Settings {
     pub voice_read_answer: bool,
     pub agent_shortcut: String,
     pub agent_control: bool,
+    pub popup_font_size: u8,
+    pub popup_text_align: PopupTextAlign,
+    pub popup_text_dir: PopupTextDir,
 }
 
 impl Default for Settings {
@@ -168,6 +193,9 @@ impl Default for Settings {
             voice_read_answer: false,
             agent_shortcut: "Control+Alt+A".into(),
             agent_control: false,
+            popup_font_size: DEFAULT_POPUP_FONT_SIZE,
+            popup_text_align: PopupTextAlign::Start,
+            popup_text_dir: PopupTextDir::Auto,
         }
     }
 }
@@ -669,6 +697,32 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         .get("ttsProvider")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or(d.tts_provider);
+    let popup_font_size = match o.get("popupFontSize") {
+        None => d.popup_font_size,
+        Some(v) => match v
+            .as_i64()
+            .or_else(|| v.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+        {
+            Some(n) if (MIN_POPUP_FONT_SIZE as i64..=MAX_POPUP_FONT_SIZE as i64).contains(&n) => {
+                n as u8
+            }
+            _ => {
+                return Err(format!(
+                    "Font size must be between {MIN_POPUP_FONT_SIZE} and {MAX_POPUP_FONT_SIZE}."
+                ))
+            }
+        },
+    };
+    let popup_text_align = match o.get("popupTextAlign") {
+        None => d.popup_text_align,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Text alignment is not valid.".to_string())?,
+    };
+    let popup_text_dir = match o.get("popupTextDir") {
+        None => d.popup_text_dir,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| "Text direction is not valid.".to_string())?,
+    };
 
     Ok(Settings {
         language,
@@ -701,6 +755,9 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         voice_read_answer: flag("voiceReadAnswer", false),
         agent_shortcut: agent_sc,
         agent_control: flag("agentControl", false),
+        popup_font_size,
+        popup_text_align,
+        popup_text_dir,
     })
 }
 
@@ -727,6 +784,26 @@ fn keep_old_ollama_default(raw: &mut Map<String, Value>) {
             }
         }
     }
+}
+
+/// Validates an incoming Settings payload while preserving stored popup text formatting fields when omitted
+/// (Settings saves only emit fields managed by the Settings window).
+pub fn validate_settings_with_current(
+    input: &Value,
+    current: &Settings,
+) -> Result<Settings, String> {
+    let mut next = validate_settings(input)?;
+    let o = input.as_object();
+    if !o.is_some_and(|m| m.contains_key("popupFontSize")) {
+        next.popup_font_size = current.popup_font_size;
+    }
+    if !o.is_some_and(|m| m.contains_key("popupTextAlign")) {
+        next.popup_text_align = current.popup_text_align;
+    }
+    if !o.is_some_and(|m| m.contains_key("popupTextDir")) {
+        next.popup_text_dir = current.popup_text_dir;
+    }
+    Ok(next)
 }
 
 /// Settings from a saved file: defaults fill what is missing; if a default shortcut now clashes with one the
@@ -1147,5 +1224,70 @@ mod tests {
             validate_settings(&bad).unwrap_err(),
             "Interface language is not supported."
         );
+    }
+
+    #[test]
+    fn popup_text_style_validates_and_rejects_bad_bounds() {
+        let mut v = valid();
+        v["popupFontSize"] = json!(18);
+        v["popupTextAlign"] = json!("justify");
+        v["popupTextDir"] = json!("rtl");
+        let s = validate_settings(&v).unwrap();
+        assert_eq!(s.popup_font_size, 18);
+        assert_eq!(s.popup_text_align, PopupTextAlign::Justify);
+        assert_eq!(s.popup_text_dir, PopupTextDir::Rtl);
+
+        for bad_size in [11, 25] {
+            let mut bad = valid();
+            bad["popupFontSize"] = json!(bad_size);
+            assert!(validate_settings(&bad).is_err());
+        }
+        let mut bad_align = valid();
+        bad_align["popupTextAlign"] = json!("middle");
+        assert_eq!(
+            validate_settings(&bad_align).unwrap_err(),
+            "Text alignment is not valid."
+        );
+        let mut bad_dir = valid();
+        bad_dir["popupTextDir"] = json!("top");
+        assert_eq!(
+            validate_settings(&bad_dir).unwrap_err(),
+            "Text direction is not valid."
+        );
+
+        let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert_eq!(migrated.popup_font_size, DEFAULT_POPUP_FONT_SIZE);
+        assert_eq!(migrated.popup_text_align, PopupTextAlign::Start);
+        assert_eq!(migrated.popup_text_dir, PopupTextDir::Auto);
+    }
+
+    #[test]
+    fn settings_save_without_popup_style_preserves_stored_values() {
+        let stored = Settings {
+            popup_font_size: 20,
+            popup_text_align: PopupTextAlign::Justify,
+            popup_text_dir: PopupTextDir::Rtl,
+            ..Default::default()
+        };
+
+        let mut payload = valid();
+        let obj = payload.as_object_mut().unwrap();
+        obj.remove("popupFontSize");
+        obj.remove("popupTextAlign");
+        obj.remove("popupTextDir");
+
+        let saved = validate_settings_with_current(&payload, &stored).unwrap();
+        assert_eq!(saved.popup_font_size, 20);
+        assert_eq!(saved.popup_text_align, PopupTextAlign::Justify);
+        assert_eq!(saved.popup_text_dir, PopupTextDir::Rtl);
+
+        let mut explicit = payload.clone();
+        explicit["popupFontSize"] = json!(14);
+        explicit["popupTextAlign"] = json!("left");
+        explicit["popupTextDir"] = json!("ltr");
+        let updated = validate_settings_with_current(&explicit, &stored).unwrap();
+        assert_eq!(updated.popup_font_size, 14);
+        assert_eq!(updated.popup_text_align, PopupTextAlign::Left);
+        assert_eq!(updated.popup_text_dir, PopupTextDir::Ltr);
     }
 }

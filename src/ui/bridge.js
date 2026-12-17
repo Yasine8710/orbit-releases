@@ -32,6 +32,7 @@
     popupHover: (inside) => send("popup-hover", inside),
     popupExpand: (open) => send("popup-expand", open),
     popupSize: (h) => send("popup-size", h),
+    popupStyle: (s) => send("popup-style", s),
     getSettings: () => call("settings-get"),
     saveSettings: (s) => call("settings-save", s),
     setKey: (p, k) => call("settings-key-set", p, k),
