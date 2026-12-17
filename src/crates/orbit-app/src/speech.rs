@@ -313,6 +313,10 @@ async fn play_gemini(
     let (mut pos, mut started) = (0, false);
     loop {
         let (all, done) = text.borrow_and_update().clone();
+        // A translation whose stream broke is redone from the start, so `pos` can land inside a character of the new text.
+        while pos < all.len() && !all.is_char_boundary(pos) {
+            pos += 1;
+        }
         let Some(n) = all.get(pos..).and_then(|rest| next_piece(rest, done)) else {
             if done {
                 break;
