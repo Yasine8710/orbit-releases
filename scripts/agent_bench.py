@@ -58,12 +58,20 @@ def run(name, task):
     total = next((l for l in lines if "run_ms" in l), "agent run_ms=? status=?")
     ask = sum(int(m) for m in re.findall(r"ask_ms=(\d+)", "\n".join(lines)))
     run_ms = int(re.search(r"run_ms=(\d+)", total).group(1)) if "run_ms=" in total and "?" not in total else None
-    model = sum(int(m) for m in re.findall(r"model_ms=(\d+)", "\n".join(steps)))
-    return {"task": name, "status": total.split("status=")[-1], "requests": len(steps) + 1, "steps": len(steps),
+    reqs = [l for l in lines if l.startswith("agent request")]
+    if reqs:  # one line per model request since the several-steps change
+        model = sum(int(m) for m in re.findall(r"model_ms=(\d+)", "\n".join(reqs)))
+        n_req, pics = len(reqs), sum("view=picture" in l or "picture=true" in l for l in reqs)
+    else:
+        model = sum(int(m) for m in re.findall(r"model_ms=(\d+)", "\n".join(steps)))
+        n_req, pics = len(steps) + 1, len(steps) + 1
+    return {"task": name, "status": total.split("status=")[-1], "requests": n_req, "pictures": pics, "steps": len(steps),
             "total_ms_minus_prompts": None if run_ms is None else run_ms - ask, "model_ms_steps": model, "lines": lines}
 
 if __name__ == "__main__":
     label = sys.argv[1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", label):
+        sys.exit("label: letters, digits, - and _ only")  # it becomes a file name
     pick = [int(i) for i in sys.argv[2:]] or range(len(TASKS))
     out = []
     for i in pick:
