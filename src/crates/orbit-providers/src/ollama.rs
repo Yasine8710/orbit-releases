@@ -101,6 +101,7 @@ impl Ollama {
         let mut body = json!({
             "model": self.model,
             "stream": streaming,
+            "think": false, // a thinking model (qwen3.5) spends the token limit thinking and answers nothing; others ignore it
             "options": { "num_predict": crate::max_tokens(req) },
             "messages": messages(req),
         });
@@ -314,6 +315,7 @@ mod tests {
             let r = seen.lock().unwrap()[0].clone();
             assert_eq!(r.contains("\"keep_alive\":\"15m\""), sent, "{r}");
             assert_eq!(r.contains("keep_alive"), sent, "{r}");
+            assert!(r.contains("\"think\":false"), "{r}");
             let used = USED.lock().unwrap();
             assert!(used.contains(&(base, "m".to_string())), "remembered");
         }

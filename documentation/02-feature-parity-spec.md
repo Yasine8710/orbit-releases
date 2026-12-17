@@ -40,8 +40,8 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 |---|---|---|---|
 | F-30 | Anthropic | Streaming, default model `claude-haiku-5-5`. Text and attachments | done |
 | F-31 | Google Gemini | Streaming, default model `gemini-flash-lite-latest` | done |
-| F-32 | OpenAI | Streaming, default model `gpt-4o-mini` | done |
-| F-33 | Ollama | Loopback `127.0.0.1:11434`, default `llama3.2`, no key | done |
+| F-32 | OpenAI | Streaming, default model `gpt-6-luna` (reasoning off) | done |
+| F-33 | Ollama | Loopback `127.0.0.1:11434`, default `qwen3.5:4b` (thinking off), no key | done |
 | F-34 | Test connection | Settings, AI provider button | done |
 | F-35 | Key storage | Encrypted with Windows DPAPI, separate from settings, never logged, never sent to the UI | done |
 | F-36 | Dev key fallback | `ORBIT_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, never persisted | done |

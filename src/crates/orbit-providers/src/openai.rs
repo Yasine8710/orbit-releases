@@ -65,6 +65,11 @@ impl OpenAi {
             "messages": messages(req),
         });
         body[limit_field] = json!(crate::max_tokens(req));
+        // GPT-6 reasons at "medium" unless told otherwise: slower, and the thinking eats the token limit (an empty answer).
+        // shortcut: only the gpt-6 family is known to take "none" (gpt-5 takes "minimal", o-series "low"); widen when the default moves.
+        if !self.compat && self.model.starts_with("gpt-6") {
+            body["reasoning_effort"] = json!("none");
+        }
         if on_delta.is_some() {
             body["stream"] = json!(true);
         }
@@ -320,6 +325,25 @@ mod tests {
     }
 
     const SSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\ndata: [DONE]\n\n";
+
+    #[tokio::test]
+    async fn gpt6_answers_without_reasoning_older_models_get_no_effort_field() {
+        for (model, effort) in [("gpt-6-luna", true), ("gpt-4o-mini", false)] {
+            let (base, seen) = serve_capture("200 OK", SSE.as_bytes().to_vec()).await;
+            let o = OpenAi::with_url(
+                Some("k".into()),
+                model,
+                &format!("{base}/v1/chat/completions"),
+            );
+            let mut cb = |_: &str| {};
+            complete(&o, &req(), &CancellationToken::new(), Some(&mut cb))
+                .await
+                .unwrap();
+            let r = seen.lock().unwrap()[0].clone();
+            assert_eq!(r.contains("\"reasoning_effort\":\"none\""), effort, "{r}");
+            assert!(r.contains("max_completion_tokens"), "{r}");
+        }
+    }
 
     #[tokio::test]
     async fn compatible_needs_no_key_and_sends_max_tokens() {
