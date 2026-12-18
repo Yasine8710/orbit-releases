@@ -431,6 +431,15 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
             ActionKind::Prompt => validate_route(o)?,
             _ => (None, None),
         };
+        // No icon, or the type's own, is stored as none so it follows a later change of type.
+        let icon = match o.get("icon") {
+            None | Some(Value::Null) => None,
+            Some(v) => match v.as_str() {
+                Some(i) if i == crate::icons::default_icon(kind) => None,
+                Some(i) if crate::icons::svg(i).is_some() => Some(i.to_string()),
+                _ => return Err("Action icon is not valid.".into()),
+            },
+        };
         out.push(CustomAction {
             id: id.into(),
             label,
@@ -438,6 +447,7 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
             kind,
             provider,
             model,
+            icon,
         });
     }
     Ok(out)
@@ -1082,6 +1092,33 @@ mod tests {
             assert!(one("keys", bad).is_err(), "{bad}");
         }
         assert!(one("shell", "x").is_err());
+        let with_icon = |kind: &str, target: &str, icon: Value| {
+            validate_custom_actions(Some(
+                &json!([{ "id": "a", "label": "A", "prompt": target, "kind": kind, "icon": icon }]),
+            ))
+            .map(|v| v[0].icon.clone())
+        };
+        assert_eq!(
+            with_icon("keys", "win+d", json!("desktop"))
+                .unwrap()
+                .as_deref(),
+            Some("desktop")
+        );
+        assert_eq!(with_icon("keys", "win+d", json!("keyboard")).unwrap(), None); // the type's own icon
+        assert_eq!(with_icon("prompt", "p", Value::Null).unwrap(), None);
+        for bad in [json!("nope"), json!(3), json!("<svg onload=x>")] {
+            assert_eq!(
+                with_icon("prompt", "p", bad).unwrap_err(),
+                "Action icon is not valid."
+            );
+        }
+        let custom = validate_custom_actions(Some(
+            &json!([{ "id": "w", "label": "W", "prompt": "example.com", "kind": "website" }]),
+        ))
+        .unwrap();
+        let ring = crate::actions::ring_actions(&custom, &Default::default());
+        assert_eq!(ring.last().unwrap().icon, crate::icons::svg("globe"));
+        assert!(ring[0].icon.is_none());
         assert_eq!(one("prompt", "p").unwrap().0, ActionKind::Prompt);
         // A prompt action is stored exactly as before: no "kind" key.
         let v = validate_custom_actions(Some(&json!([{ "id": "a", "label": "A", "prompt": "p" }])))

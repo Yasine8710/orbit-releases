@@ -155,7 +155,7 @@
       el.dataset.id = a.id;
       el.setAttribute("role", "menuitem");
       el.setAttribute("aria-label", i < 9 ? a.label + " (key " + (i + 1) + ")" : a.label);
-      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (a.icon || ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
       dial.appendChild(el);
       return el;
     });
@@ -169,7 +169,7 @@
       if (el.dataset.id === a.id) return;
       el.dataset.id = a.id;
       el.setAttribute("aria-label", a.label + " (key " + (i + 1) + ")");
-      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (a.icon || ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
     });
     shown = -1; // force the centre label to refresh
   }

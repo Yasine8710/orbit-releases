@@ -85,12 +85,12 @@
     screenshot: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.2"/>',
     ocr: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 10.5h8M8 14h5"/>',
   };
-  const icon = (id) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[id] || '<rect x="5" y="5" width="14" height="14" rx="3"/>') + "</svg>";
+  const icon = (a) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (a.icon || ICONS[a.id] || '<rect x="5" y="5" width="14" height="14" rx="3"/>') + "</svg>";
 
   function fill(el, a, i) {
     el.dataset.id = a.id;
     el.setAttribute("aria-label", i < 9 ? a.label + " (key " + (i + 1) + ")" : a.label);
-    el.innerHTML = icon(a.id) + "<span></span>" + (i < 9 ? "<kbd>" + (i + 1) + "</kbd>" : "");
+    el.innerHTML = icon(a) + "<span></span>" + (i < 9 ? "<kbd>" + (i + 1) + "</kbd>" : "");
     el.querySelector("span").textContent = a.label;
   }
 

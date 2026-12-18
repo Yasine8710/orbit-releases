@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 pub struct Action {
     pub id: String,
     pub label: String,
+    /// For a custom action, the SVG of its icon (`icons`); the menus draw built-ins by id.
+    pub icon: Option<&'static str>,
 }
 
 pub const BUILTIN: [(&str, &str); 8] = [
@@ -66,6 +68,9 @@ pub struct CustomAction {
     pub provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// An id from `icons::ACTION_ICONS`; none means the icon of its type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// What the user changed about a built-in action. Only differences from the default are stored.
@@ -140,6 +145,7 @@ pub fn ring_actions(custom: &[CustomAction], overrides: &BuiltinOverrides) -> Ve
         .iter()
         .filter(|(id, _)| overrides.get(*id).and_then(|o| o.hidden) != Some(true))
         .map(|(id, label)| Action {
+            icon: None,
             id: (*id).into(),
             label: overrides
                 .get(*id)
@@ -147,9 +153,16 @@ pub fn ring_actions(custom: &[CustomAction], overrides: &BuiltinOverrides) -> Ve
                 .unwrap_or_else(|| (*label).into()),
         })
         .collect();
-    v.extend(custom.iter().take(MAX_CUSTOM_ACTIONS).map(|c| Action {
-        id: c.id.clone(),
-        label: c.label.clone(),
+    v.extend(custom.iter().take(MAX_CUSTOM_ACTIONS).map(|c| {
+        Action {
+            id: c.id.clone(),
+            label: c.label.clone(),
+            icon: crate::icons::svg(
+                c.icon
+                    .as_deref()
+                    .unwrap_or(crate::icons::default_icon(c.kind)),
+            ),
+        }
     }));
     v
 }
