@@ -118,6 +118,23 @@ pub fn is_focused(window: &Window) -> bool {
 }
 
 /// Title bar and frame colors of a normal window (Settings, Chat). Mica exists on Windows 11 only.
+/// Orbit's icon on a window. On Windows the taskbar shows the big icon (#103): tao clears it unless it is given.
+pub fn with_app_icon(b: tao::window::WindowBuilder) -> tao::window::WindowBuilder {
+    let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
+        .ok()
+        .and_then(|i| {
+            let i = i.to_rgba8();
+            let (w, h) = i.dimensions();
+            tao::window::Icon::from_rgba(i.into_raw(), w, h).ok()
+        });
+    #[cfg(windows)]
+    let b = {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        b.with_taskbar_icon(icon.clone())
+    };
+    b.with_window_icon(icon)
+}
+
 pub fn style_window(window: &Window, dark: bool, mica: bool) {
     #[cfg(windows)]
     {
