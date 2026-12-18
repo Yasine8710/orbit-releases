@@ -92,6 +92,16 @@ pub fn classify_selection(raw: Option<&str>) -> SelectionKind {
     SelectionKind::Sentence
 }
 
+/// The one action the selection badge offers beside the Orbit mark: a word is translated, a sentence or code explained,
+/// a paragraph or link summarized. Unknown text (apps that hide the selection from UI Automation) gets Translate.
+pub fn badge_action(kind: SelectionKind) -> &'static str {
+    match kind {
+        SelectionKind::Word | SelectionKind::Other => "translate",
+        SelectionKind::Sentence | SelectionKind::Code => "explain",
+        SelectionKind::Paragraph | SelectionKind::Url => "summarize",
+    }
+}
+
 /// Returns ids reordered for the kind. Stable; every input id appears exactly once.
 pub fn order_action_ids(ids: &[String], kind: SelectionKind) -> Vec<String> {
     let mut first: Vec<String> = Vec::new();
@@ -111,6 +121,22 @@ mod tests {
 
     fn k(s: &str) -> SelectionKind {
         classify_selection(Some(s))
+    }
+
+    #[test]
+    fn badge_offers_one_action_per_kind() {
+        let b = |s: Option<&str>| badge_action(classify_selection(s));
+        assert_eq!(b(Some("ephemeral")), "translate");
+        assert_eq!(b(None), "translate");
+        assert_eq!(
+            b(Some(
+                "The committee decided to postpone the vote until the spring session."
+            )),
+            "explain"
+        );
+        let para = "One sentence here. ".repeat(12);
+        assert_eq!(b(Some(&para)), "summarize");
+        assert_eq!(b(Some("https://example.com/a")), "summarize");
     }
 
     #[test]
