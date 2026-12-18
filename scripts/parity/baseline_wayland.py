@@ -96,8 +96,36 @@ def scratch_env(scratch):
 for f in (windows, find_title, key, focus_target, screen, show_settings, scratch_env):
     setattr(b, f.__name__, f)
 
+def text200(exe, out):
+    """#39: the windows of the 150% Windows set, at GNOME text scale 2.0 (restored afterwards)."""
+    import contextlib, subprocess
+    from pathlib import Path
+
+    @contextlib.contextmanager
+    def scale():
+        k = ["org.gnome.desktop.interface", "text-scaling-factor"]
+        old = subprocess.run(["gsettings", "get", *k], capture_output=True, text=True).stdout.strip()
+        try: subprocess.run(["gsettings", "set", *k, "2.0"]); time.sleep(1); yield
+        finally: subprocess.run(["gsettings", "set", *k, old or "1.0"])
+
+    with scale():
+        for style in ("ring", "list"):
+            p, env, _ = b.launch(exe, Path(tempfile.mkdtemp(prefix="orbit-parity-")), b.settings_for("light", "en", style))
+            try: b.shoot(exe, p, env, Path(out) / "light-en-text200", style)
+            finally: b.stop(p)
+
+
 if __name__ == "__main__":
     import subprocess
     backdrop = subprocess.Popen([sys.executable, "-I", "-c", L.BACKDROP]); b.SAFE_PIDS.add(backdrop.pid); time.sleep(1.0)
-    try: b.main()
+    try:
+        if sys.argv[3:] == ["text200"]:
+            import threading
+            from http.server import ThreadingHTTPServer
+            srv = ThreadingHTTPServer(("127.0.0.1", b.PORT), b.Mock); threading.Thread(target=srv.serve_forever, daemon=True).start()
+            tgt = subprocess.Popen([sys.executable, "-I", "-c", b.TARGET]); b.SAFE_PIDS.add(tgt.pid); time.sleep(1.5)
+            try: text200(sys.argv[1], sys.argv[2])
+            finally: tgt.kill(); srv.shutdown()
+        else:
+            b.main()
     finally: backdrop.kill()
