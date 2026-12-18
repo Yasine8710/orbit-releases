@@ -21,7 +21,9 @@ use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{badge_action, classify_selection, order_action_ids};
-use orbit_core::layout::{menu_size, BADGE_H, BADGE_OFFSET, BADGE_W, LIST_OFFSET, RING};
+use orbit_core::layout::{
+    menu_size, place_arc, place_dock, BADGE_H, BADGE_OFFSET, BADGE_W, LIST_OFFSET, RING,
+};
 use orbit_core::place::{place_popup, Pt, Rect};
 use orbit_core::settings::{
     MenuStyle, MouseTrigger, PopupTextAlign, PopupTextDir, Settings, MAX_POPUP_FONT_SIZE,
@@ -200,6 +202,9 @@ struct RingState {
     nav_ids: Vec<u32>,
     hide_at: Option<Instant>,
     wheel: orbit_core::wheel::WheelSteps,
+    /// Arc and Dock: the pointer inside the window (DIP) and whether the Arc opens downward.
+    origin: (f64, f64),
+    down: bool,
 }
 
 struct CardState {
@@ -626,10 +631,11 @@ impl App {
         }
         if self.ring.is_none() {
             let (w, h) = menu_size(style, count);
-            let html = if style == MenuStyle::List {
-                include_str!("../../../ui/radial-menu/list.html")
-            } else {
-                include_str!("../../../ui/radial-menu/menu.html")
+            let html = match style {
+                MenuStyle::List => include_str!("../../../ui/radial-menu/list.html"),
+                MenuStyle::Arc => include_str!("../../../ui/radial-menu/arc.html"),
+                MenuStyle::Dock => include_str!("../../../ui/radial-menu/dock.html"),
+                MenuStyle::Ring => include_str!("../../../ui/radial-menu/menu.html"),
             };
             let r = Overlay::new(
                 target,
@@ -663,7 +669,8 @@ impl App {
             .iter()
             .map(|a| json!({"id": a.id, "label": a.label, "icon": a.icon}))
             .collect();
-        let payload = json!({"actions": actions, "index": self.rs.index, "reveal": reveal});
+        let payload = json!({"actions": actions, "index": self.rs.index, "reveal": reveal,
+            "origin": [self.rs.origin.0, self.rs.origin.1], "down": self.rs.down});
         if let Some(r) = self.ring.as_mut() {
             r.emit("menu-state", &payload);
         }
@@ -701,20 +708,31 @@ impl App {
         let s = m.scale;
         let (w, h) = menu_size(style, self.rs.items.len());
         let (pw, ph) = (w * s, h * s);
-        let (x, y) = if style == MenuStyle::List {
-            let area = Rect {
-                x: m.work.x,
-                y: m.work.y,
-                width: m.work.w,
-                height: m.work.h,
-            };
-            let p = place_popup(Pt { x: cx, y: cy }, area, pw, ph, 0.0, LIST_OFFSET * s);
-            (p.x, p.y)
-        } else {
-            (
+        let area = Rect {
+            x: m.work.x,
+            y: m.work.y,
+            width: m.work.w,
+            height: m.work.h,
+        };
+        let (x, y) = match style {
+            MenuStyle::List => {
+                let p = place_popup(Pt { x: cx, y: cy }, area, pw, ph, 0.0, LIST_OFFSET * s);
+                (p.x, p.y)
+            }
+            MenuStyle::Arc | MenuStyle::Dock => {
+                let p = if style == MenuStyle::Arc {
+                    place_arc(cx, cy, area, s)
+                } else {
+                    place_dock(cx, cy, area, s, self.rs.items.len())
+                };
+                self.rs.origin = p.origin;
+                self.rs.down = p.down;
+                (p.x, p.y)
+            }
+            MenuStyle::Ring => (
                 (clamp(cx - RING * s / 2.0, m.work.x, m.work.x + m.work.w - pw)).round(),
                 (clamp(cy - RING * s / 2.0, m.work.y, m.work.y + m.work.h - ph)).round(),
-            )
+            ),
         };
         let (bx, by, bw, bh) = (x as i32, y as i32, pw.round() as u32, ph.round() as u32);
         if let Some(r) = self.ring.as_ref() {

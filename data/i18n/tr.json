@@ -1239,8 +1239,16 @@
    "İşlem menüsü"
   ],
   [
-   "Ring is the original circle; Stack is a vertical list",
-   "Halka, işlemleri daire şeklinde gösterir. Liste, işlemleri alt alta sıralar"
+   "Ring is the original circle; Stack is a vertical list; Arc is a half circle above the pointer; Dock is a row of buttons under it",
+   "Halka, işlemleri daire şeklinde gösterir. Liste, işlemleri alt alta sıralar. Yay, işaretçinin üstünde yarım dairedir. Dock, altında bir düğme sırasıdır"
+  ],
+  [
+   "Arc",
+   "Yay"
+  ],
+  [
+   "Dock",
+   "Dock"
   ],
   [
    "Ring",

@@ -93,6 +93,8 @@ pub enum Theme {
 pub enum MenuStyle {
     Ring,
     List,
+    Arc,
+    Dock,
 }
 
 pub const OLLAMA_KEEP_ALIVE: [&str; 4] = ["", "0", "15m", "1h"];
@@ -736,7 +738,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     let menu_style = match o.get("menuStyle") {
         None => d.menu_style,
         Some(v) => serde_json::from_value(v.clone())
-            .map_err(|_| "Menu style must be Ring or Stack.".to_string())?,
+            .map_err(|_| "Menu style must be Ring, Stack, Arc or Dock.".to_string())?,
     };
     let rewrite_tone = match o.get("rewriteTone") {
         None => d.rewrite_tone,
@@ -1436,6 +1438,26 @@ mod tests {
                 "Hold time is not valid."
             );
         }
+    }
+
+    #[test]
+    fn arc_and_dock_are_menu_styles() {
+        for (raw, want) in [
+            ("ring", MenuStyle::Ring),
+            ("list", MenuStyle::List),
+            ("arc", MenuStyle::Arc),
+            ("dock", MenuStyle::Dock),
+        ] {
+            let mut v = valid();
+            v["menuStyle"] = json!(raw);
+            assert_eq!(validate_settings(&v).unwrap().menu_style, want);
+        }
+        let mut bad = valid();
+        bad["menuStyle"] = json!("pie");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Menu style must be Ring, Stack, Arc or Dock."
+        );
     }
 
     #[test]
