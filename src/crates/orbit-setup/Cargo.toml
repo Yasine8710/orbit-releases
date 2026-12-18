@@ -9,6 +9,9 @@ build = "build.rs"
 name = "Orbit-RS-Setup"
 path = "src/main.rs"
 
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = [
