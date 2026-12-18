@@ -87,22 +87,13 @@ def show_settings():
     time.sleep(1.2); activate(b.SETTINGS_TITLE); time.sleep(0.3)
 
 
-_settings_for = b.settings_for
-
-
-def settings_for(*a, **k):
-    # Ubuntu's GNOME uses Ctrl+Alt+T (Orbit's Translate and read aloud) for its terminal, so Orbit would open Settings at
-    # start and the numbers would time that window. The measured steps never press Translate.
-    return dict(_settings_for(*a, **k), translateShortcut="Control+Alt+Y")
-
-
 def scratch_env(scratch):
     # GNOME reads Orbit's shortcuts from the desktop's own settings database, which sits under XDG_CONFIG_HOME: a scratch
     # one would hide them from it. Orbit's own data goes to ORBIT_RS_DATA either way.
     return {k: v for k, v in L.scratch_env(scratch).items() if k != "XDG_CONFIG_HOME"}
 
 
-for f in (windows, find_title, key, focus_target, screen, show_settings, settings_for, scratch_env):
+for f in (windows, find_title, key, focus_target, screen, show_settings, scratch_env):
     setattr(b, f.__name__, f)
 
 if __name__ == "__main__":

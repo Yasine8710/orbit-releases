@@ -227,6 +227,19 @@ const FALLBACK_VOICE: &str = "Control+Alt+Shift+M";
 const FALLBACK_AGENT: &str = "Control+Alt+Shift+A";
 const FALLBACK_CHAT: &str = "Alt+Shift+Q";
 
+/// The key a shortcut moves to when its default is taken: by another of Orbit's own shortcuts (`migrate_settings`), or
+/// on Linux by the desktop (Ubuntu opens a terminal with Ctrl+Alt+T). `None` for the ring, which has no fallback.
+pub fn fallback_shortcut(role: &str) -> Option<&'static str> {
+    Some(match role {
+        "speak" => FALLBACK_SPEAK,
+        "translate" => FALLBACK_TRANSLATE,
+        "voice" => FALLBACK_VOICE,
+        "agent" => FALLBACK_AGENT,
+        "chat" => FALLBACK_CHAT,
+        _ => return None,
+    })
+}
+
 struct Re {
     key: Regex,
     fkey: Regex,
@@ -903,6 +916,25 @@ pub fn migrate_settings(file: &Value) -> Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_shortcut_but_the_ring_has_a_fallback() {
+        assert_eq!(fallback_shortcut("translate"), Some("Control+Alt+Shift+T"));
+        assert_eq!(fallback_shortcut("chat"), Some("Alt+Shift+Q"));
+        assert_eq!(fallback_shortcut("ring"), None);
+        // The fallbacks never clash with the defaults.
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        for (role, key) in [
+            ("speak", "speakShortcut"),
+            ("translate", "translateShortcut"),
+            ("voice", "voiceShortcut"),
+            ("agent", "agentShortcut"),
+            ("chat", "chatShortcut"),
+        ] {
+            v[key] = json!(fallback_shortcut(role).unwrap());
+            assert!(validate_settings(&v).is_ok(), "{role}");
+        }
+    }
 
     fn valid() -> Value {
         serde_json::to_value(Settings::default()).unwrap()

@@ -291,6 +291,41 @@ struct App {
     proxy: tao::event_loop::EventLoopProxy<Ev>,
 }
 
+/// Linux (#119): a default shortcut the desktop already uses (Ubuntu opens a terminal with Ctrl+Alt+T) moves to its
+/// fallback, saved so Settings shows the key that works. A key the user chose stays, and Settings opens to say it is
+/// taken, as on Windows, where nothing changes.
+fn take_fallback(app: &mut App, role: &'static str, target: Target) -> bool {
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Some(fallback) = orbit_core::settings::fallback_shortcut(role) else {
+        return false;
+    };
+    let (mut cfg, d) = (app.shared.store.load_settings(), Settings::default());
+    let (field, default) = match role {
+        "speak" => (&mut cfg.speak_shortcut, d.speak_shortcut),
+        "translate" => (&mut cfg.translate_shortcut, d.translate_shortcut),
+        "voice" => (&mut cfg.voice_shortcut, d.voice_shortcut),
+        "agent" => (&mut cfg.agent_shortcut, d.agent_shortcut),
+        "chat" => (&mut cfg.chat_shortcut, d.chat_shortcut),
+        _ => return false,
+    };
+    if *field != default {
+        return false;
+    }
+    *field = fallback.into();
+    let Ok(cfg) = orbit_core::settings::validate_settings(&serde_json::to_value(&cfg).unwrap())
+    else {
+        return false; // the fallback clashes with a key the user chose
+    };
+    if !app.bind_key(role, fallback, target).is_empty() {
+        return false;
+    }
+    let _ = app.shared.store.save_settings(&cfg);
+    println!("shortcut {role} moved to its fallback (default taken by the desktop)");
+    true
+}
+
 fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     v.max(lo).min(hi.max(lo))
 }
@@ -1945,36 +1980,28 @@ fn main() {
 
     let cfg = shared.store.load_settings();
     // Bind each on its own so one taken shortcut does not leave the others dead.
-    let mut first_error = false;
-    for (role, accel, target) in [
-        ("ring", &cfg.shortcut, Target::Ring),
-        ("speak", &cfg.speak_shortcut, Target::Speak),
-        ("translate", &cfg.translate_shortcut, Target::Translate),
-    ] {
-        if !app.bind_key(role, accel, target).is_empty() {
-            first_error = true;
+    let mut keys = vec![
+        ("ring", cfg.shortcut.clone(), Target::Ring),
+        ("speak", cfg.speak_shortcut.clone(), Target::Speak),
+        (
+            "translate",
+            cfg.translate_shortcut.clone(),
+            Target::Translate,
+        ),
+        ("chat", cfg.chat_shortcut.clone(), Target::Chat),
+    ];
+    if cfg.voice_commands {
+        keys.push(("voice", cfg.voice_shortcut.clone(), Target::Voice));
+        if cfg.agent_control {
+            keys.push(("agent", cfg.agent_shortcut.clone(), Target::Agent));
         }
     }
-    if !app
-        .bind_key("chat", &cfg.chat_shortcut, Target::Chat)
-        .is_empty()
-    {
-        first_error = true;
-    }
-    if cfg.voice_commands
-        && !app
-            .bind_key("voice", &cfg.voice_shortcut, Target::Voice)
-            .is_empty()
-    {
-        first_error = true;
-    }
-    if cfg.voice_commands
-        && cfg.agent_control
-        && !app
-            .bind_key("agent", &cfg.agent_shortcut, Target::Agent)
-            .is_empty()
-    {
-        first_error = true;
+    let mut first_error = false;
+    for (role, accel, target) in keys {
+        if !app.bind_key(role, &accel, target).is_empty() && !take_fallback(&mut app, role, target)
+        {
+            first_error = true;
+        }
     }
     app.shortcut_error = first_error;
     app.sync_mouse_hook(&cfg);
