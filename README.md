@@ -126,7 +126,7 @@ Select some text first. Orbit can't read text in apps that run as administrator.
 <summary><b>Which languages does it speak?</b></summary>
 <br>
 
-It translates into 111 languages. Its own menus are in English, French, Spanish, German, Arabic, Persian and Turkish.
+It translates into 111 languages. Its own menus are in English, French, Spanish, German, Arabic, Persian, Turkish and Simplified Chinese.
 
 </details>
 
