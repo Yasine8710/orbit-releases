@@ -106,20 +106,22 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    const badgeBtn = document.getElementById("orbit-badge-btn");
-    if (!badgeBtn) return;
-    badgeBtn.addEventListener("click", () => window.orbit.badgeOpen());
-    badgeBtn.addEventListener("contextmenu", (e) => {
+    const badge = document.getElementById("orbit-badge");
+    if (!badge) return;
+    // Split badge: the mark opens the menu, the label (and a right-click anywhere on it) translates.
+    document.getElementById("orbit-badge-btn").addEventListener("click", () => window.orbit.badgeOpen());
+    document.getElementById("orbit-badge-go").addEventListener("click", () => window.orbit.badgeTranslate());
+    badge.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       window.orbit.badgeTranslate();
     });
-    badgeBtn.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
-    badgeBtn.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
+    badge.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
+    badge.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
     document.addEventListener("contextmenu", (e) => e.preventDefault());
     window.orbit.onBadge(() => {
-      badgeBtn.classList.remove("in");
-      badgeBtn.getBoundingClientRect();
-      badgeBtn.classList.add("in");
+      badge.classList.remove("in");
+      badge.getBoundingClientRect();
+      badge.classList.add("in");
     });
   });
 

@@ -21,7 +21,7 @@ use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
 use orbit_core::kind::{classify_selection, order_action_ids};
-use orbit_core::layout::{menu_size, BADGE_OFFSET, BADGE_SIZE, LIST_OFFSET, RING};
+use orbit_core::layout::{menu_size, BADGE_H, BADGE_OFFSET, BADGE_W, LIST_OFFSET, RING};
 use orbit_core::place::{place_popup, Pt, Rect};
 use orbit_core::settings::{
     MenuStyle, MouseTrigger, PopupTextAlign, PopupTextDir, Settings, MAX_POPUP_FONT_SIZE,
@@ -762,7 +762,7 @@ impl App {
                 &mut self.web,
                 Win::Badge,
                 html,
-                (BADGE_SIZE, BADGE_SIZE),
+                (BADGE_W, BADGE_H),
             ));
             // Made after warm-up, so it takes Orbit's Theme setting itself (Light on a dark Windows, for example).
             if let Some(b) = self.badge.as_ref() {
@@ -842,7 +842,7 @@ impl App {
         self.ensure_badge(target);
         let m = screen::monitor_at(x as f64, y as f64);
         let s = m.scale;
-        let (pw, ph) = (BADGE_SIZE * s, BADGE_SIZE * s);
+        let (pw, ph) = (BADGE_W * s, BADGE_H * s);
         let area = Rect {
             x: m.work.x,
             y: m.work.y,
