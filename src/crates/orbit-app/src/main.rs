@@ -386,7 +386,7 @@ impl App {
             MouseTrigger::RightHold => wheel::TriggerMode::RightHold,
         };
         let proxy = self.proxy.clone();
-        wheel::configure(cfg.selection_button, mode, move |e| {
+        wheel::configure(cfg.selection_button, mode, cfg.hold_ms.into(), move |e| {
             let _ = proxy.send_event(match e {
                 wheel::MouseEv::Wheel(d) => Ev::Wheel(d),
                 wheel::MouseEv::Click => Ev::RingClick,

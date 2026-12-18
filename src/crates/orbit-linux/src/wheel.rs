@@ -115,6 +115,7 @@ fn set_grab(g: &Grab, button: ButtonIndex, on: bool) {
 pub fn configure(
     _selection_button: bool,
     _trigger: TriggerMode,
+    _hold_ms: u32,
     sink: impl Fn(MouseEv) + Send + 'static,
 ) {
     *SINK.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(sink));
