@@ -59,6 +59,19 @@ Script: `scripts/parity/baseline_linux.py`; raw values in `results/linux-parity/
 | Shortcut to ring | 1.4 ms | 11.8 ms (15.7 ms in a second run) | no, but under one frame at 60 Hz (16.7 ms) |
 | Action to request | 98.6 ms | 110.2 ms | no, 12% slower |
 
-Not measured on a real machine with a graphics card. The `orbit` program alone is 6.1 MB; package sizes come with #41.
+Not measured on a real machine with a graphics card. The `orbit` program alone is 6.1 MB.
+
+Download sizes of release rs-v1.0.4 (same source on both systems):
+
+| File | Size |
+|---|---|
+| Windows installer `Orbit-RS-Setup-1.0.4.exe` | 5.14 MiB (5,384,704 bytes) |
+| Windows portable `Orbit-Portable-1.0.4.zip` | 2.33 MiB (2,441,863 bytes) |
+| Linux `orbit-rs_1.0.4_amd64.deb` | 2.17 MiB (2,279,104 bytes) |
+| Linux `orbit-rs-1.0.4-1.x86_64.rpm` | 2.79 MiB (2,929,030 bytes) |
+| Linux `orbit-rs-1.0.4-x86_64.tar.gz` | 2.80 MiB (2,934,417 bytes) |
+| Linux `Orbit-1.0.4-x86_64.AppImage` | 3.49 MiB (3,656,184 bytes) |
+
+Every Linux package is smaller than the Windows installer. Like WebView2 on Windows, WebKitGTK comes from the system and is not counted.
 
 Pictures: `results/linux-parity/linux/`, the same set and names as on Windows.
