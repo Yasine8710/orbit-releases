@@ -106,6 +106,6 @@ GNOME starts a new `orbit --key <id>` process for each press, which hands the pr
 process is the time. Closing the gap needs a way to get the press without a new process (the GlobalShortcuts portal, or a
 GNOME Shell extension).
 
-Two things the script must do on Wayland, both written in it: keep the desktop's own `XDG_CONFIG_HOME` (GNOME reads the
-shortcuts from the settings database under it), and move Translate and read aloud off `Ctrl+Alt+T`, which Ubuntu uses for
-its terminal: Orbit then fails to bind it and opens Settings at start (#119), and the numbers would time that window.
+On Wayland the script keeps the desktop's own `XDG_CONFIG_HOME`: GNOME reads Orbit's shortcuts from the settings database
+under it. The runs above also moved Translate and read aloud off `Ctrl+Alt+T`, Ubuntu's terminal key, by hand; since #119
+Orbit does that itself.
