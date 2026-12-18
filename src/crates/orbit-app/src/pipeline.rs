@@ -233,6 +233,7 @@ pub async fn ollama_status(shared: &Shared) -> Value {
     if wanted.is_empty() {
         return v;
     }
+    let _ = ollama::ensure_running(ollama::DEFAULT_URL).await; // the page should not tell the user to start it
     let Some(have) = ollama::installed(ollama::DEFAULT_URL).await else {
         v["state"] = json!("off");
         return v;

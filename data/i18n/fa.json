@@ -208,7 +208,7 @@
     ["Provider rejected the request (400).", "سرویس‌دهنده درخواست را رد کرد (400)."],
     ["Empty response from provider.", "پاسخ خالی از سرویس‌دهنده دریافت شد."],
     ["Something went wrong.", "مشکلی پیش آمد."],
-    ["Ollama is not running. Start it and try again.", "Ollama در حال اجرا نیست. آن را اجرا کرده و دوباره تلاش کنید."],
+    ["Ollama is not installed. Get it from ollama.com/download.","Ollama نصب نیست. آن را از ollama.com/download دریافت کنید."],["Ollama is not running. Start it and try again.", "Ollama در حال اجرا نیست. آن را اجرا کرده و دوباره تلاش کنید."],
     ["The local model took too long to answer.", "پاسخ‌دهی مدل محلی بیش از حد طول کشید."],
     ["Empty response from Ollama.", "پاسخ خالی از Ollama دریافت شد."],
     ["Could not translate.", "ترجمه انجام نشد."],

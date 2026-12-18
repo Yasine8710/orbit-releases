@@ -2069,6 +2069,7 @@ fn main() {
             Ev::Tick => app.tick(target),
             Ev::Quit => {
                 app.rt.block_on(orbit_providers::ollama::unload_used());
+                orbit_providers::ollama::stop_started();
                 sys::wheel::stop();
                 *flow = ControlFlow::Exit;
             }
