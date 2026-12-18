@@ -70,6 +70,13 @@ wayland)
     su $U -c "$env nohup /usr/libexec/xdg-desktop-portal -r >/tmp/portal.log 2>&1 &"
     # Runs the custom shortcuts (Settings, Keyboard), which Orbit uses for its global keys on Wayland.
     su $U -c "$env nohup /usr/libexec/gsd-media-keys >/tmp/media-keys.log 2>&1 &"
+    # Text scale for XWayland apps (Orbit's windows): GNOME passes text-scaling-factor to them as Xft.dpi through it.
+    for _ in $(seq 50); do ls /run/user/$uid/.mutter-Xwaylandauth.* >/dev/null 2>&1 && break; sleep 0.2; done
+    xa=$(ls /run/user/$uid/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
+    su $U -c "$env XAUTHORITY=$xa nohup /usr/libexec/gsd-xsettings >/tmp/xsettings-wl.log 2>&1 &"
+    # The accessibility registry, without --use-gnome-session (there is no gnome-session here): screen readers and the
+    # AT-SPI tree checks of #39 see no app without it.
+    su $U -c "$env nohup /usr/libexec/at-spi2-registryd >/tmp/registryd.log 2>&1 &"
     ls /run/user/$uid/wayland-orbit /tmp/.X11-unix/
     exec sleep infinity
     ;;
