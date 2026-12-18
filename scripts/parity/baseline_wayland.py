@@ -74,10 +74,11 @@ def focus_target(title=b.TARGET_TITLE):
 
 
 def screen(box=None):
-    f = tempfile.mktemp(suffix=".png")
-    bus.call_sync("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot",
-                  "Screenshot", GLib.Variant("(bbs)", (False, False, f)), None, Gio.DBusCallFlags.NONE, 10000, None)
-    im = Image.open(f); im.load(); os.remove(f)
+    with tempfile.TemporaryDirectory() as d:  # GNOME Shell writes the file itself, so it needs a path, not an open file
+        f = os.path.join(d, "shot.png")
+        bus.call_sync("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot",
+                      "Screenshot", GLib.Variant("(bbs)", (False, False, f)), None, Gio.DBusCallFlags.NONE, 10000, None)
+        im = Image.open(f); im.load()
     return im.crop(box) if box else im
 
 
