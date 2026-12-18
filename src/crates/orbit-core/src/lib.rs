@@ -7,6 +7,7 @@ pub mod crash;
 pub mod first_run;
 pub mod history;
 pub mod i18n;
+pub mod icons;
 pub mod kind;
 pub mod layout;
 pub mod ocr_text;

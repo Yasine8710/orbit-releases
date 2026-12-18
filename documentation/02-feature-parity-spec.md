@@ -29,7 +29,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 |---|---|---|---|
 | F-20 | Built-in actions | Translate, Explain, Examples, Synonyms, Rewrite, Summarize, Fix, Simplify with the exact prompts in section 2.5 | done |
 | F-21 | Edit built-ins | Rename, edit prompt, hide (delete) and restore, reset. Only differences from default are stored | done |
-| F-22 | Custom actions | Up to 4, name plus prompt. `{language}` placeholder. Also open a website or start a program (#68), or press a shortcut in the app in front (#106) | done |
+| F-22 | Custom actions | Up to 4, name plus prompt. `{language}` placeholder. Also open a website or start a program (#68), or press a shortcut in the app in front (#106). Each shows an icon picked in Settings, or the icon of its type (#103) | done |
 | F-23 | Per-action provider and model | Empty falls back to the global choice | done |
 | F-24 | Rewrite tone | Default, Formal, Casual, Short. A user-edited Rewrite prompt always wins | done |
 | F-25 | Translate target | 111 languages, searchable list, right to left included | done |

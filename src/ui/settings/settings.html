@@ -182,7 +182,18 @@
   .act textarea.open { height: 240px; overflow-y: auto; } /* fixed size until the user opens it; then it scrolls */
   .act .rt { display: flex; gap: 8px; }
   .act .rt select { flex: 1; min-width: 0; }
+  .act select.kind { width: 180px; flex: none; }
   .act .rt[hidden], .act select.kind[hidden] { display: none; }
+  /* The icon a custom action shows in the ring: a button that opens a grid of icons */
+  .act .iconwrap { position: relative; flex: none; }
+  .act .iconbtn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; background: var(--fill); color: var(--ink); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ctl-edge); }
+  .act .iconbtn:focus-visible, .iconpick button:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+  .act .iconbtn svg, .iconpick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .iconpick { position: absolute; z-index: 5; inset-inline-start: 0; top: 42px; display: grid; grid-template-columns: repeat(8, 34px); gap: 4px; padding: 8px; border-radius: 12px; background: linear-gradient(var(--group), var(--group)), var(--bg); box-shadow: 0 0 0 1px var(--ctl-edge), 0 12px 32px -8px rgba(0, 0, 0, 0.35); }
+  .iconpick[hidden] { display: none; }
+  .iconpick button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+  .iconpick button:hover { background: var(--fill-hover); }
+  .iconpick button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
   .act .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
   .act .foot button[hidden] { display: none; }
   .act .count { font-size: 12px; color: var(--ink-2); text-align: end; margin-inline-start: auto; }
@@ -561,6 +572,7 @@
   }
   const MAX_CUSTOM = 5; // keep in step with MAX_CUSTOM_ACTIONS in actions.ts (the free plan limit)
   let providers = [], hasKey = {}, defaults = {}, loaded = false, provider = "", savedVoice = "";
+  let actionIcons = [], typeIcons = {};
 
   // Status toast: successes fade by themselves, problems stay until the next message.
   let toast;
@@ -763,6 +775,8 @@
   async function load() {
     const d = await window.orbit.getSettings();
     providers = d.providers;
+    actionIcons = d.actionIcons || [];
+    typeIcons = d.typeIcons || {};
     hasKey = d.hasKey;
     defaults = d.defaults;
     buildSeg();
@@ -873,6 +887,7 @@
     };
     setKind();
     kind.onchange = () => {
+      card.dispatchEvent(new Event("kindchange")); // an action with no icon of its own shows its type's icon
       if (prompt.value === NEW_PROMPT && kind.value !== "prompt") prompt.value = "";
       setKind();
       sync();
@@ -928,10 +943,70 @@
       if (!def) $("actadd").focus();
       save();
     };
-    top.append(name, kind, del);
+    if (def) top.append(name, kind, del);
+    else top.append(iconPicker(card, a.icon || "", () => kind.value), name, kind, del);
     foot.append(more, reset, count);
     card.append(top, prompt, rt, foot);
     return card;
+  }
+  // The icon button of an own action. "" = the icon of its type, which follows a change of type.
+  const svgOf = (id) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ((actionIcons.find((i) => i.id === id) || {}).svg || "") + "</svg>";
+  function iconPicker(card, icon, kindOf) {
+    card.dataset.icon = icon;
+    const wrap = document.createElement("div");
+    wrap.className = "iconwrap";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "iconbtn";
+    btn.setAttribute("aria-label", "Icon");
+    btn.setAttribute("aria-haspopup", "true");
+    btn.setAttribute("aria-expanded", "false");
+    const pick = document.createElement("div");
+    pick.className = "iconpick";
+    pick.hidden = true;
+    pick.setAttribute("role", "radiogroup");
+    pick.setAttribute("aria-label", "Icon");
+    const show = () => {
+      btn.innerHTML = svgOf(card.dataset.icon || typeIcons[kindOf()]);
+      for (const b of pick.children) b.setAttribute("aria-checked", String(b.dataset.icon === card.dataset.icon));
+    };
+    const close = (focus) => {
+      pick.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", outside, true);
+      if (focus) btn.focus();
+    };
+    const outside = (e) => { if (!wrap.contains(e.target)) close(false); };
+    const choices = [{ id: "", label: "Icon of its type" }, ...actionIcons.map((i) => ({ id: i.id, label: i.id }))];
+    for (const c of choices) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.icon = c.id;
+      b.title = c.label;
+      b.setAttribute("aria-label", c.label);
+      b.innerHTML = svgOf(c.id || typeIcons[kindOf()]);
+      b.onclick = () => { card.dataset.icon = c.id; show(); close(true); save(); };
+      pick.appendChild(b);
+    }
+    btn.onclick = () => {
+      if (!pick.hidden) return close(true);
+      pick.firstChild.innerHTML = svgOf(typeIcons[kindOf()]);
+      pick.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      document.addEventListener("pointerdown", outside, true);
+      (pick.querySelector('[aria-checked="true"]') || pick.firstChild).focus();
+    };
+    pick.onkeydown = (e) => {
+      const all = [...pick.children], i = all.indexOf(document.activeElement);
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8 }[e.key];
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (step && i >= 0) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, i + step))].focus(); }
+    };
+    card.addEventListener("kindchange", () => setTimeout(show));
+    show();
+    wrap.append(btn, pick);
+    return wrap;
   }
   function refreshActions() {
     const n = $("actlist").querySelectorAll(".act").length;
@@ -969,7 +1044,7 @@
     return out;
   }
   function collectActions() {
-    return [...$("actlist").querySelectorAll(".act")].map((c) => ({ id: c.dataset.id, label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, kind: c.querySelector(".kind").value, ...route(c) }));
+    return [...$("actlist").querySelectorAll(".act")].map((c) => ({ id: c.dataset.id, label: c.querySelector("input").value, prompt: c.querySelector("textarea").value, kind: c.querySelector(".kind").value, icon: c.dataset.icon || null, ...route(c) }));
   }
   function route(c) { return { provider: c.querySelector(".rt-provider").value, model: c.querySelector(".rt-model").value }; }
   function fillBuiltins(defs, overrides) {

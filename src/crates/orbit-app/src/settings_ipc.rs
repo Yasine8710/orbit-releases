@@ -1,6 +1,6 @@
 //! Channels the Settings page calls. Ported from `settings-window.ts` (`initSettings`).
 use crate::{App, Ev, Target};
-use orbit_core::actions::{default_prompt, BUILTIN};
+use orbit_core::actions::{default_prompt, ActionKind, BUILTIN};
 use orbit_core::settings::{
     normalize_custom_url, valid_model, validate_key, validate_settings,
     validate_settings_with_current, ProviderId, Settings, PROVIDERS,
@@ -130,7 +130,20 @@ impl App {
             .iter()
             .map(|(id, label)| json!({"id": id, "label": label, "prompt": default_prompt(id)}))
             .collect();
+        // The icons a custom action can show, and the one each type shows by default.
+        let icons: Vec<Value> = orbit_core::icons::ACTION_ICONS
+            .iter()
+            .map(|(id, svg)| json!({"id": id, "svg": svg}))
+            .collect();
+        let type_icons = json!({
+            "prompt": orbit_core::icons::default_icon(ActionKind::Prompt),
+            "website": orbit_core::icons::default_icon(ActionKind::Website),
+            "app": orbit_core::icons::default_icon(ActionKind::App),
+            "keys": orbit_core::icons::default_icon(ActionKind::Keys),
+        });
         json!({
+            "actionIcons": icons,
+            "typeIcons": type_icons,
             "settings": cfg,
             "providers": providers,
             "defaults": Settings::default(),

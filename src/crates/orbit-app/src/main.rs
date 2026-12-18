@@ -536,6 +536,7 @@ impl App {
             items.extend(TOOLS.iter().map(|(id, label)| Action {
                 id: (*id).into(),
                 label: (*label).into(),
+                icon: None,
             }));
         } else if let Some(t) = &known_text {
             let ids: Vec<String> = items.iter().map(|a| a.id.clone()).collect();
@@ -621,7 +622,7 @@ impl App {
             .rs
             .items
             .iter()
-            .map(|a| json!({"id": a.id, "label": a.label}))
+            .map(|a| json!({"id": a.id, "label": a.label, "icon": a.icon}))
             .collect();
         let payload = json!({"actions": actions, "index": self.rs.index, "reveal": reveal});
         if let Some(r) = self.ring.as_mut() {
