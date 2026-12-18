@@ -34,24 +34,16 @@ impl SettingsWin {
         dark: bool,
         ui_lang: orbit_core::i18n::UiLang,
     ) -> SettingsWin {
-        let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
-            .ok()
-            .and_then(|i| {
-                let i = i.to_rgba8();
-                let (w, h) = i.dimensions();
-                tao::window::Icon::from_rgba(i.into_raw(), w, h).ok()
-            });
         // Mica did not render behind the transparent page here: the window stayed white under light text in the dark theme.
         // Orbit's own no-Mica branch is used instead: a solid ground that follows the theme.
         let mica = false;
-        let window = WindowBuilder::new()
+        let window = crate::platform::with_app_icon(WindowBuilder::new())
             .with_title(orbit_core::i18n::tr(ui_lang, "Orbit settings", &[]))
             .with_inner_size(LogicalSize::new(W, H))
             .with_resizable(false)
             .with_minimizable(false)
             .with_maximizable(false)
             .with_transparent(mica)
-            .with_window_icon(icon)
             .with_visible(false)
             .build(target)
             .expect("settings window");

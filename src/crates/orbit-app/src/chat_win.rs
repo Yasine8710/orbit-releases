@@ -29,18 +29,10 @@ impl ChatWin {
         dark: bool,
         ui_lang: orbit_core::i18n::UiLang,
     ) -> ChatWin {
-        let icon = image::load_from_memory(include_bytes!("../../../ui/assets/icon.png"))
-            .ok()
-            .and_then(|i| {
-                let i = i.to_rgba8();
-                let (w, h) = i.dimensions();
-                tao::window::Icon::from_rgba(i.into_raw(), w, h).ok()
-            });
-        let window = WindowBuilder::new()
+        let window = crate::platform::with_app_icon(WindowBuilder::new())
             .with_title(orbit_core::i18n::tr(ui_lang, "Orbit chat", &[]))
             .with_inner_size(LogicalSize::new(MAX_W, MAX_H))
             .with_min_inner_size(LogicalSize::new(MIN_W, MIN_H))
-            .with_window_icon(icon)
             .with_visible(false)
             .build(target)
             .expect("chat window");
