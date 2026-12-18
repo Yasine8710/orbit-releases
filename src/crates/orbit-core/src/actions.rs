@@ -33,7 +33,7 @@ pub fn is_builtin(id: &str) -> bool {
     BUILTIN.iter().any(|(b, _)| *b == id)
 }
 
-/// What a custom action does when picked. Websites and programs are only ever what the user typed in Settings.
+/// What a custom action does when picked. Websites, programs and shortcuts are only ever what the user typed in Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ActionKind {
@@ -44,6 +44,8 @@ pub enum ActionKind {
     Website,
     /// Starts `prompt`, the full path of a program, with no arguments and no shell.
     App,
+    /// Presses `prompt`, a shortcut such as "ctrl+shift+t" (`agent::user_combo` form), in the app in front.
+    Keys,
 }
 
 impl ActionKind {

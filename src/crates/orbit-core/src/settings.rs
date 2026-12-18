@@ -404,6 +404,7 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
             None | Some("prompt") => ActionKind::Prompt,
             Some("website") => ActionKind::Website,
             Some("app") => ActionKind::App,
+            Some("keys") => ActionKind::Keys,
             Some(_) => return Err("Custom action has an invalid type.".into()),
         };
         let prompt = match kind {
@@ -414,6 +415,8 @@ pub fn validate_custom_actions(input: Option<&Value>) -> Result<Vec<CustomAction
             ActionKind::App => {
                 program(&prompt).ok_or("Enter the full path of the program to run.")?
             }
+            ActionKind::Keys => crate::agent::user_combo(&prompt)
+                .ok_or("Enter keys such as Ctrl+Shift+T or Win+D.")?,
         };
         if prompt.is_empty()
             || len16(&prompt) > 500
@@ -1069,6 +1072,14 @@ mod tests {
         }
         if cfg!(windows) {
             assert!(one("app", r"C:\x\run.bat").is_err());
+        }
+        assert_eq!(
+            one("keys", " Ctrl + Shift + T ").unwrap(),
+            (ActionKind::Keys, "ctrl+shift+t".into(), None)
+        );
+        assert_eq!(one("keys", "Win+D").unwrap().1, "win+d");
+        for bad in ["", "ctrl+", "notepad", "ctrl+f99"] {
+            assert!(one("keys", bad).is_err(), "{bad}");
         }
         assert!(one("shell", "x").is_err());
         assert_eq!(one("prompt", "p").unwrap().0, ActionKind::Prompt);

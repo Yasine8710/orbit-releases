@@ -148,23 +148,17 @@ fn vk_of(key: &str) -> Option<u16> {
 
 /// Presses a combo that `orbit_core::agent::normalize_combo` accepted, e.g. "ctrl+t". Returns the reason when it will not.
 pub fn press_key(combo: &str) -> Result<(), String> {
-    if combo == "win+d" {
-        send(&[key_event(0x5b, 0, KEYEVENTF_EXTENDEDKEY)]);
-        std::thread::sleep(Duration::from_millis(40));
-        send(&[
-            key_event(0x44, 0, KEYBD_EVENT_FLAGS(0)),
-            key_event(0x44, 0, KEYEVENTF_KEYUP),
-        ]);
-        std::thread::sleep(Duration::from_millis(40));
-        send(&[key_event(0x5b, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)]);
-        return Ok(());
-    }
-    if combo.contains("win") && combo != "win" {
+    if combo.contains("win") && combo != "win" && combo != "win+d" {
         return Err("That Windows-key shortcut is not allowed.".into());
     }
     if combo == "alt+f4" {
         return Err("Closing windows is not allowed.".into());
     }
+    press_combo(combo)
+}
+
+/// Presses a shortcut the user set up for a ring action (`orbit_core::agent::user_combo` form), Windows-key ones included.
+pub fn press_combo(combo: &str) -> Result<(), String> {
     let parts: Vec<&str> = combo.split('+').collect();
     let key = parts.last().copied().unwrap_or("");
     let mods = &parts[..parts.len().saturating_sub(1)];
@@ -173,27 +167,55 @@ pub fn press_key(combo: &str) -> Result<(), String> {
         "ctrl" => Some(0x11u16),
         "alt" => Some(0x12),
         "shift" => Some(0x10),
+        "win" => Some(0x5b),
         _ => None,
     };
     let mvks: Option<Vec<u16>> = mods.iter().map(|m| mod_vk(m)).collect();
     let mvks = mvks.ok_or("Not a key combination Orbit presses.")?;
     let extended = matches!(
         key,
-        "up" | "down" | "left" | "right" | "home" | "end" | "pageup" | "pagedown" | "delete"
+        "up" | "down"
+            | "left"
+            | "right"
+            | "home"
+            | "end"
+            | "pageup"
+            | "pagedown"
+            | "delete"
+            | "win"
     );
     let flags = if extended {
         KEYEVENTF_EXTENDEDKEY
     } else {
         KEYBD_EVENT_FLAGS(0)
     };
-    let mut ev: Vec<INPUT> = mvks
+    let mflags = |m: u16| {
+        if m == 0x5b {
+            KEYEVENTF_EXTENDEDKEY
+        } else {
+            KEYBD_EVENT_FLAGS(0)
+        }
+    };
+    let down: Vec<INPUT> = mvks.iter().map(|m| key_event(*m, 0, mflags(*m))).collect();
+    let up: Vec<INPUT> = mvks
         .iter()
-        .map(|m| key_event(*m, 0, KEYBD_EVENT_FLAGS(0)))
+        .rev()
+        .map(|m| key_event(*m, 0, mflags(*m) | KEYEVENTF_KEYUP))
         .collect();
-    ev.push(key_event(vk, 0, flags));
-    ev.push(key_event(vk, 0, flags | KEYEVENTF_KEYUP));
-    ev.extend(mvks.iter().rev().map(|m| key_event(*m, 0, KEYEVENTF_KEYUP)));
-    send(&ev);
+    // The Windows key needs a moment held before its letter counts.
+    let pause = || {
+        if mvks.contains(&0x5b) {
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    };
+    send(&down);
+    pause();
+    send(&[
+        key_event(vk, 0, flags),
+        key_event(vk, 0, flags | KEYEVENTF_KEYUP),
+    ]);
+    pause();
+    send(&up);
     Ok(())
 }
 
