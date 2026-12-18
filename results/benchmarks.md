@@ -61,6 +61,16 @@ Script: `scripts/parity/baseline_linux.py`; raw values in `results/linux-parity/
 
 Not measured on a real machine with a graphics card. The `orbit` program alone is 6.1 MB.
 
+Why "Action to request" is 12% slower (checked 2026-12-18 on main 5978274 and the 1.0.3 package, same rig: 109.3 and
+108.0 ms, so it did not change since): the clock starts before the script presses the key. On Windows the press is one
+in-process `SendInput`. On Linux it is a foreground check that runs `xdotool` two or three times, then one more `xdotool` for
+the key: 31.8 ms in all until it returns (median of 20; the `xdotool key` call alone is 18.9 ms). The key reaches Orbit
+somewhere inside that time, so at least the 11.6 ms difference is the script's, not Orbit's. Both systems wait the same
+fixed 80 ms for the menu to close before the selection is read.
+
+The same rig now takes 20 s from launch to the first working shortcut, for main and for the 1.0.3 package alike (393 ms
+on 2026-12-15), so the WSL setup changed, not Orbit. Cold start is not re-measured until the rig is fixed.
+
 Download sizes of release rs-v1.0.4 (same source on both systems):
 
 | File | Size |
