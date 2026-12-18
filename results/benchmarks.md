@@ -85,3 +85,27 @@ Download sizes of release rs-v1.0.4 (same source on both systems):
 Every Linux package is smaller than the Windows installer. Like WebView2 on Windows, WebKitGTK comes from the system and is not counted.
 
 Pictures: `results/linux-parity/linux/`, the same set and names as on Windows.
+
+## Linux on GNOME Wayland against Windows (#40)
+
+Measured 2026-12-18 on the same PC: Ubuntu 24.04 in WSL2, headless GNOME Shell 46 on Wayland at 1920x1080, Orbit main
+5978274. Script: `scripts/parity/baseline_wayland.py` (the X11 script with windows, keys, pointer and screenshots through
+GNOME Shell instead of xdotool, so a key press is one call from the script, like `SendInput`); raw values of the first run in
+`results/linux-parity/linux-wayland/numbers.json`. Two runs:
+
+| Metric | Windows | Linux Wayland | Within 10% |
+|---|---|---|---|
+| Idle memory | 92.3 MB in 8 processes | 97.7 MB in 4 processes | yes (+5.9%) |
+| Memory after first use | 145.0 MB | 107.5 MB | yes, lower |
+| Cold start | 622 ms | 414 ms, 463 ms | yes, faster |
+| Shortcut to ring | 1.4 ms | 60.2 ms, 90.4 ms (53 to 139) | no |
+| Action to request | 98.6 ms | 92.4 ms, 93.0 ms | yes, faster |
+
+Why the ring is slower: on Wayland an app cannot grab keys, so Orbit's shortcuts are GNOME custom shortcuts (#72), and
+GNOME starts a new `orbit --key <id>` process for each press, which hands the press to the running Orbit. Starting that
+process is the time. Closing the gap needs a way to get the press without a new process (the GlobalShortcuts portal, or a
+GNOME Shell extension).
+
+Two things the script must do on Wayland, both written in it: keep the desktop's own `XDG_CONFIG_HOME` (GNOME reads the
+shortcuts from the settings database under it), and move Translate and read aloud off `Ctrl+Alt+T`, which Ubuntu uses for
+its terminal: Orbit then fails to bind it and opens Settings at start (#119), and the numbers would time that window.
