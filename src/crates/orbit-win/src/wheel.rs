@@ -24,9 +24,10 @@ pub enum TriggerMode {
     RightHold,
 }
 
-/// How long the right button must stay down to open the menu, and how far it may move before it counts as a drag.
-const HOLD_MS: u32 = 350;
+/// How far the held right button may move before it counts as a drag.
 const HOLD_SLOP: i32 = 8;
+/// Marks Orbit's own replayed right clicks (`dwExtraInfo`), so the hook lets them pass.
+const REPLAY_TAG: usize = 0x4F52_4254;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectI {
@@ -82,6 +83,8 @@ thread_local! {
     static BADGE_RECT: Cell<Option<RectI>> = const { Cell::new(None) };
     static SEL_BTN: Cell<bool> = const { Cell::new(false) };
     static TRIGGER: Cell<TriggerMode> = const { Cell::new(TriggerMode::Off) };
+    /// How long a right press is held back before `RightHold` opens the menu.
+    static HOLD_MS: Cell<u32> = const { Cell::new(350) };
     static SWALLOW_R: Cell<bool> = const { Cell::new(false) };
     static SWALLOW_M: Cell<bool> = const { Cell::new(false) };
     static DOWN_POS: Cell<Option<Press>> = const { Cell::new(None) };
@@ -90,8 +93,6 @@ thread_local! {
     static HOLD: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
     static HOLD_FIRED: Cell<bool> = const { Cell::new(false) };
     static HOLD_TIMER: Cell<usize> = const { Cell::new(0) };
-    /// Right-button events Orbit is replaying itself; the hook lets exactly these through.
-    static REPLAY: Cell<u8> = const { Cell::new(0) };
 }
 
 fn hold_cancel_timer() {
@@ -102,7 +103,7 @@ fn hold_cancel_timer() {
     }
 }
 
-/// The held press lasted `HOLD_MS`: open the menu where it went down.
+/// The held press lasted the hold time: open the menu where it went down.
 unsafe extern "system" fn hold_tick(_: windows::Win32::Foundation::HWND, _: u32, _: usize, _: u32) {
     hold_cancel_timer();
     if let Some((x, y)) = HOLD.with(Cell::get) {
@@ -122,6 +123,7 @@ fn replay_right(down: bool, up: bool) {
         Anonymous: INPUT_0 {
             mi: MOUSEINPUT {
                 dwFlags: flags,
+                dwExtraInfo: REPLAY_TAG,
                 ..Default::default()
             },
         },
@@ -133,7 +135,6 @@ fn replay_right(down: bool, up: bool) {
     if up {
         list.push(ev(MOUSEEVENTF_RIGHTUP));
     }
-    REPLAY.with(|c| c.set(list.len() as u8));
     // SAFETY: a slice of fully initialised INPUT structs.
     unsafe { SendInput(&list, std::mem::size_of::<INPUT>() as i32) };
 }
@@ -170,10 +171,16 @@ fn sync_hook() {
 }
 
 /// Configures the opt-in mouse listeners and installs/uninstalls `WH_MOUSE_LL` as needed.
-pub fn configure(selection_button: bool, trigger: TriggerMode, sink: impl Fn(MouseEv) + 'static) {
+pub fn configure(
+    selection_button: bool,
+    trigger: TriggerMode,
+    hold_ms: u32,
+    sink: impl Fn(MouseEv) + 'static,
+) {
     SINK.with(|s| *s.borrow_mut() = Some(Box::new(sink)));
     SEL_BTN.with(|c| c.set(selection_button));
     TRIGGER.with(|c| c.set(trigger));
+    HOLD_MS.with(|c| c.set(hold_ms));
     sync_hook();
 }
 
@@ -296,7 +303,7 @@ fn handle_rbutton_down(x: i32, y: i32, badge: Option<RectI>) -> bool {
         HOLD.with(|c| c.set(Some((x, y))));
         HOLD_FIRED.with(|c| c.set(false));
         // SAFETY: a thread timer; `hold_tick` runs from this thread's message loop.
-        let id = unsafe { SetTimer(None, 0, HOLD_MS, Some(hold_tick)) };
+        let id = unsafe { SetTimer(None, 0, HOLD_MS.with(Cell::get), Some(hold_tick)) };
         HOLD_TIMER.with(|c| c.set(id));
         return true;
     }
@@ -387,9 +394,10 @@ fn handle_lbutton_up(x: i32, y: i32, time: u32, ring_active: bool, badge: Option
 fn dispatch_mouse(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
     let (x, y, time) = (info.pt.x, info.pt.y, info.time);
     let right = matches!(msg, WM_RBUTTONDOWN | WM_RBUTTONUP);
-    if right && info.flags & LLMHF_INJECTED != 0 && REPLAY.with(|c| c.get() > 0) {
-        REPLAY.with(|c| c.set(c.get() - 1));
-        return false; // Orbit's own replay of a short right click
+    // Orbit's own replay of a short right click. A tag, not a count: Windows can hand a replayed press
+    // straight to the app without this hook seeing it, and a count then let the next held press through.
+    if right && info.flags & LLMHF_INJECTED != 0 && info.dwExtraInfo == REPLAY_TAG {
+        return false;
     }
     let ring_active = RING_ACTIVE.with(Cell::get);
     let badge = BADGE_RECT.with(Cell::get);

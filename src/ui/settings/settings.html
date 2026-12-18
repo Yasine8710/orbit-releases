@@ -273,6 +273,10 @@
           <label class="name" for="mousetrig">Mouse shortcut<small>Open the action menu from anywhere with the mouse. Middle-click takes over middle-click in every app (opening links in a new tab, for example)</small></label>
           <div class="ctl"><select id="mousetrig" style="width:190px"><option value="off">Off</option><option value="alt-right">Alt + Right-click</option><option value="ctrl-right">Ctrl + Right-click</option><option value="middle">Middle-click</option><option value="right-hold">Hold right button</option></select></div>
         </div>
+        <div class="row" id="holdrow">
+          <label class="name" for="holdms">Hold time<small>How long to hold the right button before the menu opens</small></label>
+          <div class="ctl"><input id="holdms" type="range" min="150" max="600" step="25" /><span id="holdlabel" class="val"></span></div>
+        </div>
         <div class="row">
           <label class="name" for="rewritetone">Rewrite tone<small>Ignored if you edited the Rewrite prompt</small></label>
           <div class="ctl"><select id="rewritetone" style="width:160px"><option value="default">Default</option><option value="formal">Formal</option><option value="casual">Casual</option><option value="short">Short</option></select></div>
@@ -716,6 +720,13 @@
   }
   speechSynthesis.addEventListener("voiceschanged", fillVoices);
 
+  // The hold time only applies to "Hold right button", which the mouse shortcut row hides on Linux.
+  const showHold = () => {
+    const r = $("holdms");
+    $("holdrow").style.display = $("mousetrig").value === "right-hold" && $("mousetrig").closest(".row").style.display !== "none" ? "" : "none";
+    $("holdlabel").textContent = r.value + " ms";
+    r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min)) * 100 + "%");
+  };
   const showRate = () => {
     const r = $("rate");
     $("ratelabel").textContent = parseFloat(r.value).toFixed(1) + "x";
@@ -772,6 +783,8 @@
     $("mousetrig").value = d.settings.mouseTrigger;
     // The selection button and the mouse shortcut are Windows only for now.
     for (const id of ["selbtn", "mousetrig"]) $(id).closest(".row").style.display = d.platform === "linux" ? "none" : "";
+    $("holdms").value = d.settings.holdMs;
+    showHold();
     $("rewritetone").value = d.settings.rewriteTone;
     $("hlpointer").checked = d.settings.highlightPointer;
     $("savedshots").checked = d.settings.saveScreenshots;
@@ -1025,6 +1038,7 @@
       menuStyle: $("menustyle").value,
       selectionButton: $("selbtn").checked,
       mouseTrigger: $("mousetrig").value,
+      holdMs: parseInt($("holdms").value, 10),
       rewriteTone: $("rewritetone").value,
       highlightPointer: $("hlpointer").checked,
       saveScreenshots: $("savedshots").checked,
@@ -1083,7 +1097,8 @@
     $("selbtn").setAttribute("aria-checked", String($("selbtn").checked));
     save();
   };
-  $("mousetrig").onchange = save;
+  $("mousetrig").onchange = () => { showHold(); save(); };
+  $("holdms").oninput = () => { showHold(); later(); };
   $("rewritetone").onchange = save;
   const UPD = (s) => ({
     checking: "Checking...",

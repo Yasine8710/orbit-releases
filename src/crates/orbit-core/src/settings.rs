@@ -130,6 +130,10 @@ pub enum MouseTrigger {
 }
 
 pub const MAX_AUTO_CLOSE_SECONDS: i64 = 120;
+/// How long the right button is held before the menu opens (#105). Below 150 ms a plain right click opens it by mistake.
+pub const MIN_HOLD_MS: u16 = 150;
+pub const MAX_HOLD_MS: u16 = 600;
+pub const DEFAULT_HOLD_MS: u16 = 350;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -171,6 +175,7 @@ pub struct Settings {
     pub popup_text_dir: PopupTextDir,
     pub selection_button: bool,
     pub mouse_trigger: MouseTrigger,
+    pub hold_ms: u16,
 }
 
 impl Default for Settings {
@@ -211,6 +216,7 @@ impl Default for Settings {
             popup_text_dir: PopupTextDir::Auto,
             selection_button: false,
             mouse_trigger: MouseTrigger::Off,
+            hold_ms: DEFAULT_HOLD_MS,
         }
     }
 }
@@ -743,6 +749,13 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         Some(v) => serde_json::from_value(v.clone())
             .map_err(|_| "Mouse shortcut is not valid.".to_string())?,
     };
+    let hold_ms = match o.get("holdMs") {
+        None => d.hold_ms,
+        Some(v) => match v.as_u64() {
+            Some(n) if (MIN_HOLD_MS as u64..=MAX_HOLD_MS as u64).contains(&n) => n as u16,
+            _ => return Err("Hold time is not valid.".into()),
+        },
+    };
 
     Ok(Settings {
         language,
@@ -780,6 +793,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         popup_text_dir,
         selection_button: flag("selectionButton", d.selection_button),
         mouse_trigger,
+        hold_ms,
     })
 }
 
@@ -1311,6 +1325,33 @@ mod tests {
         assert_eq!(updated.popup_font_size, 14);
         assert_eq!(updated.popup_text_align, PopupTextAlign::Left);
         assert_eq!(updated.popup_text_dir, PopupTextDir::Ltr);
+    }
+
+    #[test]
+    fn hold_time_defaults_and_rejects_out_of_range() {
+        assert_eq!(
+            validate_settings(&valid()).unwrap().hold_ms,
+            DEFAULT_HOLD_MS
+        );
+        for ok in [150, 200, 600] {
+            let mut v = valid();
+            v["holdMs"] = json!(ok);
+            assert_eq!(validate_settings(&v).unwrap().hold_ms, ok);
+        }
+        for bad in [
+            json!(149),
+            json!(601),
+            json!(-1),
+            json!(200.5),
+            json!("200"),
+        ] {
+            let mut v = valid();
+            v["holdMs"] = bad;
+            assert_eq!(
+                validate_settings(&v).unwrap_err(),
+                "Hold time is not valid."
+            );
+        }
     }
 
     #[test]
