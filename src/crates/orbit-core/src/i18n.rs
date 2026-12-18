@@ -15,9 +15,10 @@ pub enum UiLang {
     Ar,
     Fa,
     Tr,
+    Zh,
 }
 
-pub const UI_LANGS: [(&str, &str); 7] = [
+pub const UI_LANGS: [(&str, &str); 8] = [
     ("en", "English"),
     ("fr", "Français"),
     ("es", "Español"),
@@ -25,6 +26,7 @@ pub const UI_LANGS: [(&str, &str); 7] = [
     ("ar", "العربية"),
     ("fa", "فارسی"),
     ("tr", "Türkçe"),
+    ("zh", "简体中文"),
 ];
 
 impl UiLang {
@@ -37,6 +39,7 @@ impl UiLang {
             UiLang::Ar => "ar",
             UiLang::Fa => "fa",
             UiLang::Tr => "tr",
+            UiLang::Zh => "zh",
         }
     }
 
@@ -49,6 +52,7 @@ impl UiLang {
             "ar" => UiLang::Ar,
             "fa" => UiLang::Fa,
             "tr" => UiLang::Tr,
+            "zh" => UiLang::Zh,
             _ => return None,
         })
     }
@@ -115,6 +119,7 @@ pub fn table_json_for(lang: UiLang, linux: bool) -> &'static str {
                 UiLang::Ar,
                 UiLang::Fa,
                 UiLang::Tr,
+                UiLang::Zh,
             ]
             .into_iter()
             .map(|l| (l, with_linux_wording(base_json(l), l)))
@@ -149,6 +154,7 @@ fn base_json(lang: UiLang) -> &'static str {
         UiLang::Ar => include_str!("../../../../data/i18n/ar.json"),
         UiLang::Fa => include_str!("../../../../data/i18n/fa.json"),
         UiLang::Tr => include_str!("../../../../data/i18n/tr.json"),
+        UiLang::Zh => include_str!("../../../../data/i18n/zh.json"),
     }
 }
 
@@ -163,6 +169,7 @@ fn table(lang: UiLang) -> &'static Table {
             UiLang::Ar,
             UiLang::Fa,
             UiLang::Tr,
+            UiLang::Zh,
         ]
         .into_iter()
         .map(|l| {
@@ -300,6 +307,25 @@ mod tests {
     }
 
     #[test]
+    fn chinese_covers_the_interface_and_preserves_variables() {
+        let lang = UiLang::Zh;
+        assert_eq!(resolve_ui_lang("system", "zh-CN"), lang);
+        assert_eq!(resolve_ui_lang("zh", "en-US"), lang);
+        assert!(!lang.is_rtl());
+        assert!(UI_LANGS.contains(&(lang.code(), "简体中文")));
+        assert_eq!(table(lang).exact.len(), 369);
+        for key in table(UiLang::Fa).exact.keys() {
+            assert!(table(lang).exact.contains_key(key), "missing zh key: {key}");
+        }
+        assert_eq!(tr(lang, "Translate", &[]), "翻译");
+        assert_eq!(tr(lang, "2 of 4 used", &[]), "已使用 2/4");
+        assert_eq!(
+            tr(lang, "Restart to install Orbit 1.2.3", &[]),
+            "重启以安装 Orbit 1.2.3"
+        );
+    }
+
+    #[test]
     fn locales_map_to_languages() {
         assert_eq!(locale_to_ui_lang("fr-FR"), UiLang::Fr);
         assert_eq!(locale_to_ui_lang("ar_SA"), UiLang::Ar);
@@ -330,6 +356,7 @@ mod tests {
             UiLang::Ar,
             UiLang::Fa,
             UiLang::Tr,
+            UiLang::Zh,
         ] {
             let v: serde_json::Value = serde_json::from_str(table_json_for(l, true)).unwrap();
             let shown: Vec<&str> = v["exact"]

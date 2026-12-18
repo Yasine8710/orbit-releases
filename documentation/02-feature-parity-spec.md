@@ -91,7 +91,7 @@ Baseline: Orbit 0.0.18. Status values: `todo`, `wip`, `done`, `verified` (done a
 | F-80 | Settings window | Tabs General, AI provider, Voice, Actions, History, About. The only window that edits configuration | done |
 | F-81 | History | Off by default. Entries deleted after 7 days. Search, copy, delete | done |
 | F-82 | First-run tutorial | Pointer tutorial, 27 steps, replay from Settings, About or tray | done |
-| F-83 | Interface languages | English, French, Spanish, German, Arabic, Persian. `system` follows Windows. RTL layout for Arabic and Persian | done |
+| F-83 | Interface languages | English, French, Spanish, German, Arabic, Persian, Turkish, Simplified Chinese (#104). `system` follows Windows. RTL layout for Arabic and Persian | done |
 | F-84 | Themes | System, Light (pearl glass, blue accent), Dark (strict black and white) | done |
 | F-85 | Start with Windows | Opt-in | done |
 | F-86 | Update check | Startup and daily, background download, restart now or later dialog at most once a day, tray tooltip, restart from tray and About. Off means no request | done |
