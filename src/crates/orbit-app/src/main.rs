@@ -55,6 +55,7 @@ pub enum Ev {
     DismissRing,
     DismissBadge,
     QuickOpen(i32, i32),
+    HoldRelease,
     SelectionCandidate(i32, i32, bool),
     ShowBadge(u64, i32, i32, Option<String>),
     Hotkey(u32),
@@ -430,6 +431,7 @@ impl App {
                 wheel::MouseEv::Dismiss => Ev::DismissRing,
                 wheel::MouseEv::DismissBadge => Ev::DismissBadge,
                 wheel::MouseEv::QuickOpen(x, y) => Ev::QuickOpen(x, y),
+                wheel::MouseEv::HoldRelease => Ev::HoldRelease,
                 wheel::MouseEv::SelectionCandidate(x, y, text_cur) => {
                     Ev::SelectionCandidate(x, y, text_cur)
                 }
@@ -2342,6 +2344,14 @@ fn main() {
             Ev::RingClick => app.nav(Nav::Enter),
             Ev::DismissRing => app.ring_hide(),
             Ev::DismissBadge => app.badge_hide(),
+            Ev::HoldRelease => {
+                // The page knows what is under the pointer: it picks that action or closes the menu.
+                if app.shared.store.load_settings().hold_release {
+                    if let Some(r) = app.ring.as_mut().filter(|r| r.visible) {
+                        r.emit("ring-release", &Value::Null);
+                    }
+                }
+            }
             Ev::QuickOpen(_x, _y) => {
                 keys::cancel_alt_menu();
                 app.badge_hide();

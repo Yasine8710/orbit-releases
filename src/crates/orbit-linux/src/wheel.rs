@@ -31,6 +31,8 @@ pub enum MouseEv {
     DismissBadge,
     QuickOpen(i32, i32),
     SelectionCandidate(i32, i32, bool),
+    /// Windows only (Hold right button); never sent on Linux.
+    HoldRelease,
 }
 
 /// The mouse shortcut choices, as on Windows. Linux hides the setting and ignores it.

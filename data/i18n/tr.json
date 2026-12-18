@@ -1313,6 +1313,18 @@
   [
    "Orbit recorder",
    "Orbit ses kaydedici"
+  ],
+  [
+   "Record keys",
+   "Tuşları kaydet"
+  ],
+  [
+   "Release to choose",
+   "Seçmek için bırak"
+  ],
+  [
+   "Keep the right button down, move to an action and let go to run it. Letting go anywhere else closes the menu",
+   "Sağ tuşu basılı tutun, bir eyleme gidin ve çalıştırmak için bırakın. Başka bir yerde bırakmak menüyü kapatır"
   ]
  ],
  "patterns": [

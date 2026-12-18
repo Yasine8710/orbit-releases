@@ -137,7 +137,7 @@
 
   .keys { display: inline-flex; align-items: center; gap: 4px; min-width: 120px; height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--fill); color: var(--ink); font: 500 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ctl-edge); justify-content: center; direction: ltr; unicode-bidi: isolate; }
   .keys:hover { background: var(--fill-hover); }
-  .keys.recording { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); animation: breathe 1.4s ease-in-out infinite; }
+  textarea.recording, .keys.recording { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); animation: breathe 1.4s ease-in-out infinite; }
   kbd { font: 600 12px/1 var(--font); padding: 5px 8px; border-radius: 7px; background: var(--group); color: var(--ink); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 0.5px var(--edge), 0 1px 2px rgba(var(--sh), 0.14); direction: ltr; unicode-bidi: isolate; }
 
   .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--ctl-edge); position: relative; }
@@ -225,7 +225,7 @@
   @keyframes breathe { 50% { background: color-mix(in srgb, var(--accent) 26%, transparent); } }
   @media (prefers-reduced-motion: reduce) {
     #pill, #segthumb, #status, input.switch::after, input[type="range"]::-webkit-slider-thumb { transition: none; }
-    section.in, .keys.recording { animation: none; }
+    section.in, .keys.recording, textarea.recording { animation: none; }
   }
 </style>
 </head>
@@ -287,6 +287,10 @@
         <div class="row" id="holdrow">
           <label class="name" for="holdms">Hold time<small>How long to hold the right button before the menu opens</small></label>
           <div class="ctl"><input id="holdms" type="range" min="150" max="600" step="25" /><span id="holdlabel" class="val"></span></div>
+        </div>
+        <div class="row" id="holdrelrow">
+          <label class="name" for="holdrel">Release to choose<small>Keep the right button down, move to an action and let go to run it. Letting go anywhere else closes the menu</small></label>
+          <div class="ctl"><input id="holdrel" class="switch" type="checkbox" role="switch" aria-checked="false" /></div>
         </div>
         <div class="row">
           <label class="name" for="rewritetone">Rewrite tone<small>Ignored if you edited the Rewrite prompt</small></label>
@@ -735,7 +739,8 @@
   // The hold time only applies to "Hold right button", which the mouse shortcut row hides on Linux.
   const showHold = () => {
     const r = $("holdms");
-    $("holdrow").style.display = $("mousetrig").value === "right-hold" && $("mousetrig").closest(".row").style.display !== "none" ? "" : "none";
+    const hold = $("mousetrig").value === "right-hold" && $("mousetrig").closest(".row").style.display !== "none";
+    $("holdrow").style.display = $("holdrelrow").style.display = hold ? "" : "none";
     $("holdlabel").textContent = r.value + " ms";
     r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min)) * 100 + "%");
   };
@@ -798,6 +803,8 @@
     // The selection button and the mouse shortcut are Windows only for now.
     for (const id of ["selbtn", "mousetrig"]) $(id).closest(".row").style.display = d.platform === "linux" ? "none" : "";
     $("holdms").value = d.settings.holdMs;
+    $("holdrel").checked = d.settings.holdRelease;
+    $("holdrel").setAttribute("aria-checked", String(d.settings.holdRelease));
     showHold();
     $("rewritetone").value = d.settings.rewriteTone;
     $("hlpointer").checked = d.settings.highlightPointer;
@@ -884,7 +891,52 @@
       const [hint, label] = KIND_FIELD[k] || KIND_FIELD.prompt;
       prompt.placeholder = hint;
       prompt.setAttribute("aria-label", label);
+      if (k !== "keys") stopRec();
+      recBtn.hidden = k !== "keys";
     };
+    // "Press keys" can be recorded (#124): press the shortcut instead of typing it. Typing still works, for keys Windows
+    // keeps for itself (Win+D, for example). Saved in the form the field already takes: Ctrl+Shift+T, Win+Tab.
+    const recBtn = document.createElement("button");
+    recBtn.type = "button";
+    recBtn.className = "link";
+    recBtn.textContent = "Record keys";
+    let recording = false;
+    const stopRec = () => {
+      if (!recording) return;
+      recording = false;
+      recBtn.textContent = "Record keys";
+      prompt.classList.remove("recording");
+    };
+    recBtn.onclick = () => {
+      if (recording) { stopRec(); return; }
+      recording = true;
+      recBtn.textContent = "Press keys…";
+      prompt.classList.add("recording");
+      prompt.focus();
+    };
+    const REC_NAMED = { Enter: "Enter", Tab: "Tab", Escape: "Esc", Backspace: "Backspace", Delete: "Delete", Space: "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown" };
+    prompt.addEventListener("keydown", (e) => {
+      if (!recording) return;
+      const bare = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+      if (bare && (e.key === "Tab" || e.key === "Escape")) { stopRec(); return; } // never trap focus; Esc cancels
+      e.preventDefault();
+      if (["Control", "Alt", "Shift", "Meta", "OS"].includes(e.key)) return;
+      let key = REC_NAMED[e.code];
+      if (!key && /^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
+      if (!key && /^Digit[0-9]$/.test(e.code)) key = e.code.slice(5);
+      if (!key && /^F([1-9]|1[0-2])$/.test(e.code)) key = e.code;
+      if (!key) return;
+      const mods = [];
+      if (e.ctrlKey) mods.push("Ctrl");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      if (e.metaKey) mods.push("Win");
+      prompt.value = mods.concat(key).join("+");
+      stopRec();
+      sync();
+      save();
+    });
+    prompt.addEventListener("blur", stopRec);
     setKind();
     kind.onchange = () => {
       card.dispatchEvent(new Event("kindchange")); // an action with no icon of its own shows its type's icon
@@ -945,7 +997,7 @@
     };
     if (def) top.append(name, kind, del);
     else top.append(iconPicker(card, a.icon || "", () => kind.value), name, kind, del);
-    foot.append(more, reset, count);
+    foot.append(recBtn, more, reset, count);
     card.append(top, prompt, rt, foot);
     return card;
   }
@@ -1122,6 +1174,7 @@
       selectionButton: $("selbtn").checked,
       mouseTrigger: $("mousetrig").value,
       holdMs: parseInt($("holdms").value, 10),
+      holdRelease: $("holdrel").checked,
       rewriteTone: $("rewritetone").value,
       highlightPointer: $("hlpointer").checked,
       saveScreenshots: $("savedshots").checked,
@@ -1182,6 +1235,10 @@
   };
   $("mousetrig").onchange = () => { showHold(); save(); };
   $("holdms").oninput = () => { showHold(); later(); };
+  $("holdrel").onchange = () => {
+    $("holdrel").setAttribute("aria-checked", String($("holdrel").checked));
+    save();
+  };
   $("rewritetone").onchange = save;
   const UPD = (s) => ({
     checking: "Checking...",

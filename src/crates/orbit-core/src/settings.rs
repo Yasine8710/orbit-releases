@@ -176,6 +176,8 @@ pub struct Settings {
     pub selection_button: bool,
     pub mouse_trigger: MouseTrigger,
     pub hold_ms: u16,
+    /// Hold right button only: letting go runs the action under the pointer, anywhere else closes the menu (#124).
+    pub hold_release: bool,
 }
 
 impl Default for Settings {
@@ -217,6 +219,7 @@ impl Default for Settings {
             selection_button: false,
             mouse_trigger: MouseTrigger::Off,
             hold_ms: DEFAULT_HOLD_MS,
+            hold_release: false,
         }
     }
 }
@@ -820,6 +823,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         selection_button: flag("selectionButton", d.selection_button),
         mouse_trigger,
         hold_ms,
+        hold_release: flag("holdRelease", false),
     })
 }
 
@@ -1435,6 +1439,16 @@ mod tests {
     }
 
     #[test]
+    fn hold_release_is_opt_in() {
+        assert!(!Settings::default().hold_release);
+        let mut v = valid();
+        v["holdRelease"] = json!(true);
+        assert!(validate_settings(&v).unwrap().hold_release);
+        v["holdRelease"] = json!(false);
+        assert!(!validate_settings(&v).unwrap().hold_release);
+    }
+
+    #[test]
     fn mouse_trigger_and_selection_button_validate_opt_in() {
         let def = Settings::default();
         assert!(!def.selection_button);
@@ -1463,6 +1477,7 @@ mod tests {
         );
 
         let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert!(!migrated.hold_release);
         assert!(!migrated.selection_button);
         assert_eq!(migrated.mouse_trigger, MouseTrigger::Off);
     }

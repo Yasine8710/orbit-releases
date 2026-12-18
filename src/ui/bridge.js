@@ -89,6 +89,7 @@
     ringHover: (index) => send("ring-hover", index),
     ringPick: (index) => send("ring-pick", index),
     ringDismiss: () => send("ring-dismiss"),
+    onRelease: on("ring-release"),
   };
 
   // Bundled Vazirmatn font: injected only for the Persian (`fa`) interface.
