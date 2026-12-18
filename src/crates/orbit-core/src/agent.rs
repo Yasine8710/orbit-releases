@@ -110,17 +110,45 @@ const MODS: [&str; 4] = ["ctrl", "alt", "shift", "win"];
 /// A key combo like "ctrl+t" or "enter", checked; None if it is not one the helper can press. Alt+F4 and every
 /// Windows-key combo except "win" and "win+d" are refused.
 pub fn normalize_combo(raw: &str) -> Option<String> {
-    static FKEY: OnceLock<Regex> = OnceLock::new();
-    let fkey = FKEY.get_or_init(|| Regex::new(r"^f([1-9]|1[0-2])$").unwrap());
     let whole = raw.to_lowercase();
     let whole = whole.trim();
     if whole == "win" || whole == "win+d" {
         return Some(whole.to_string()); // Start menu and show desktop: how a task reaches an app that is not on screen
     }
+    let combo = parse_combo(raw)?;
+    let (mods, key) = combo.rsplit_once('+').unwrap_or(("", &combo));
+    if mods.split('+').any(|m| m == "win") || (mods.split('+').any(|m| m == "alt") && key == "f4") {
+        return None; // closing windows and Windows-key shortcuts are never the agent's call
+    }
+    Some(combo)
+}
+
+/// A shortcut the user typed for a "Press keys" ring action (#106), such as "Ctrl+Shift+T" or "Win+D", in the
+/// helper's form ("ctrl+shift+t"). Unlike the agent's combos, any Windows-key shortcut and Alt+F4 are the user's call.
+pub fn user_combo(raw: &str) -> Option<String> {
+    parse_combo(raw)
+}
+
+fn parse_combo(raw: &str) -> Option<String> {
+    static FKEY: OnceLock<Regex> = OnceLock::new();
+    let fkey = FKEY.get_or_init(|| Regex::new(r"^f([1-9]|1[0-2])$").unwrap());
+    let alias = |p: &str| {
+        match p {
+            "control" => "ctrl",
+            "windows" | "super" | "meta" => "win",
+            "esc" => "escape",
+            "del" => "delete",
+            "return" => "enter",
+            "pgup" => "pageup",
+            "pgdn" => "pagedown",
+            p => p,
+        }
+        .to_string()
+    };
     let parts: Vec<String> = raw
         .to_lowercase()
         .split('+')
-        .map(|p| p.trim().to_string())
+        .map(|p| alias(p.trim()))
         .collect();
     if parts.is_empty() || parts.iter().any(|p| p.is_empty()) {
         return None;
@@ -128,21 +156,18 @@ pub fn normalize_combo(raw: &str) -> Option<String> {
     let key = parts.last()?.clone();
     let mods = &parts[..parts.len() - 1];
     let uniq: HashSet<&String> = mods.iter().collect();
-    if uniq.len() != mods.len()
-        || !mods.iter().all(|m| MODS.contains(&m.as_str()))
-        || mods.iter().any(|m| m == "win")
-    {
+    if uniq.len() != mods.len() || !mods.iter().all(|m| MODS.contains(&m.as_str())) {
         return None;
     }
     let single = key.chars().count() == 1
         && key
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
-    if !(KEY_NAMES.contains(&key.as_str()) || single || fkey.is_match(&key)) {
+    if !(KEY_NAMES.contains(&key.as_str()) || single || fkey.is_match(&key) || key == "win") {
         return None;
     }
-    if mods.iter().any(|m| m == "alt") && key == "f4" {
-        return None; // closing windows is never the agent's call
+    if key == "win" && !mods.is_empty() {
+        return None;
     }
     Some(parts.join("+"))
 }
@@ -475,6 +500,36 @@ mod tests {
         ] {
             assert_eq!(normalize_combo(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn user_combo_allows_windows_key_shortcuts_the_agent_may_not_press() {
+        for (raw, want) in [
+            ("Ctrl+Shift+T", "ctrl+shift+t"),
+            ("Win+D", "win+d"),
+            ("win + tab", "win+tab"),
+            ("Windows+Shift+S", "win+shift+s"),
+            ("Alt+F4", "alt+f4"),
+            ("Ctrl+Esc", "ctrl+escape"),
+            ("F5", "f5"),
+            ("Win", "win"),
+        ] {
+            assert_eq!(user_combo(raw).as_deref(), Some(want), "{raw}");
+        }
+        for bad in [
+            "",
+            "ctrl+",
+            "ctrl+ctrl+t",
+            "hyper+t",
+            "ctrl+f13",
+            "ctrl+win",
+            "ctrl+é",
+            "ctrl+tt",
+        ] {
+            assert_eq!(user_combo(bad), None, "{bad}");
+        }
+        assert_eq!(normalize_combo("win+shift+s"), None);
+        assert_eq!(normalize_combo("alt+f4"), None);
     }
 
     #[test]

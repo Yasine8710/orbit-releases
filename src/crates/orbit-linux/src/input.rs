@@ -204,15 +204,17 @@ fn vk_of(key: &str) -> Option<u16> {
 
 /// The keys to press in order (modifiers first), after the same refusals as Windows.
 fn combo_keys(combo: &str) -> Result<Vec<u16>, String> {
-    if combo == "win+d" {
-        return Ok(vec![0x5b, 0x44]);
-    }
-    if combo.contains("win") && combo != "win" {
+    if combo.contains("win") && combo != "win" && combo != "win+d" {
         return Err("That Windows-key shortcut is not allowed.".into());
     }
     if combo == "alt+f4" {
         return Err("Closing windows is not allowed.".into());
     }
+    any_combo_keys(combo)
+}
+
+/// The keys of any shortcut in `user_combo` form; the Windows key is Super.
+fn any_combo_keys(combo: &str) -> Result<Vec<u16>, String> {
     let parts: Vec<&str> = combo.split('+').collect();
     let key = parts.last().copied().unwrap_or("");
     let mut out = vec![];
@@ -221,6 +223,7 @@ fn combo_keys(combo: &str) -> Result<Vec<u16>, String> {
             "ctrl" => 0x11,
             "alt" => 0x12,
             "shift" => 0x10,
+            "win" => 0x5b,
             _ => return Err("Not a key combination Orbit presses.".into()),
         });
     }
@@ -229,7 +232,15 @@ fn combo_keys(combo: &str) -> Result<Vec<u16>, String> {
 }
 
 pub fn press_key(combo: &str) -> Result<(), String> {
-    let vks = combo_keys(combo)?;
+    press_vks(&combo_keys(combo)?)
+}
+
+/// Presses a shortcut the user set up for a ring action, Super-key ones included.
+pub fn press_combo(combo: &str) -> Result<(), String> {
+    press_vks(&any_combo_keys(combo)?)
+}
+
+fn press_vks(vks: &[u16]) -> Result<(), String> {
     if let Some(s) = remote() {
         let syms: Option<Vec<u32>> = vks.iter().map(|vk| keysyms(*vk).first().copied()).collect();
         let syms = syms.ok_or("That key is not on this keyboard layout.")?;

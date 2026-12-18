@@ -318,13 +318,17 @@ pub async fn run_pick(
         shared.send(Ev::ScreenTool(id, cap));
         return;
     }
-    // A website or a program the user set up runs at once and needs no selection.
+    // A website, program or shortcut the user set up runs at once and needs no selection.
     let custom = shared.store.load_settings().custom_actions;
     if let Some(c) = custom.iter().find(|c| c.id == id && !c.kind.is_prompt()) {
         let (ok, message) = match c.kind {
             ActionKind::Website => (
                 crate::sys::shell::open_url(&c.prompt),
                 "Could not open the website.",
+            ),
+            ActionKind::Keys => (
+                crate::sys::input::press_combo(&c.prompt).is_ok(),
+                "Could not press the keys.",
             ),
             _ => (
                 crate::sys::shell::run_app(&c.prompt),

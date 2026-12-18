@@ -847,21 +847,29 @@
     rtp.onchange = () => save();
     rtm.oninput = () => later();
     rt.append(rtp, rtm);
-    // Your own actions can also open a website or start a program instead of asking the AI.
+    // Your own actions can also open a website, start a program or press a shortcut instead of asking the AI.
+    const KIND_FIELD = {
+      prompt: ["", "What to do with the selected text"],
+      website: ["https://example.com", "Website address"],
+      app: ["C:\\Program Files\\App\\app.exe", "Full path of the program"],
+      keys: ["Ctrl+Shift+T", "Keys to press, for example Ctrl+Shift+T or Win+D"],
+    };
     const kind = document.createElement("select");
     kind.className = "kind";
     kind.setAttribute("aria-label", "What this action does");
     kind.add(new Option("Ask AI", "prompt"));
     kind.add(new Option("Open website", "website"));
     kind.add(new Option("Run program", "app"));
+    kind.add(new Option("Press keys", "keys"));
     kind.value = a.kind || "prompt";
     kind.hidden = !!def;
     const setKind = () => {
       const k = kind.value;
       rt.hidden = k !== "prompt";
       prompt.classList.toggle("one", k !== "prompt");
-      prompt.placeholder = k === "website" ? "https://example.com" : k === "app" ? "C:\\Program Files\\App\\app.exe" : "";
-      prompt.setAttribute("aria-label", k === "website" ? "Website address" : k === "app" ? "Full path of the program" : "What to do with the selected text");
+      const [hint, label] = KIND_FIELD[k] || KIND_FIELD.prompt;
+      prompt.placeholder = hint;
+      prompt.setAttribute("aria-label", label);
     };
     setKind();
     kind.onchange = () => {
