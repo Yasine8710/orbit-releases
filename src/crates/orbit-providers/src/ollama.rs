@@ -7,7 +7,7 @@ use orbit_core::prompts::CompletionRequest;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const DEFAULT_URL: &str = "http://127.0.0.1:11434";
 /// Local models can be slow, especially on first load.
@@ -17,6 +17,96 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 const UNLOAD_TIMEOUT: Duration = Duration::from_secs(2);
 /// Every (server, model) Orbit asked for since it started: only these are unloaded at exit.
 static USED: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+/// The `ollama serve` Orbit started itself (#113). Quitting stops this one only; a server the user started stays.
+static STARTED: Mutex<Option<std::process::Child>> = Mutex::new(None);
+/// How long a request waits for the server Orbit just started.
+const START_WAIT: Duration = Duration::from_secs(30); // a cold start measured 12.9 s
+
+fn not_running() -> ProviderError {
+    ProviderError::new(
+        ErrorKind::Network,
+        "Ollama is not running. Start it and try again.",
+    )
+}
+
+async fn answers(base: &str) -> bool {
+    client()
+        .get(format!("{base}/api/version"))
+        .timeout(Duration::from_secs(2))
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success())
+}
+
+/// Where the `ollama` program may be: PATH first, then the per-user Windows install folder.
+fn programs() -> Vec<std::path::PathBuf> {
+    if cfg!(test) {
+        return vec!["orbit-test-no-such-ollama".into()]; // tests never start a real server
+    }
+    let mut out = vec![std::path::PathBuf::from("ollama")];
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|_| cfg!(windows)) {
+        out.push(std::path::Path::new(&local).join(r"Programs\Ollama\ollama.exe"));
+    }
+    out
+}
+
+fn spawn_serve(base: &str) -> Result<std::process::Child, ProviderError> {
+    for program in programs() {
+        let mut cmd = std::process::Command::new(program);
+        cmd.arg("serve")
+            .env("OLLAMA_HOST", base.trim_start_matches("http://"))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        if let Ok(child) = cmd.spawn() {
+            return Ok(child);
+        }
+    }
+    Err(ProviderError::new(
+        ErrorKind::Network,
+        "Ollama is not installed. Get it from ollama.com/download.",
+    ))
+}
+
+/// Starts `ollama serve` when the local server does not answer, then waits until it does.
+pub async fn ensure_running(base: &str) -> Result<(), ProviderError> {
+    if !is_loopback_url(base) {
+        return Err(not_running());
+    }
+    if answers(base).await {
+        return Ok(());
+    }
+    {
+        let mut started = STARTED.lock().unwrap();
+        let alive = started
+            .as_mut()
+            .is_some_and(|c| matches!(c.try_wait(), Ok(None)));
+        if !alive {
+            *started = Some(spawn_serve(base)?);
+        }
+    }
+    let deadline = Instant::now() + START_WAIT;
+    while Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        if answers(base).await {
+            return Ok(());
+        }
+    }
+    Err(not_running())
+}
+
+/// Stops the server Orbit started, for when Orbit quits.
+pub fn stop_started() {
+    if let Some(mut child) = STARTED.lock().unwrap().take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
 
 pub struct Ollama {
     pub model: String,
@@ -154,17 +244,19 @@ pub async fn pull(
 ) -> Result<(), ProviderError> {
     let failed = || ProviderError::new(ErrorKind::Network, "Download failed. Try again.");
     let work = async {
-        let res = client()
-            .post(format!("{base}/api/pull"))
-            .json(&json!({ "model": model }))
-            .send()
-            .await
-            .map_err(|_| {
-                ProviderError::new(
-                    ErrorKind::Network,
-                    "Ollama is not running. Start it and try again.",
-                )
-            })?;
+        let send = || {
+            client()
+                .post(format!("{base}/api/pull"))
+                .json(&json!({ "model": model }))
+                .send()
+        };
+        let res = match send().await {
+            Ok(r) => r,
+            Err(_) => {
+                ensure_running(base).await?;
+                send().await.map_err(|_| not_running())?
+            }
+        };
         let (mut lines, mut body) = (LineSplitter::default(), res.bytes_stream());
         let mut layers: HashMap<String, (u64, u64)> = HashMap::new(); // digest: (done, total)
         let mut finished = false;
@@ -241,18 +333,19 @@ impl Ollama {
         USED.lock()
             .unwrap()
             .insert((self.base.clone(), self.model.clone()));
-        let res = self
-            .client
-            .post(format!("{}/api/chat", self.base))
-            .json(&body)
-            .send()
-            .await
-            .map_err(|_| {
-                ProviderError::new(
-                    ErrorKind::Network,
-                    "Ollama is not running. Start it and try again.",
-                )
-            })?;
+        let send = || {
+            self.client
+                .post(format!("{}/api/chat", self.base))
+                .json(&body)
+                .send()
+        };
+        let res = match send().await {
+            Ok(r) => r,
+            Err(_) => {
+                ensure_running(&self.base).await?;
+                send().await.map_err(|_| not_running())?
+            }
+        };
         let status = res.status();
         if !status.is_success() {
             if status.as_u16() == 404 {
@@ -563,12 +656,29 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn not_running_is_a_clear_network_error() {
+    async fn not_running_and_not_installed_says_how_to_get_it() {
         let e = Ollama::with_base("m", "http://127.0.0.1:1")
             .complete(&req(), &CancellationToken::new(), None)
             .await
             .unwrap_err();
         assert_eq!(e.kind, ErrorKind::Network);
+        assert_eq!(
+            e.message,
+            "Ollama is not installed. Get it from ollama.com/download."
+        );
+        assert!(STARTED.lock().unwrap().is_none(), "nothing started");
+    }
+
+    #[tokio::test]
+    async fn a_running_server_is_used_as_it_is() {
+        let base = serve("200 OK", br#"{"version":"0.1"}"#.to_vec(), 0).await;
+        ensure_running(&base).await.unwrap();
+        assert!(STARTED.lock().unwrap().is_none(), "nothing started");
+    }
+
+    #[tokio::test]
+    async fn a_remote_server_is_never_started() {
+        let e = ensure_running("http://192.0.2.1:11434").await.unwrap_err();
         assert_eq!(e.message, "Ollama is not running. Start it and try again.");
     }
 
