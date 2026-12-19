@@ -1,6 +1,6 @@
 # Orbit (Rust) - agent rules
 
-- The app has shipped (1.0.5). Work goes one GitHub issue at a time, each on its own branch and pull request.
+- The app has shipped (1.0.6). Work goes one GitHub issue at a time, each on its own branch and pull request.
 - Read documentation/02-feature-parity-spec.md and 08-roadmap.md before coding. One phase at a time. Do not start a phase before the previous exit criteria pass.
 - Reference app: Orbit 0.0.18, `C:\Users\yessi\projects\ai-desktop-companion`, branch `origin/main` (the local checkout is stale and dirty; read with `git show origin/main:<path>`). Never edit that repo from here.
 - Parity beats taste. Same features, shortcuts, defaults, prompts, strings, layout and timings. Any intended difference goes in documentation/01-vision-and-scope.md first.
