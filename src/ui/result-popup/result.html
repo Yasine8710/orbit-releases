@@ -248,7 +248,7 @@
 
   const where = (s) => (s.to ? s.provider + " · " + s.to : s.provider);
   function keysText(s) {
-    if (s.kind === "confirm") return "Orbit asks once for each new destination · Esc cancels";
+    if (s.kind === "confirm") return "Enter sends · Esc cancels · Orbit asks once for each new destination";
     if (s.kind === "result" && s.canReplace) return "Esc closes · Ctrl+Alt+V replaces your selection";
     return "Esc closes";
   }

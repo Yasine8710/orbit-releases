@@ -127,6 +127,7 @@ enum PopupKey {
     Follow,
     Dismiss,
     Settings,
+    Send,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1171,12 +1172,14 @@ impl App {
             kind == "result",
             matches!(popup, Popup::Error { fix: true, .. }),
             can_replace,
+            kind == "confirm",
         );
         self.update_ticking();
     }
 
-    // Modifier-based global keys, bound only while the card is visible. Plain Enter/Esc would be swallowed in whatever app the user is typing in.
-    fn bind_popup_keys(&mut self, copy: bool, settings: bool, replace: bool) {
+    // Modifier-based global keys, bound only while the card is visible. Plain Enter/Esc would be swallowed in whatever app the user is typing in,
+    // so plain Enter is bound only while the send ask waits: the card never takes focus, and Enter is the key people press to answer it.
+    fn bind_popup_keys(&mut self, copy: bool, settings: bool, replace: bool, send: bool) {
         self.unbind_popup_keys();
         let mut ids = vec![];
         let mut want: Vec<(&str, PopupKey)> = vec![];
@@ -1193,6 +1196,9 @@ impl App {
             want.push(("Control+Alt+F", PopupKey::Follow));
         }
         want.push(("Control+Alt+D", PopupKey::Dismiss));
+        if send {
+            want.push(("Enter", PopupKey::Send));
+        }
         for (a, k) in want {
             if let Some(id) = self.reg(a, Target::Popup(k)) {
                 ids.push(id);
@@ -1231,6 +1237,7 @@ impl App {
             }
             PopupKey::Follow => self.start_edit(),
             PopupKey::Dismiss => self.dismiss(),
+            PopupKey::Send => self.shared.answer_destination(true),
             PopupKey::Settings => {
                 self.close_popup();
                 let _ = self.proxy.send_event(Ev::OpenSettings);
