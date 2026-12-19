@@ -4,6 +4,7 @@ use crate::sys::capture::Capture;
 use crate::Ev;
 use orbit_core::actions::with_rewrite_tone;
 use orbit_core::actions::{is_tool, ActionKind, BUILTIN};
+use orbit_core::destination::{destination, Destination};
 use orbit_core::history::HistoryEntry;
 use orbit_core::prompts::{build_follow_up, build_request, strip_result_tags, CompletionRequest};
 use orbit_core::settings::{action_route, default_model, ProviderId, Settings, PROVIDERS};
@@ -26,6 +27,8 @@ pub struct Shared {
     chat: Mutex<Option<CancellationToken>>,
     last: Mutex<Option<LastRun>>,
     pull: Mutex<Pull>,
+    /// The card asking before text first goes to a host (#125): Send answers true, any other close false.
+    confirm: Mutex<Option<tokio::sync::oneshot::Sender<bool>>>,
 }
 
 /// The Ollama model download started from Settings. It goes on when Settings is closed.
@@ -58,6 +61,7 @@ impl Shared {
             chat: Mutex::new(None),
             last: Mutex::new(None),
             pull: Mutex::default(),
+            confirm: Mutex::default(),
         }
     }
 
@@ -71,12 +75,45 @@ impl Shared {
 
     /// Starts a new request: the previous one is cancelled.
     fn begin(&self) -> CancellationToken {
+        self.answer_destination(false); // a newer request replaces a card still asking
         let t = CancellationToken::new();
         if let Some(old) = self.current.lock().unwrap().replace(t.clone()) {
             old.cancel();
         }
         t
     }
+
+    /// The user's answer on the card that asks before text first goes to a host.
+    pub fn answer_destination(&self, send: bool) {
+        if let Some(tx) = self.confirm.lock().unwrap().take() {
+            let _ = tx.send(send);
+        }
+    }
+}
+
+/// #125: the first time text would go to a host, the card names it and waits for Send. Closing the card any other way cancels.
+async fn destination_ok(shared: &Shared, action: &str, provider: &str, to: &Destination) -> bool {
+    if shared.store.destination_approved(&to.host) {
+        return true;
+    }
+    if let Some(old) = shared.current.lock().unwrap().take() {
+        old.cancel(); // an older answer must not land on the asking card
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    if let Some(old) = shared.confirm.lock().unwrap().replace(tx) {
+        let _ = old.send(false);
+    }
+    shared.send_popup(Popup::Confirm {
+        action: action.into(),
+        provider: provider.into(),
+        to: to.text(),
+    });
+    let send = rx.await.unwrap_or(false);
+    println!("destination asked send={send}");
+    if send {
+        shared.store.approve_destination(&to.host);
+    }
+    send
 }
 
 /// What the card shows. Mirrors Orbit's `PopupState`.
@@ -84,6 +121,14 @@ pub enum Popup {
     Loading {
         action: String,
         provider: String,
+        /// Host and whether the text leaves this computer (#125).
+        to: String,
+    },
+    /// Asks before text first goes to a host (#125).
+    Confirm {
+        action: String,
+        provider: String,
+        to: String,
     },
     Result {
         action: String,
@@ -106,6 +151,7 @@ impl Popup {
     pub fn kind(&self) -> &'static str {
         match self {
             Popup::Loading { .. } => "loading",
+            Popup::Confirm { .. } => "confirm",
             Popup::Result { .. } => "result",
             Popup::Error { .. } => "error",
             Popup::Notice { .. } => "notice",
@@ -114,8 +160,19 @@ impl Popup {
 
     pub fn json(&self) -> Value {
         match self {
-            Popup::Loading { action, provider } => {
-                json!({"kind": "loading", "action": action, "provider": provider})
+            Popup::Loading {
+                action,
+                provider,
+                to,
+            } => {
+                json!({"kind": "loading", "action": action, "provider": provider, "to": to})
+            }
+            Popup::Confirm {
+                action,
+                provider,
+                to,
+            } => {
+                json!({"kind": "confirm", "action": action, "provider": provider, "to": to})
             }
             Popup::Result {
                 action,
@@ -390,12 +447,17 @@ pub async fn run_pick(
         Err(e) => return show_failure(&shared, &e, &id, &label),
     };
     println!("provider={}", provider.id());
+    let to = destination(pid, &cfg.custom_url);
+    if !destination_ok(&shared, &id, &label, &to).await {
+        return;
+    }
 
     let ctrl = shared.begin();
     shared.send(Ev::ShowPopup(
         Popup::Loading {
             action: id.clone(),
             provider: label.clone(),
+            to: to.text(),
         },
         Some(ctrl.clone()),
     ));
@@ -476,11 +538,16 @@ pub async fn run_follow_up(shared: std::sync::Arc<Shared>, question: String) {
         Ok(p) => p,
         Err(e) => return show_failure(&shared, &e, &prev.id, &label),
     };
+    let to = destination(pid, &cfg.custom_url); // the provider may have changed since the first answer
+    if !destination_ok(&shared, &prev.id, &label, &to).await {
+        return;
+    }
     let ctrl = shared.begin();
     shared.send(Ev::ShowPopup(
         Popup::Loading {
             action: prev.id.clone(),
             provider: label.clone(),
+            to: to.text(),
         },
         Some(ctrl.clone()),
     ));
@@ -745,11 +812,16 @@ pub async fn run_voice(shared: std::sync::Arc<Shared>, instruction: String) {
         Ok(p) => p,
         Err(e) => return show_failure(&shared, &e, "voice", &label),
     };
+    let to = destination(cfg.provider, &cfg.custom_url);
+    if !destination_ok(&shared, "voice", &label, &to).await {
+        return;
+    }
     let ctrl = shared.begin();
     shared.send(Ev::ShowPopup(
         Popup::Loading {
             action: "voice".into(),
             provider: label.clone(),
+            to: to.text(),
         },
         Some(ctrl.clone()),
     ));

@@ -30,6 +30,7 @@
     onPopupEdit: on("popup-edit"),
     popupCopy: () => send("popup-copy"),
     popupCancel: () => send("popup-cancel"),
+    popupSend: () => send("popup-send"),
     popupSettings: () => send("popup-settings"),
     popupAsk: () => send("popup-ask"),
     popupFollowUp: (q) => send("popup-followup", q),

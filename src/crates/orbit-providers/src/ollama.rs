@@ -118,24 +118,8 @@ pub struct Ollama {
 
 /// Only this PC may be reached: text must never leave it through this provider.
 pub fn is_loopback_url(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("http://") else {
-        return false;
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = if let Some(v6) = authority.strip_prefix('[') {
-        v6.split(']')
-            .next()
-            .map(|h| format!("[{h}]"))
-            .unwrap_or_default()
-    } else {
-        authority
-            .rsplit_once(':')
-            .filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit()))
-            .map(|(h, _)| h)
-            .unwrap_or(authority)
-            .to_string()
-    };
-    matches!(host.as_str(), "127.0.0.1" | "localhost" | "[::1]")
+    use orbit_core::destination::{host_of, is_loopback_host};
+    url.starts_with("http://") && is_loopback_host(&host_of(url))
 }
 
 fn client() -> reqwest::Client {
