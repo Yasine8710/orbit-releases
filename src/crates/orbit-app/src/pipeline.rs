@@ -365,6 +365,21 @@ pub(crate) fn show_failure(shared: &Shared, e: &ProviderError, id: &str, provide
     ));
 }
 
+/// The text the selection reader found, or empty when it found none or stopped.
+async fn captured(cap: Option<watch::Receiver<Option<String>>>) -> String {
+    let Some(mut rx) = cap else {
+        return String::new();
+    };
+    loop {
+        if let Some(t) = rx.borrow().clone() {
+            return t;
+        }
+        if rx.changed().await.is_err() {
+            return String::new();
+        }
+    }
+}
+
 pub async fn run_pick(
     shared: std::sync::Arc<Shared>,
     id: String,
@@ -408,18 +423,7 @@ pub async fn run_pick(
         }
         return;
     }
-    let mut text = String::new();
-    if let Some(mut rx) = cap {
-        loop {
-            if let Some(t) = rx.borrow().clone() {
-                text = t;
-                break;
-            }
-            if rx.changed().await.is_err() {
-                break;
-            }
-        }
-    }
+    let mut text = captured(cap).await;
     let mut source = if text.is_empty() {
         "manual"
     } else if from_screen {

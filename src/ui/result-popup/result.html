@@ -246,6 +246,17 @@
 
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") fresh = true; });
 
+  const where = (s) => (s.to ? s.provider + " · " + s.to : s.provider);
+  function keysText(s) {
+    if (s.kind === "confirm") return "Orbit asks once for each new destination · Esc cancels";
+    if (s.kind === "result" && s.canReplace) return "Esc closes · Ctrl+Alt+V replaces your selection";
+    return "Esc closes";
+  }
+  function bodyText(s) {
+    if (s.kind === "loading") return "Sending your text to " + where(s) + "...";
+    if (s.kind === "confirm") return "Send your text to " + where(s) + "?";
+    return s.kind === "result" ? s.text : s.message;
+  }
   window.orbit.onPopup((s) => {
     const card = $("card"), body = $("body");
     kind = s.kind;
@@ -269,7 +280,7 @@
     $("cancel").hidden = s.kind !== "loading" && s.kind !== "confirm";
     $("send").hidden = s.kind !== "confirm";
     $("keys").hidden = s.kind === "loading";
-    $("keys").textContent = s.kind === "confirm" ? "Orbit asks once for each new destination · Esc cancels" : s.kind === "result" && s.canReplace ? "Esc closes · Ctrl+Alt+V replaces your selection" : "Esc closes";
+    $("keys").textContent = keysText(s);
     $("copy").hidden = s.kind !== "result";
     $("followup").hidden = s.kind !== "result";
     $("askrow").hidden = true;
@@ -279,7 +290,7 @@
     $("copyicon").hidden = false;
     $("doneicon").hidden = true;
     body.setAttribute("role", s.kind === "error" ? "alert" : "status");
-    body.textContent = s.kind === "loading" ? "Sending your text to " + (s.to ? s.provider + " · " + s.to : s.provider) + "..." : s.kind === "confirm" ? "Send your text to " + s.provider + " · " + s.to + "?" : s.kind === "result" ? s.text : s.message;
+    body.textContent = bodyText(s);
     body.classList.remove("fade");
     void body.offsetWidth;
     if (s.kind !== "loading" && !wasStreamed) body.classList.add("fade"); // the text is already on screen
