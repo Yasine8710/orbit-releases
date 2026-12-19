@@ -125,6 +125,33 @@ impl Store {
         }
     }
 
+    // ---- hosts the user allowed text to go to (#125): a JSON array of `host[:port]` ----
+
+    fn approved_hosts(&self) -> Vec<String> {
+        read_json(&self.dir.join("approved-destinations.json"))
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn destination_approved(&self, host: &str) -> bool {
+        self.approved_hosts().iter().any(|h| h == host)
+    }
+
+    pub fn approve_destination(&self, host: &str) {
+        let mut hosts = self.approved_hosts();
+        if hosts.iter().any(|h| h == host) {
+            return;
+        }
+        hosts.push(host.to_string());
+        // If this fails Orbit asks again next time, which is the safe side.
+        if std::fs::create_dir_all(&self.dir).is_ok() {
+            let _ = std::fs::write(
+                self.dir.join("approved-destinations.json"),
+                serde_json::json!(hosts).to_string(),
+            );
+        }
+    }
+
     // ---- update reminder: {version, at} when the user last answered "Later" ----
 
     pub fn last_reminder(&self) -> Option<(String, i64)> {

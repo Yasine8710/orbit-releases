@@ -168,6 +168,7 @@
   <div class="ask" id="askrow" hidden><input id="ask" type="text" maxlength="1000" placeholder="Refine the result, then press Enter" aria-label="Follow-up question" /></div>
   <div class="row" id="row">
     <button id="cancel" hidden>Cancel</button>
+    <button id="send" class="primary" hidden>Send</button>
     <button id="settings" class="primary" hidden>Open settings</button>
     <button id="followup" hidden title="Ctrl+Alt+F">Follow up <kbd>Ctrl+Alt+F</kbd></button>
     <button id="copy" class="primary" hidden>
@@ -265,9 +266,10 @@
     if (["start", "right", "left", "justify"].includes(s.textAlign)) curAlign = s.textAlign;
     if (DIR_CYCLE.includes(s.textDir)) curDir = s.textDir;
     applyStyle(false);
-    $("cancel").hidden = s.kind !== "loading";
+    $("cancel").hidden = s.kind !== "loading" && s.kind !== "confirm";
+    $("send").hidden = s.kind !== "confirm";
     $("keys").hidden = s.kind === "loading";
-    $("keys").textContent = s.kind === "result" && s.canReplace ? "Esc closes · Ctrl+Alt+V replaces your selection" : "Esc closes";
+    $("keys").textContent = s.kind === "confirm" ? "Orbit asks once for each new destination · Esc cancels" : s.kind === "result" && s.canReplace ? "Esc closes · Ctrl+Alt+V replaces your selection" : "Esc closes";
     $("copy").hidden = s.kind !== "result";
     $("followup").hidden = s.kind !== "result";
     $("askrow").hidden = true;
@@ -277,7 +279,7 @@
     $("copyicon").hidden = false;
     $("doneicon").hidden = true;
     body.setAttribute("role", s.kind === "error" ? "alert" : "status");
-    body.textContent = s.kind === "loading" ? "Sending your text to " + s.provider + "..." : s.kind === "result" ? s.text : s.message;
+    body.textContent = s.kind === "loading" ? "Sending your text to " + (s.to ? s.provider + " · " + s.to : s.provider) + "..." : s.kind === "confirm" ? "Send your text to " + s.provider + " · " + s.to + "?" : s.kind === "result" ? s.text : s.message;
     body.classList.remove("fade");
     void body.offsetWidth;
     if (s.kind !== "loading" && !wasStreamed) body.classList.add("fade"); // the text is already on screen
@@ -342,6 +344,7 @@
     requestAnimationFrame(() => { fit(); requestAnimationFrame(hint); });
   };
   $("cancel").onclick = () => window.orbit.popupCancel();
+  $("send").onclick = () => window.orbit.popupSend();
   $("settings").onclick = () => window.orbit.popupSettings();
   $("fdec").onclick = () => { if (curSize > 12) { curSize -= 1; applyStyle(true); } };
   $("finc").onclick = () => { if (curSize < 24) { curSize += 1; applyStyle(true); } };

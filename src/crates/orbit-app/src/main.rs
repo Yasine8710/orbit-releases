@@ -1100,7 +1100,7 @@ impl App {
         self.cs.expanded = false;
         self.ensure_card(target);
         let cfg = self.shared.store.load_settings();
-        let seconds = if kind == "loading" {
+        let seconds = if kind == "loading" || kind == "confirm" {
             0
         } else {
             cfg.popup_auto_close_seconds as u32
@@ -1217,6 +1217,7 @@ impl App {
     }
 
     fn close_popup(&mut self) {
+        self.shared.answer_destination(false); // closing the asking card is a No
         self.end_edit(false);
         self.clear_auto_close();
         self.unbind_popup_keys();
@@ -1360,10 +1361,13 @@ impl App {
             // Hover pauses the countdown. The window never takes focus but still receives mouse events.
             "popup-hover" => self.apply_popup_hover(a),
             "popup-cancel" => {
-                if let Some(c) = &self.cs.cancel {
+                if self.cs.kind == "confirm" {
+                    self.close_popup();
+                } else if let Some(c) = &self.cs.cancel {
                     c.cancel();
                 }
             }
+            "popup-send" => self.shared.answer_destination(true),
             "popup-expand" => {
                 if let Some(open) = a.as_bool() {
                     self.cs.expanded = open; // the page re-measures right after and sends popup-size
