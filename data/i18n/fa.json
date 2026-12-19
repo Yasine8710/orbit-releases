@@ -285,7 +285,7 @@
     ["- Orbit checks GitHub for a newer version at startup and daily and downloads it in the background. It sends no data, asks before restarting, and you can turn it off in Settings.", "- Orbit هنگام شروع و به‌صورت روزانه نسخه جدیدتر را در GitHub بررسی و در پس‌زمینه دانلود می‌کند. هیچ داده‌ای ارسال نمی‌شود، پیش از راه‌اندازی مجدد اجازه می‌گیرد و می‌توانید آن را در تنظیمات خاموش کنید."],
     ["Updates", "به‌روزرسانی‌ها"],
     ["Checking...", "در حال بررسی..."],
-    ["Orbit is up to date.", "Orbit به‌روز است."],
+    ["Updated by the Microsoft Store.","از طریق Microsoft Store به‌روز می‌شود."],["Orbit is up to date.", "Orbit به‌روز است."],
     ["Could not check. Try again later.", "بررسی انجام نشد. بعداً دوباره تلاش کنید."],
     ["Update checks are off. Turn on Check for updates in General.", "بررسی به‌روزرسانی خاموش است. «بررسی خودکار به‌روزرسانی‌ها» را در بخش عمومی روشن کنید."],
     ["Download", "دانلود"],

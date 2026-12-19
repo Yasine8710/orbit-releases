@@ -1250,6 +1250,7 @@
     ready: "Update ready: " + s.latest,
   })[s.state];
   function showUpdate(s) {
+    if (s.store) { $("updates").closest(".row").hidden = true; $("updstate").textContent = "Updated by the Microsoft Store."; $("updcheck").hidden = true; return; }
     $("updstate").textContent = UPD(s);
     $("updstate").className = s.state;
     $("updopen").textContent = s.state === "ready" ? "Restart to update" : "Download";

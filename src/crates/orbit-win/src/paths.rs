@@ -18,6 +18,16 @@ fn portable_data_in(exe_dir: &Path) -> Option<PathBuf> {
         .then(|| exe_dir.join("data"))
 }
 
+/// True when Orbit runs from its Microsoft Store (MSIX) package: the Store then updates it and owns start-with-Windows.
+pub fn packaged() -> bool {
+    let mut len = 0u32;
+    // SAFETY: a zero length with no buffer only asks whether a package identity exists; nothing is written.
+    let r = unsafe {
+        windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName(&mut len, None)
+    };
+    r != windows::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE
+}
+
 /// The user's Pictures folder (it may have been moved by the user).
 pub fn pictures() -> Option<PathBuf> {
     // SAFETY: the returned string is copied out and then freed with CoTaskMemFree, as the API requires.
