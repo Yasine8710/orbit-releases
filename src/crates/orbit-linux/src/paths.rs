@@ -16,6 +16,11 @@ pub fn portable_data() -> Option<PathBuf> {
     None
 }
 
+/// Windows Store packages only; Linux packages update through their own channels.
+pub fn packaged() -> bool {
+    false
+}
+
 /// Base folder for settings and keys (Windows: `%APPDATA%`): `$XDG_CONFIG_HOME`, else `~/.config`.
 pub fn roaming() -> PathBuf {
     xdg("XDG_CONFIG_HOME", ".config")

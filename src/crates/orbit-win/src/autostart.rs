@@ -9,6 +9,13 @@ const NAME: PCWSTR = w!("Orbit");
 
 /// Registers or removes the Run entry for this executable. Returns false if the registry refused.
 pub fn set(enabled: bool) -> bool {
+    if crate::paths::packaged() {
+        // A package's registry writes stay private to it, so Windows would never read a Run value: use the manifest's startup task.
+        std::thread::spawn(move || {
+            let _ = set_startup_task(enabled);
+        });
+        return true;
+    }
     let mut key = HKEY::default();
     // SAFETY: opens the per-user Run key for writing; the handle is closed before returning.
     unsafe {
@@ -52,4 +59,17 @@ pub fn is_installed_build() -> bool {
         && std::env::current_exe()
             .map(|p| !p.components().any(|c| c.as_os_str() == "target"))
             .unwrap_or(false)
+}
+
+/// The `OrbitStartup` task declared in the Store package manifest (scripts/msix.py). A user who turned it off in Task
+/// Manager stays off: Windows then ignores the request.
+fn set_startup_task(enabled: bool) -> windows::core::Result<()> {
+    use windows::ApplicationModel::StartupTask;
+    let task = StartupTask::GetAsync(&windows::core::HSTRING::from("OrbitStartup"))?.join()?;
+    if enabled {
+        task.RequestEnableAsync()?.join()?;
+    } else {
+        task.Disable()?;
+    }
+    Ok(())
 }

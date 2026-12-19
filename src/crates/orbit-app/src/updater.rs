@@ -40,6 +40,9 @@ impl Default for UpdState {
 
 /// Starts the schedule: a first check shortly after launch, then daily.
 pub fn schedule(proxy: tao::event_loop::EventLoopProxy<Ev>) {
+    if crate::sys::paths::packaged() {
+        return; // the Store updates its own packages; an app that replaces itself breaks Store policy
+    }
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
         loop {
@@ -113,7 +116,7 @@ impl App {
     }
 
     pub(crate) fn update_status(&self) -> Value {
-        let mut v = json!({"state": self.upd.state.as_str(), "current": CURRENT});
+        let mut v = json!({"state": self.upd.state.as_str(), "current": CURRENT, "store": crate::sys::paths::packaged()});
         if let Some(r) = &self.upd.available {
             v["latest"] = json!(r.version);
         }
@@ -122,7 +125,7 @@ impl App {
 
     /// A check, scheduled or asked for. `resolve` is a Settings page waiting for the answer.
     pub(crate) fn update_check(&mut self, resolve: Option<u64>) {
-        if !self.shared.store.load_settings().check_updates {
+        if crate::sys::paths::packaged() || !self.shared.store.load_settings().check_updates {
             self.step(UpdateEvent::Disabled);
             self.upd.available = None;
             self.upd.installer = None;
