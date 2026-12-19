@@ -71,7 +71,7 @@
   const list = document.getElementById("list");
   const pill = document.getElementById("pill");
   const ROW = 38;
-  let rows = [], built = "", current = -1, lastPtr = null;
+  let rows = [], built = "", current = -1, lastPtr = null, under = -1; // under: the row the pointer is on
 
   const ICONS = {
     translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
@@ -114,6 +114,8 @@
         }
       };
       el.addEventListener("pointermove", hover);
+      el.addEventListener("pointerenter", () => (under = i));
+      el.addEventListener("pointerleave", () => { if (under === i) under = -1; });
       el.addEventListener("click", (e) => {
         if (e.button === 0) window.orbit.ringPick(i);
       });
@@ -133,6 +135,12 @@
   }
 
   document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // Hold right button with "Release to choose" (#124): letting go on a row runs it; anywhere else closes.
+  window.orbit.onRelease(() => {
+    if (under >= 0) window.orbit.ringPick(under);
+    else window.orbit.ringDismiss();
+  });
 
   window.orbit.onState(({ actions, index, reveal }) => {
     lastPtr = null;

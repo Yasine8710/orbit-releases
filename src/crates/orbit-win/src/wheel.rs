@@ -57,6 +57,8 @@ pub enum MouseEv {
     QuickOpen(i32, i32),
     /// Drag or double-click ended at physical `(x, y)` with `is_text_cursor` indicating whether the I-beam cursor was active.
     SelectionCandidate(i32, i32, bool),
+    /// The right button held for `RightHold` was let go after the menu opened.
+    HoldRelease,
 }
 
 type Sink = Box<dyn Fn(MouseEv)>;
@@ -316,7 +318,9 @@ fn handle_rbutton_up() -> bool {
         return false;
     }
     hold_cancel_timer();
-    if !HOLD_FIRED.with(|c| c.replace(false)) {
+    if HOLD_FIRED.with(|c| c.replace(false)) {
+        send(MouseEv::HoldRelease);
+    } else {
         replay_right(true, true);
     }
     true

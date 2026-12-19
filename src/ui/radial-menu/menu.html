@@ -237,6 +237,16 @@
   });
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
+  // Hold right button with "Release to choose" (#124): letting go over an action runs it; the centre or outside closes.
+  let ptr = null;
+  document.addEventListener("pointermove", (e) => (ptr = { x: e.clientX, y: e.clientY }));
+  document.documentElement.addEventListener("pointerleave", () => (ptr = null));
+  window.orbit.onRelease(() => {
+    const hit = ptr ? sectorAt(ptr.x, ptr.y) : { kind: "outside" };
+    if (hit.kind === "sector") window.orbit.ringPick(hit.idx);
+    else window.orbit.ringDismiss();
+  });
+
   window.orbit.onState(({ actions, index, reveal }) => {
     lastActions = actions;
     lastPtr = null;

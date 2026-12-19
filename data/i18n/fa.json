@@ -320,7 +320,9 @@
     ["Could not reach the server at that address.", "دسترسی به سرور در آن نشانی ممکن نشد."],
     ["Set the server address and pick a model in Settings, AI provider.", "در تنظیمات و بخش «سرویس‌دهنده هوش مصنوعی»، نشانی سرور را وارد و یک مدل انتخاب کنید."],
     ["Action menu", "منوی اقدام‌ها"],
-    ["Ring is the original circle; Stack is a vertical list", "«حلقه» چیدمان دایره‌ای اصلی است؛ «فهرست» به‌صورت لیست عمودی نمایش داده می‌شود"],
+    ["Ring is the original circle; Stack is a vertical list; Arc is a half circle above the pointer; Dock is a row of buttons under it", "«حلقه» چیدمان دایره‌ای اصلی است؛ «فهرست» به‌صورت لیست عمودی نمایش داده می‌شود؛ «کمان» نیم‌دایره‌ای بالای نشانگر است؛ «داک» ردیفی از دکمه‌ها زیر آن است"],
+    ["Arc", "کمان"],
+    ["Dock", "داک"],
     ["Ring", "حلقه"],
     ["Stack", "فهرست"],
     ["Rewrite tone", "لحن بازنویسی"],
@@ -336,7 +338,10 @@
     ["Deleted actions:", "اقدام‌های حذف‌شده:"],
     ["Orbit settings", "تنظیمات Orbit"],
     ["Orbit chat", "گفت‌وگوی Orbit"],
-    ["go", "اجرا"]
+    ["go", "اجرا"],
+    ["Record keys", "ضبط کلیدها"],
+    ["Release to choose", "رها کنید تا انتخاب شود"],
+    ["Keep the right button down, move to an action and let go to run it. Letting go anywhere else closes the menu", "دکمه راست را نگه دارید، روی یک عمل بروید و رها کنید تا اجرا شود. رها کردن در جای دیگر منو را می‌بندد"]
   ],
   "patterns": [
     {"src": "^Model \"(.+?)\" is not installed\\. Download it in Settings, AI provider\\.$", "to": "مدل «{m}» نصب نشده است. آن را از تنظیمات، سرویس‌دهنده هوش مصنوعی دانلود کنید.", "slots": ["m"]},

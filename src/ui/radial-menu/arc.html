@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  :root {
+    --ink: #12151c;
+    --ink-2: rgba(18, 21, 28, 0.68);
+    --accent: #2a62d0;
+    --bead-tint: rgba(47, 107, 220, 0.2);
+    --glass-a: rgba(255, 255, 255, 0.82);
+    --glass-b: rgba(236, 241, 253, 0.78);
+    --hi: rgba(255, 255, 255, 0.95);
+    --hi-soft: rgba(255, 255, 255, 0.7);
+    --line: rgba(255, 255, 255, 0.4);
+    --edge: rgba(14, 24, 56, 0.16);
+    --well: rgba(20, 34, 80, 0.07);
+    --sh: 12, 22, 52;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.42, 0.5, 1);
+    --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f5f5f5;
+      --ink-2: rgba(245, 245, 245, 0.68);
+      --accent: #ffffff;
+      --glass-a: rgba(48, 48, 48, 0.88);
+      --glass-b: rgba(22, 22, 22, 0.86);
+      --hi: rgba(255, 255, 255, 0.3);
+      --hi-soft: rgba(255, 255, 255, 0.12);
+      --line: rgba(255, 255, 255, 0.1);
+      --edge: rgba(0, 0, 0, 0.55);
+      --well: rgba(0, 0, 0, 0.28);
+      --sh: 0, 0, 0;
+      --bead-tint: rgba(255, 255, 255, 0.14);
+    }
+  }
+  html, body { margin: 0; width: 100vw; height: 100vh; background: transparent; overflow: hidden; user-select: none; font: 600 14px/1.2 var(--font); color: var(--ink); }
+  .glass {
+    position: absolute;
+    background: linear-gradient(158deg, var(--glass-a), var(--glass-b));
+    box-shadow:
+      inset 0 1.5px 0 var(--hi),
+      inset 0 0 0 1px var(--line),
+      inset 0 16px 24px -16px var(--hi-soft),
+      inset 0 -12px 20px -14px rgba(var(--sh), 0.12),
+      0 0 0 0.5px var(--edge),
+      0 2px 5px rgba(var(--sh), 0.12),
+      0 20px 40px -12px rgba(var(--sh), 0.4);
+  }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(90% 55% at 30% 0%, var(--hi-soft), transparent 62%); }
+
+  #stage { position: absolute; inset: 0; }
+  .bub { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); cursor: pointer; transition: color 180ms var(--ease-out), transform 360ms var(--spring); }
+  .bub svg { position: relative; z-index: 1; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bub.on { color: var(--accent); transform: scale(1.18); }
+  #cap { transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+  #cap > * { position: relative; z-index: 1; }
+  #clabel { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  kbd { font: 600 11px/1 var(--font); padding: 3px 7px; border-radius: 6px; color: var(--ink-2); background: rgba(var(--sh), 0.07); box-shadow: inset 0 0 0 1px var(--edge); }
+  #hint { transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 999px; font: 500 12px/1 var(--font); color: var(--ink-2); white-space: nowrap; pointer-events: none; }
+  #hint > * { position: relative; z-index: 1; }
+  #hint kbd { padding: 3px 6px; }
+  #hint .sep { width: 3px; }
+  .open .bub { animation: pop 340ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms + 40ms); }
+  .open #cap, .open #hint { animation: rise 260ms var(--ease-out) 120ms backwards; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+  @keyframes rise { from { opacity: 0; translate: 0 6px; } }
+  @media (prefers-reduced-motion: reduce) { .open .bub, .open #cap, .open #hint { animation: none; } .bub { transition: none; } }
+  @media (prefers-color-scheme: dark) { .bub.on { color: #fff; } }
+</style>
+</head>
+<body>
+<div id="stage" role="menu" aria-label="Orbit actions">
+  <div id="cap" class="glass" aria-hidden="true"><span id="clabel"></span><kbd id="ckey"></kbd></div>
+  <div id="hint" class="glass" aria-hidden="true"><kbd>&larr;</kbd><kbd>&rarr;</kbd><svg class="wheel" viewBox="0 0 10 14" width="9" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="0.7" y="0.7" width="8.6" height="12.6" rx="4.3"/><path d="M5 3.4v2.6"/></svg> choose <span class="sep"></span><kbd>Enter</kbd> run <span class="sep"></span><kbd>Esc</kbd> close</div>
+</div>
+<script>
+  // The Arc: the actions as glass bubbles on a half circle above the pointer (below it near the top of the screen).
+  const stage = document.getElementById("stage");
+  const cap = document.getElementById("cap");
+  const clabel = document.getElementById("clabel");
+  const ckey = document.getElementById("ckey");
+  const hint = document.getElementById("hint");
+  let items = [], built = "", shown = -1, acts = [];
+  const ICONS = {
+    translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 2.4 5.4 5.4 7M11 5c-.6 3-3 5.6-6.5 7.4"/><path d="M12.5 20.5l4-9 4 9M14 17.5h5"/>',
+    explain: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
+    examples: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    synonyms: '<circle cx="9" cy="12" r="5.4"/><circle cx="15" cy="12" r="5.4"/>',
+    rewrite: '<path d="M4 20l1-4.2L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20z"/><path d="M14.5 6.3l3.2 3.2"/>',
+    fix: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    simplify: '<path d="M4 9h16M4 15h10"/>',
+    summarize: '<path d="M4 6.5h16M4 12h11M4 17.5h6"/>',
+    screenshot: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.2"/>',
+    ocr: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 10.5h8M8 14h5"/>',
+  };
+  const svgOf = (a) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (a.icon || ICONS[a.id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+  const keyOf = (i) => (i < 9 ? String(i + 1) : "");
+  let lastPtr = null, under = -1;
+  function wire(el, i) {
+    el.addEventListener("pointerenter", () => (under = i));
+    el.addEventListener("pointerleave", () => { if (under === i) under = -1; });
+    el.addEventListener("pointermove", (e) => {
+      if (lastPtr === null) { lastPtr = { x: e.clientX, y: e.clientY }; return; } // the menu opened under a still pointer
+      if (Math.hypot(e.clientX - lastPtr.x, e.clientY - lastPtr.y) < 4) return;
+      lastPtr = { x: e.clientX, y: e.clientY };
+      if (i !== shown) { select(i); window.orbit.ringHover(i); }
+    });
+    el.addEventListener("click", (e) => { e.stopPropagation(); if (e.button === 0) window.orbit.ringPick(i); });
+  }
+  document.addEventListener("click", (e) => { if (e.button === 0) window.orbit.ringDismiss(); });
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function build(actions, origin, down) {
+    items.forEach((el) => el.remove());
+    const n = actions.length;
+    const span = ((n <= 8 ? 180 : 230) * Math.PI) / 180;
+    const R = Math.max(116, ((n - 1) * 50) / span); // keeps 50 px between bubbles however many actions there are
+    const W = innerWidth, H = innerHeight, pad = 30;
+    // Drawn round the pointer, moved in just enough to stay whole when the window was pushed back on screen.
+    const cx = Math.min(Math.max(origin[0], R + pad), W - R - pad);
+    const back = R * Math.max(0, Math.sin(span / 2 - Math.PI / 2)); // a fan wider than a half circle curls back past the pointer
+    const cy = down ? Math.min(Math.max(origin[1], back + pad), H - R - pad) : Math.max(Math.min(origin[1], H - back - pad), R + pad);
+    const step = n > 1 ? span / (n - 1) : 0;
+    items = actions.map((a, i) => {
+      const t = down ? Math.PI / 2 + span / 2 - i * step : -Math.PI / 2 - span / 2 + i * step; // always left to right
+      const el = document.createElement("div");
+      el.className = "bub glass";
+      el.style.setProperty("--i", i);
+      el.style.left = cx + R * Math.cos(t) + "px";
+      el.style.top = cy + R * Math.sin(t) + "px";
+      el.setAttribute("role", "menuitem");
+      el.setAttribute("aria-label", i < 9 ? a.label + " (key " + (i + 1) + ")" : a.label);
+      el.innerHTML = svgOf(a);
+      wire(el, i);
+      stage.appendChild(el);
+      return el;
+    });
+    cap.style.left = cx + "px";
+    cap.style.top = cy + (down ? 44 : -44) + "px";
+    hint.style.left = cx + "px";
+    const hy = down ? cy - back - 64 : cy + back + 34; // clear of the lowest (or highest) bubbles
+    hint.style.top = hy + "px";
+    hint.hidden = hy < 4 || hy + 30 > H; // no room for it at the very edge
+    shown = -1;
+  }
+
+  function select(index) {
+    items.forEach((el, i) => {
+      el.classList.toggle("on", i === index);
+      if (i === index) el.setAttribute("aria-current", "true");
+      else el.removeAttribute("aria-current");
+    });
+    if (shown !== index && acts[index]) {
+      clabel.textContent = acts[index].label;
+      ckey.textContent = keyOf(index);
+      ckey.hidden = index >= 9;
+      shown = index;
+    }
+  }
+
+  // Hold right button with "Release to choose" (#124): letting go on an action runs it; anywhere else closes.
+  window.orbit.onRelease(() => {
+    if (under >= 0) window.orbit.ringPick(under);
+    else window.orbit.ringDismiss();
+  });
+
+  window.orbit.onState(({ actions, index, reveal, origin, down }) => {
+    acts = actions;
+    const sig = JSON.stringify([actions.map((x) => x.id + ":" + x.label + ":" + (x.icon || "")), origin, down]);
+    if (reveal || sig !== built) { build(actions, origin || [innerWidth / 2, innerHeight / 2], !!down); built = sig; }
+    if (reveal) {
+      lastPtr = null;
+      under = -1;
+      stage.classList.remove("open");
+      void stage.offsetWidth;
+      stage.classList.add("open");
+    }
+    select(index);
+  });
+</script>
+</body>
+</html>

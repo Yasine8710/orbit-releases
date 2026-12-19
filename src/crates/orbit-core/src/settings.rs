@@ -93,6 +93,8 @@ pub enum Theme {
 pub enum MenuStyle {
     Ring,
     List,
+    Arc,
+    Dock,
 }
 
 pub const OLLAMA_KEEP_ALIVE: [&str; 4] = ["", "0", "15m", "1h"];
@@ -176,6 +178,8 @@ pub struct Settings {
     pub selection_button: bool,
     pub mouse_trigger: MouseTrigger,
     pub hold_ms: u16,
+    /// Hold right button only: letting go runs the action under the pointer, anywhere else closes the menu (#124).
+    pub hold_release: bool,
 }
 
 impl Default for Settings {
@@ -217,6 +221,7 @@ impl Default for Settings {
             selection_button: false,
             mouse_trigger: MouseTrigger::Off,
             hold_ms: DEFAULT_HOLD_MS,
+            hold_release: false,
         }
     }
 }
@@ -733,7 +738,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
     let menu_style = match o.get("menuStyle") {
         None => d.menu_style,
         Some(v) => serde_json::from_value(v.clone())
-            .map_err(|_| "Menu style must be Ring or Stack.".to_string())?,
+            .map_err(|_| "Menu style must be Ring, Stack, Arc or Dock.".to_string())?,
     };
     let rewrite_tone = match o.get("rewriteTone") {
         None => d.rewrite_tone,
@@ -820,6 +825,7 @@ pub fn validate_settings(input: &Value) -> Result<Settings, String> {
         selection_button: flag("selectionButton", d.selection_button),
         mouse_trigger,
         hold_ms,
+        hold_release: flag("holdRelease", false),
     })
 }
 
@@ -1435,6 +1441,36 @@ mod tests {
     }
 
     #[test]
+    fn arc_and_dock_are_menu_styles() {
+        for (raw, want) in [
+            ("ring", MenuStyle::Ring),
+            ("list", MenuStyle::List),
+            ("arc", MenuStyle::Arc),
+            ("dock", MenuStyle::Dock),
+        ] {
+            let mut v = valid();
+            v["menuStyle"] = json!(raw);
+            assert_eq!(validate_settings(&v).unwrap().menu_style, want);
+        }
+        let mut bad = valid();
+        bad["menuStyle"] = json!("pie");
+        assert_eq!(
+            validate_settings(&bad).unwrap_err(),
+            "Menu style must be Ring, Stack, Arc or Dock."
+        );
+    }
+
+    #[test]
+    fn hold_release_is_opt_in() {
+        assert!(!Settings::default().hold_release);
+        let mut v = valid();
+        v["holdRelease"] = json!(true);
+        assert!(validate_settings(&v).unwrap().hold_release);
+        v["holdRelease"] = json!(false);
+        assert!(!validate_settings(&v).unwrap().hold_release);
+    }
+
+    #[test]
     fn mouse_trigger_and_selection_button_validate_opt_in() {
         let def = Settings::default();
         assert!(!def.selection_button);
@@ -1463,6 +1499,7 @@ mod tests {
         );
 
         let migrated = migrate_settings(&json!({ "language": "French" }));
+        assert!(!migrated.hold_release);
         assert!(!migrated.selection_button);
         assert_eq!(migrated.mouse_trigger, MouseTrigger::Off);
     }
