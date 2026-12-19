@@ -23,7 +23,7 @@
     onState: on("menu-state"),
     onBadge: on("badge-show"),
     badgeOpen: () => send("badge-open"),
-    badgeTranslate: () => send("badge-translate"),
+    badgeRun: () => send("badge-run"),
     badgeHover: (inside) => send("badge-hover", inside),
     onPopup: on("popup-state"),
     onPopupPartial: on("popup-partial"),
@@ -106,20 +106,25 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    const badgeBtn = document.getElementById("orbit-badge-btn");
-    if (!badgeBtn) return;
-    badgeBtn.addEventListener("click", () => window.orbit.badgeOpen());
-    badgeBtn.addEventListener("contextmenu", (e) => {
+    const badge = document.getElementById("orbit-badge");
+    if (!badge) return;
+    // Split badge: the mark opens the menu; the label half (and a right-click anywhere on it) runs the action Rust picked
+    // for the selection (word: Translate, sentence: Explain, paragraph: Summarize).
+    const go = document.getElementById("orbit-badge-go");
+    document.getElementById("orbit-badge-btn").addEventListener("click", () => window.orbit.badgeOpen());
+    go.addEventListener("click", () => window.orbit.badgeRun());
+    badge.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      window.orbit.badgeTranslate();
+      window.orbit.badgeRun();
     });
-    badgeBtn.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
-    badgeBtn.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
+    badge.addEventListener("mouseenter", () => window.orbit.badgeHover(true));
+    badge.addEventListener("mouseleave", () => window.orbit.badgeHover(false));
     document.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.orbit.onBadge(() => {
-      badgeBtn.classList.remove("in");
-      badgeBtn.getBoundingClientRect();
-      badgeBtn.classList.add("in");
+    window.orbit.onBadge((p) => {
+      if (p && p.label) go.textContent = p.label;
+      badge.classList.remove("in");
+      badge.getBoundingClientRect();
+      badge.classList.add("in");
     });
   });
 

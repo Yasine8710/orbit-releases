@@ -20,8 +20,8 @@ use global_hotkey::hotkey::HotKey;
 #[cfg(windows)]
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use orbit_core::actions::{ring_actions, Action, TOOLS};
-use orbit_core::kind::{classify_selection, order_action_ids};
-use orbit_core::layout::{menu_size, BADGE_OFFSET, BADGE_SIZE, LIST_OFFSET, RING};
+use orbit_core::kind::{badge_action, classify_selection, order_action_ids};
+use orbit_core::layout::{menu_size, BADGE_H, BADGE_OFFSET, BADGE_W, LIST_OFFSET, RING};
 use orbit_core::place::{place_popup, Pt, Rect};
 use orbit_core::settings::{
     MenuStyle, MouseTrigger, PopupTextAlign, PopupTextDir, Settings, MAX_POPUP_FONT_SIZE,
@@ -254,6 +254,8 @@ struct App {
     badge_hide_at: Option<Instant>,
     badge_hovered: bool,
     badge_gen: u64,
+    /// The action id the badge's label half runs, picked from the selection kind when it appeared.
+    badge_pick: String,
     settings: Option<settings_win::SettingsWin>,
     flash: Option<Overlay>,
     flash_hide: Option<Instant>,
@@ -762,7 +764,7 @@ impl App {
                 &mut self.web,
                 Win::Badge,
                 html,
-                (BADGE_SIZE, BADGE_SIZE),
+                (BADGE_W, BADGE_H),
             ));
             // Made after warm-up, so it takes Orbit's Theme setting itself (Light on a dark Windows, for example).
             if let Some(b) = self.badge.as_ref() {
@@ -842,7 +844,7 @@ impl App {
         self.ensure_badge(target);
         let m = screen::monitor_at(x as f64, y as f64);
         let s = m.scale;
-        let (pw, ph) = (BADGE_SIZE * s, BADGE_SIZE * s);
+        let (pw, ph) = (BADGE_W * s, BADGE_H * s);
         let area = Rect {
             x: m.work.x,
             y: m.work.y,
@@ -866,12 +868,19 @@ impl App {
             pw.round() as u32,
             ph.round() as u32,
         );
+        // Word: Translate, sentence: Explain, paragraph: Summarize. Falls back to the first visible action if that one
+        // is hidden. Only the kind is derived; the text is never logged.
+        let actions = ring_actions(&cfg.custom_actions, &cfg.builtin_overrides);
+        let want = badge_action(classify_selection(text.as_deref()));
+        let pick = actions.iter().find(|a| a.id == want).or(actions.first());
+        let label = pick.map_or("Translate".to_string(), |a| a.label.clone());
+        self.badge_pick = pick.map_or("translate".to_string(), |a| a.id.clone());
         self.badge_text = text;
         self.badge_hovered = false;
         self.badge_hide_at = Some(Instant::now() + Duration::from_secs(4));
         if let Some(b) = self.badge.as_mut() {
             b.set_bounds(bx, by, bw, bh);
-            b.emit("badge-show", &Value::Null);
+            b.emit("badge-show", &json!({ "label": label }));
             b.show();
         }
         wheel::set_badge_rect(Some(wheel::RectI {
@@ -896,7 +905,7 @@ impl App {
                 self.ring_show(target, source);
                 self.flash(target);
             }
-            "badge-translate" => {
+            "badge-run" => {
                 let text = self.badge_text.take().filter(|t| !t.trim().is_empty());
                 self.badge_hide();
                 self.stop_speaking();
@@ -918,7 +927,7 @@ impl App {
                 let shared = self.shared.clone();
                 self.rt.spawn(pipeline::run_pick(
                     shared,
-                    "translate".into(),
+                    self.badge_pick.clone(),
                     Some(rx),
                     false,
                 ));
@@ -1945,6 +1954,7 @@ fn main() {
         badge_hide_at: None,
         badge_hovered: false,
         badge_gen: 0,
+        badge_pick: "translate".into(),
         settings: None,
         flash: None,
         flash_hide: None,
